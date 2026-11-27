@@ -5,12 +5,12 @@ import {
   LayoutAnimation,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
-import { colors, radius } from '@/theme/tokens';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { AppTheme } from '@/theme/tokens';
 
 interface AccordionToggleProps {
   expanded: boolean;
@@ -33,6 +33,8 @@ export function AccordionToggle({
   label,
   accessibilityLabel,
 }: AccordionToggleProps) {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const rotateAnim = useRef(new Animated.Value(expanded ? 1 : 0)).current;
 
   useEffect(() => {
@@ -85,63 +87,63 @@ export function AccordionToggle({
       <Animated.View style={{ transform: [{ rotate: rotation }] }}>
         <ChevronDown
           size={15}
-          color={expanded ? '#38BDF8' : colors.textSecondary}
-          strokeWidth={2.2}
+          color={expanded ? theme.colors.accentLink : theme.colors.textSecondary}
+          strokeWidth={theme.icons.strokeWidth}
         />
       </Animated.View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     height: 32,
     paddingHorizontal: 10,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    backgroundColor: colors.bentoCardElevated,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   pillIconOnly: {
     width: 32,
     paddingHorizontal: 0,
   },
   pillExpanded: {
-    borderColor: 'rgba(56, 189, 248, 0.42)',
-    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   countBadge: {
     minWidth: 18,
     height: 18,
     paddingHorizontal: 5,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: theme.radius.pill,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: theme.colors.pillHover,
   },
   countBadgeExpanded: {
-    backgroundColor: 'rgba(56, 189, 248, 0.22)',
+    backgroundColor: theme.colors.accentSoft,
   },
   countText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   countTextExpanded: {
-    color: '#38BDF8',
+    color: theme.colors.accentLink,
   },
   labelText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   labelTextExpanded: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   pressed: {
     opacity: 0.78,

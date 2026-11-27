@@ -1,19 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
   AlertTriangle,
-  ArrowRight,
   BookmarkCheck,
   CheckCircle2,
   CreditCard,
-  Flame,
   Info,
-  Layers,
   Lightbulb,
   PiggyBank,
   Plus,
@@ -22,9 +14,7 @@ import {
   Sparkles,
   Target,
   Trash2,
-  TrendingDown,
   TrendingUp,
-  Utensils,
   Zap,
 } from 'lucide-react-native';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -35,20 +25,20 @@ import {
 } from '@/components/ui/AmbientHeroCard';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
-import { usePrivacy } from '@/context/PrivacyContext';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { Account, RecurringItem, VariableExpense } from '@/lib/api';
 import { formatCLP } from '@/lib/currency';
 import { formatPeriodFull, getCurrentPeriod, shiftPeriod } from '@/lib/finance';
 import {
-  FinancialInsight,
   FinancialIntelligenceReport,
   generateFinancialIntelligence,
   InsightCategory,
 } from '@/lib/intelligence';
 import { getStoredItem, saveStoredItem } from '@/lib/storage';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 export type TipCategory =
   | 'all'
@@ -190,14 +180,17 @@ export function FinancialTipsSection({
   recurringItems,
   variableExpenses = [],
 }: FinancialTipsSectionProps) {
-  const { isMobile, isDesktop } = useResponsive();
+  const { isMobile } = useResponsive();
   const { isPrivacyEnabled } = usePrivacy();
-  const [selectedInsightCategory, setSelectedInsightCategory] = useState<'all' | InsightCategory>('all');
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const [selectedInsightCategory, setSelectedInsightCategory] =
+    useState<'all' | InsightCategory>('all');
   const [selectedTipCategory, setSelectedTipCategory] = useState<TipCategory>('all');
   const [customTips, setCustomTips] = useState<FinancialTip[]>([]);
   const [appliedTipIds, setAppliedTipIds] = useState<string[]>([]);
 
-  // Formulario para agregar un nuevo consejo personalizado
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] =
@@ -274,7 +267,6 @@ export function FinancialTipsSection({
     }
   };
 
-  // Motor de Inteligencia Cuantitativo FinanzAI
   const report: FinancialIntelligenceReport = useMemo(() => {
     return generateFinancialIntelligence({
       period,
@@ -284,7 +276,6 @@ export function FinancialTipsSection({
     });
   }, [period, accounts, recurringItems, variableExpenses, isPrivacyEnabled]);
 
-  // Filtrado de Insights Cuantitativos
   const filteredInsights = useMemo(() => {
     if (selectedInsightCategory === 'all') return report.insights;
     return report.insights.filter((i) => i.category === selectedInsightCategory);
@@ -300,22 +291,17 @@ export function FinancialTipsSection({
     return allTips.filter((t) => t.category === selectedTipCategory);
   }, [allTips, selectedTipCategory]);
 
-  // Color e icono del Score
-  const getScoreColor = (score: number) => {
-    if (score >= 80) return '#34D399';
-    if (score >= 65) return '#38BDF8';
-    if (score >= 45) return '#F59E0B';
-    return '#F87171';
-  };
-
-  const scoreColor = getScoreColor(report.overallScore);
-
   return (
     <View style={styles.container}>
-      {/* Hero Ambiental: FinanzAI Diagnóstico Cuantitativo */}
       <AmbientHeroCard
         capsuleLabel={`FinanzAI Diagnóstico · ${formatPeriodFull(period)}`}
-        capsuleIcon={<Sparkles size={12} color="#FFFFFF" />}
+        capsuleIcon={
+          <Sparkles
+            size={12}
+            color={theme.colors.textPrimary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
+        }
         onPressCapsule={
           onChangePeriod ? () => onChangePeriod(getCurrentPeriod()) : undefined
         }
@@ -362,13 +348,16 @@ export function FinancialTipsSection({
         }
       />
 
-      {/* 1. Consola de Correlaciones y Reglas FinanzAI (Bento) */}
       <GlassCard>
         <View style={styles.headerRow}>
           <View style={styles.headerTextCol}>
             <View style={styles.badgeRow}>
               <View style={styles.sparkleBadge}>
-                <Sparkles size={12} color="#34D399" />
+                <Sparkles
+                  size={12}
+                  color={theme.colors.accentLink}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.sparkleBadgeText}>FINANZAI INTELLIGENCE ENGINE</Text>
               </View>
             </View>
@@ -383,7 +372,11 @@ export function FinancialTipsSection({
               onPress={() => setShowAddForm((prev) => !prev)}
               style={styles.addTipButton}
             >
-              <Plus size={14} color={colors.buttonPrimaryText} />
+              <Plus
+                size={14}
+                color={theme.colors.voltText}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.addTipButtonText}>
                 {showAddForm ? 'Cerrar Formulario' : 'Agregar Regla Personal'}
               </Text>
@@ -393,7 +386,6 @@ export function FinancialTipsSection({
 
         <View style={styles.divider} />
 
-        {/* 4 Métricas Clave de Correlación */}
         <View style={[styles.ratiosGrid, isMobile && styles.ratiosGridMobile]}>
           <View style={styles.ratioItem}>
             <Text style={styles.ratioLabel}>RIGIDEZ FIJA</Text>
@@ -472,7 +464,6 @@ export function FinancialTipsSection({
           </View>
         </View>
 
-        {/* Formulario para agregar nuevo consejo de finanzas */}
         {showAddForm ? (
           <View style={styles.formContainer}>
             <Text style={styles.formTitle}>
@@ -550,6 +541,7 @@ export function FinancialTipsSection({
               />
               <TeslaButton
                 title="Guardar Regla"
+                variant="accent"
                 onPress={handleCreateCustomTip}
               />
             </View>
@@ -557,18 +549,20 @@ export function FinancialTipsSection({
         ) : null}
       </GlassCard>
 
-      {/* 2. Diagnósticos Cuantitativos Detectados por el Motor */}
       <GlassCard>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionHeaderLeft}>
-            <Zap size={16} color="#34D399" />
+            <Zap
+              size={18}
+              color={theme.colors.accentLink}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.sectionTitle}>
               Hallazgos del Algoritmo en tus Gastos ({filteredInsights.length})
             </Text>
           </View>
         </View>
 
-        {/* Chips de Categorías del Motor */}
         <View style={styles.categoryChipsRow}>
           {INSIGHT_CATEGORY_FILTERS.map((cat) => {
             const active = selectedInsightCategory === cat.key;
@@ -594,10 +588,13 @@ export function FinancialTipsSection({
           })}
         </View>
 
-        {/* Lista de Insights Cuantitativos */}
         {filteredInsights.length === 0 ? (
           <View style={styles.emptyInsightsBox}>
-            <CheckCircle2 size={32} color="#34D399" />
+            <CheckCircle2
+              size={32}
+              color={theme.colors.success}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.emptyInsightsTitle}>
               Sin anomalías financieras detectadas
             </Text>
@@ -613,12 +610,28 @@ export function FinancialTipsSection({
               const isEmerald = insight.tone === 'emerald';
 
               const toneColor = isCritical
-                ? '#F87171'
+                ? theme.colors.danger
                 : isWarning
-                ? '#F59E0B'
+                ? theme.colors.warning
                 : isEmerald
-                ? '#34D399'
-                : '#38BDF8';
+                ? theme.colors.success
+                : theme.colors.accentLink;
+
+              const toneBg = isCritical
+                ? theme.colors.dangerSoft
+                : isWarning
+                ? theme.colors.warningSoft
+                : isEmerald
+                ? theme.colors.successSoft
+                : theme.colors.accentSoft;
+
+              const toneBorder = isCritical
+                ? theme.colors.dangerBorder
+                : isWarning
+                ? theme.colors.warningBorder
+                : isEmerald
+                ? theme.colors.successBorder
+                : theme.colors.accentBorder;
 
               return (
                 <View
@@ -636,20 +649,33 @@ export function FinancialTipsSection({
                         <View
                           style={[
                             styles.severityPill,
-                            {
-                              borderColor: `${toneColor}45`,
-                              backgroundColor: `${toneColor}15`,
-                            },
+                            { borderColor: toneBorder, backgroundColor: toneBg },
                           ]}
                         >
                           {isCritical ? (
-                            <ShieldAlert size={12} color={toneColor} />
+                            <ShieldAlert
+                              size={12}
+                              color={toneColor}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                           ) : isWarning ? (
-                            <AlertTriangle size={12} color={toneColor} />
+                            <AlertTriangle
+                              size={12}
+                              color={toneColor}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                           ) : isEmerald ? (
-                            <ShieldCheck size={12} color={toneColor} />
+                            <ShieldCheck
+                              size={12}
+                              color={toneColor}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                           ) : (
-                            <Info size={12} color={toneColor} />
+                            <Info
+                              size={12}
+                              color={toneColor}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                           )}
                           <Text
                             style={[
@@ -696,7 +722,6 @@ export function FinancialTipsSection({
                     {insight.detail}
                   </Text>
 
-                  {/* Fila de Métricas Cuantitativas Relevantes */}
                   {insight.metrics && insight.metrics.length > 0 ? (
                     <View style={styles.metricsRow}>
                       {insight.metrics.map((m, idx) => (
@@ -708,9 +733,12 @@ export function FinancialTipsSection({
                     </View>
                   ) : null}
 
-                  {/* Caja de Acción Concreta */}
                   <View style={styles.actionBox}>
-                    <Target size={14} color="#34D399" />
+                    <Target
+                      size={15}
+                      color={theme.colors.accentLink}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <View style={styles.actionContentCol}>
                       <Text style={styles.actionHeader}>
                         PASO DE ACCIÓN RECOMENDADO
@@ -727,7 +755,6 @@ export function FinancialTipsSection({
         )}
       </GlassCard>
 
-      {/* 3. Biblioteca de Principios Financieros y Reglas Personales */}
       <GlassCard>
         <View style={styles.filterHeader}>
           <Text style={styles.sectionTitle}>
@@ -776,15 +803,35 @@ export function FinancialTipsSection({
                   <View style={styles.tipTitleRow}>
                     <View style={styles.tipIconBadge}>
                       {tip.category === 'ahorro' ? (
-                        <PiggyBank size={15} color="#34D399" />
+                        <PiggyBank
+                          size={16}
+                          color={theme.colors.accentLink}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : tip.category === 'tarjetas' ? (
-                        <CreditCard size={15} color={colors.textPrimary} />
+                        <CreditCard
+                          size={16}
+                          color={theme.colors.textPrimary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : tip.category === 'emergencia' ? (
-                        <ShieldAlert size={15} color="#34D399" />
+                        <ShieldAlert
+                          size={16}
+                          color={theme.colors.accentLink}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : tip.category === 'presupuesto' ? (
-                        <TrendingUp size={15} color={colors.textPrimary} />
+                        <TrendingUp
+                          size={16}
+                          color={theme.colors.textPrimary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : (
-                        <Lightbulb size={15} color={colors.textPrimary} />
+                        <Lightbulb
+                          size={16}
+                          color={theme.colors.textPrimary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       )}
                     </View>
                     <View style={styles.tipTitleCol}>
@@ -811,9 +858,17 @@ export function FinancialTipsSection({
                       ]}
                     >
                       {isApplied ? (
-                        <BookmarkCheck size={14} color="#34D399" />
+                        <BookmarkCheck
+                          size={14}
+                          color={theme.colors.success}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : (
-                        <CheckCircle2 size={14} color={colors.textSecondary} />
+                        <CheckCircle2
+                          size={14}
+                          color={theme.colors.textSecondary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       )}
                       <Text
                         style={[
@@ -830,7 +885,11 @@ export function FinancialTipsSection({
                         onPress={() => handleDeleteCustomTip(tip.id)}
                         style={styles.deleteCustomBtn}
                       >
-                        <Trash2 size={14} color={colors.textMuted} />
+                        <Trash2
+                          size={14}
+                          color={theme.colors.textMuted}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       </Pressable>
                     ) : null}
                   </View>
@@ -839,7 +898,11 @@ export function FinancialTipsSection({
                 <Text style={styles.tipDescription}>{tip.description}</Text>
 
                 <View style={styles.actionStepBox}>
-                  <Target size={14} color="#34D399" />
+                  <Target
+                    size={14}
+                    color={theme.colors.accentLink}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.actionStepText}>
                     <Text style={styles.actionStepBold}>Acción recomendada: </Text>
                     {tip.actionStep}
@@ -854,413 +917,256 @@ export function FinancialTipsSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   container: {
-    width: '100%',
-    alignSelf: 'stretch',
-    gap: 20,
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
+    gap: theme.spacing.lg,
   },
   headerRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
+    flexWrap: 'wrap' as const,
     gap: 14,
   },
   headerTextCol: {
     flex: 1,
     minWidth: 260,
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   sparkleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: theme.colors.accentBorder,
   },
   sparkleBadgeText: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   headerActionsCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   heroFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  periodPicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  periodIconBtn: {
-    padding: 5,
-    borderRadius: radius.pill,
-  },
-  periodText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-    minWidth: 110,
-    textAlign: 'center',
-    textTransform: 'capitalize',
-  },
-  todayChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-  },
-  todayChipText: {
-    color: '#34D399',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  periodBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  periodBadgeText: {
-    color: colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.72,
-    transform: [{ scale: 0.98 }],
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   title: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    color: theme.colors.textPrimary,
+    fontSize: 21,
+    ...theme.typography.screenTitle,
   },
   subtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
+    ...theme.typography.body,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.divider,
+    backgroundColor: theme.colors.divider,
     marginVertical: 14,
   },
-  executiveRow: {
-    flexDirection: 'row',
-    gap: 14,
-  },
-  executiveRowMobile: {
-    flexDirection: 'column',
-  },
-  scoreBox: {
-    flex: 1,
-    minWidth: 200,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    gap: 8,
-  },
-  scoreTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  scoreLabel: {
-    color: colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  scoreValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  scoreNumber: {
-    fontSize: 36,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-  },
-  scoreScale: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignSelf: 'flex-start',
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 999,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  potentialSavingsBox: {
-    flex: 1.4,
-    minWidth: 240,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
-    gap: 8,
-  },
-  savingsLabel: {
-    color: '#34D399',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  savingsAmount: {
-    color: '#34D399',
-    fontSize: 32,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
-  },
-  savingsUnit: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  savingsAnnualHint: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  savingsAnnualHighlight: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
   ratiosGrid: {
-    marginTop: 14,
-    flexDirection: 'row',
+    marginTop: 6,
+    flexDirection: 'row' as const,
     gap: 10,
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
   },
   ratiosGridMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   ratioItem: {
     flex: 1,
     minWidth: 145,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.bentoCard,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    gap: 4,
+    borderColor: theme.colors.glassBorder,
+    gap: theme.spacing.xs,
   },
   ratioLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   ratioValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    fontSize: 20,
+    ...theme.typography.kpi,
   },
   ratioValueGood: {
-    color: '#34D399',
+    color: theme.colors.success,
   },
   ratioValueAlert: {
-    color: '#F59E0B',
+    color: theme.colors.warning,
   },
   ratioSub: {
-    color: colors.textMuted,
-    fontSize: 10.5,
+    color: theme.colors.textMuted,
+    fontSize: 11,
+    ...theme.typography.caption,
   },
   addTipButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.voltBg,
   },
   addTipButtonText: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   formContainer: {
     marginTop: 18,
     paddingTop: 18,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
     gap: 14,
   },
   formTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   formRow: {
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
   },
   formRowMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   formCol: {
     flex: 1,
   },
   categoryPickerWrap: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   fieldLabel: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   categoryChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
     marginVertical: 10,
   },
   categoryChip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   categoryChipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   categoryChipText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   categoryChipTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   formActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
   },
   sectionHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     marginBottom: 6,
   },
   sectionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     flexShrink: 1,
   },
   sectionTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     flexShrink: 1,
   },
   emptyInsightsBox: {
     padding: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: theme.spacing.sm,
   },
   emptyInsightsTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   emptyInsightsSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12.5,
-    textAlign: 'center',
+    ...theme.typography.body,
+    textAlign: 'center' as const,
   },
   insightsStack: {
-    gap: 12,
+    gap: theme.spacing.md,
     marginTop: 6,
   },
   insightCard: {
-    paddingHorizontal: 16,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
-    gap: 12,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
   },
   insightCardCritical: {
-    borderColor: 'rgba(248, 113, 113, 0.38)',
-    backgroundColor: 'rgba(248, 113, 113, 0.05)',
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   insightCardWarning: {
-    borderColor: 'rgba(245, 158, 11, 0.38)',
-    backgroundColor: 'rgba(245, 158, 11, 0.04)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   insightCardEmerald: {
-    borderColor: 'rgba(52, 211, 153, 0.38)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   insightHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
+    gap: theme.spacing.md,
+    flexWrap: 'wrap' as const,
   },
   insightTitleBlock: {
     flex: 1,
@@ -1268,285 +1174,279 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   insightSeverityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   severityPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   },
   severityPillText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    ...theme.typography.eyebrow,
   },
   badgePill: {
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   badgePillText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   insightTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     lineHeight: 22,
     flexShrink: 1,
   },
   insightSummary: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
     lineHeight: 18,
     opacity: 0.9,
   },
   savingsBadgeCol: {
-    alignItems: 'flex-end',
+    alignItems: 'flex-end' as const,
     gap: 2,
-    padding: 8,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    padding: theme.spacing.sm,
+    borderRadius: theme.radius.xs,
+    backgroundColor: theme.colors.successSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: theme.colors.successBorder,
   },
   savingsBadgeLabel: {
-    color: '#34D399',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: theme.colors.success,
+    ...theme.typography.eyebrow,
   },
   savingsBadgeValue: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 14,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   insightDetailText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12.5,
     lineHeight: 19,
+    ...theme.typography.body,
   },
   metricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   metricItemBox: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCardElevated,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.cardElevated,
     gap: 2,
   },
   metricItemLabel: {
-    color: colors.textMuted,
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    color: theme.colors.textMuted,
+    ...theme.typography.eyebrow,
   },
   metricItemValue: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.textPrimary,
+    fontSize: 12.5,
+    ...theme.typography.kpi,
   },
   actionBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
     gap: 10,
-    padding: 12,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
+    borderColor: theme.colors.accentBorder,
   },
   actionContentCol: {
     flex: 1,
     gap: 2,
   },
   actionHeader: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   actionText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
     lineHeight: 18,
+    ...theme.typography.body,
   },
   filterHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
     marginBottom: 6,
   },
   appliedCounterText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   tipsList: {
-    width: '100%',
-    marginTop: 8,
-    gap: 12,
+    width: '100%' as const,
+    marginTop: theme.spacing.sm,
+    gap: theme.spacing.md,
   },
   tipCard: {
-    width: '100%',
-    paddingHorizontal: 16,
+    width: '100%' as const,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
-    gap: 12,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
   },
   tipCardApplied: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.04)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   tipHeaderRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
     gap: 10,
   },
   tipTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
     gap: 10,
     flex: 1,
   },
   tipIconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   tipTitleCol: {
     flex: 1,
     gap: 6,
   },
   tipTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14.5,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     lineHeight: 20,
     flexShrink: 1,
   },
   tipMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   impactPill: {
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 2,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   impactPillText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   customPill: {
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accentSoft,
   },
   customPillText: {
-    color: '#34D399',
+    color: theme.colors.accentLink,
     fontSize: 10,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   tipActionsCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   applyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   applyButtonActive: {
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   applyButtonText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   applyButtonTextActive: {
-    color: '#34D399',
-    fontWeight: '700',
+    color: theme.colors.success,
+    ...theme.typography.bodyBold,
   },
   deleteCustomBtn: {
     padding: 6,
-    borderRadius: radius.sm,
+    borderRadius: theme.radius.xs,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   tipDescription: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
+    ...theme.typography.body,
   },
   actionStepBox: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    padding: 12,
-    borderRadius: radius.sm,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   actionStepText: {
     flex: 1,
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
     lineHeight: 18,
+    ...theme.typography.body,
   },
   actionStepBold: {
-    fontWeight: '700',
-    color: '#34D399',
+    ...theme.typography.bodyBold,
+    color: theme.colors.accentLink,
   },
 });

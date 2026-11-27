@@ -3,13 +3,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   View,
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
-import { colors } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -28,10 +28,11 @@ export function ScreenContainer({
 }: ScreenContainerProps) {
   const { isDesktop } = useResponsive();
   const insets = useSafeAreaInsets();
+  const styles = useThemedStyles(createStyles);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Luz ambiental monocromática sutil estilo iOS Liquid Glass + Tesla */}
+      {/* Luz ambiental monocromática + coral sutil estilo Titanium Monochrome */}
       <View pointerEvents="none" style={styles.ambientGlowTop} />
       <View pointerEvents="none" style={styles.ambientGlowBottom} />
 
@@ -73,68 +74,72 @@ export function ScreenContainer({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   safeArea: {
     flex: 1,
-    width: '100%',
-    height: '100%',
-    backgroundColor: colors.background,
+    width: '100%' as const,
+    height: '100%' as const,
+    backgroundColor: theme.colors.canvas,
   },
   flex: {
     flex: 1,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   scrollView: {
     flex: 1,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   ambientGlowTop: {
-    position: 'absolute',
-    top: -150,
-    alignSelf: 'center',
+    position: 'absolute' as const,
+    top: -170,
+    alignSelf: 'center' as const,
     width: 440,
     height: 440,
     borderRadius: 220,
-    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+    backgroundColor: theme.isDark
+      ? 'rgba(250, 107, 107, 0.045)'
+      : 'rgba(250, 107, 107, 0.035)',
   },
   ambientGlowBottom: {
-    position: 'absolute',
-    bottom: -190,
-    alignSelf: 'center',
+    position: 'absolute' as const,
+    bottom: -200,
+    alignSelf: 'center' as const,
     width: 460,
     height: 460,
     borderRadius: 230,
-    backgroundColor: 'rgba(16, 185, 129, 0.045)',
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.02)'
+      : 'rgba(15, 17, 21, 0.02)',
   },
   scrollContent: {
     flexGrow: 1,
-    width: '100%',
-    alignItems: 'center',
+    width: '100%' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 24,
-    paddingTop: 28,
+    paddingTop: theme.spacing.xl,
     paddingBottom: 64,
   },
   scrollContentMobile: {
-    width: '100%',
-    alignItems: 'stretch',
+    width: '100%' as const,
+    alignItems: 'stretch' as const,
     paddingHorizontal: 14,
     paddingTop: 14,
     paddingBottom: 148,
   },
   centeredContent: {
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
   },
   innerContainer: {
-    width: '100%',
+    width: '100%' as const,
     flexGrow: 1,
   },
   innerContainerMobile: {
-    width: '100%',
-    maxWidth: '100%',
-    alignSelf: 'stretch',
+    width: '100%' as const,
+    maxWidth: '100%' as const,
+    alignSelf: 'stretch' as const,
     flexGrow: 1,
   },
 });

@@ -184,22 +184,45 @@
 
 ---
 
-## [feat-ui-liquid-glass-design-system] - Sistema de Diseño Dark-First Liquid Glass y Componentes Atómicos
+## [feat-ui-liquid-glass-design-system] - Sistema de Diseño "Titanium Monochrome + Coral Red" y Componentes Atómicos
 - **Estado:** Estable
-- **Descripción:** Biblioteca de tokens visuales (`#050505` Pure Obsidian canvas, `#0B101B` Obsidian-Blue, superficies Bento y tipografía con `tabular-nums`) y componentes atómicos reutilizables con desenfoque nativo `expo-blur` (`GlassCard`), campos de texto estilizados (`GlassInput`), botones de alto contraste estilo Tesla (`TeslaButton`) y controles acordeón animados (`AccordionToggle`).
+- **Descripción:** Biblioteca centralizada de tokens visuales dual-tema (**Oscuro `#0A0B0D` por defecto** y **Claro `#F5F5F7`**) estilo Apple Pro / Tesla UI, con superficies monocromáticas grafito/titanio, desenfoque sutil (`expo-blur` + bordes hairline translúcidos + línea especular superior de `1px`), acento hegemónico único en Rojo Coral (`#FA6B6B`, contraste `#DF4F4F` en links en modo claro), botón contraste neutro Volt (`#F5F7FA` / `#111318`), tipografía dual Google Fonts (`Plus Jakarta Sans` 500/600/700 para display/títulos/KPIs/eyebrows con `tabular-nums`, e `Inter` 400/500/600/700 para cuerpo/UI/inputs sin faux-bold), geometría estandarizada (`radius`: `8/12/16/22/28/9999`, iconos de trazo `1.75px` y badges squircle `38×38px`) y eliminación del `outline` azul nativo en `:focus`/`:focus-visible` web.
 - **Archivos / Rutas Clave:**
-  - `src/theme/tokens.ts` (`colors`, `spacing`, `radius`, `typography`)
+  - `src/theme/tokens.ts` (`darkColors`, `lightColors`, `spacing`, `radius`, `iconTokens`, `shadows`, `fonts`, `typography`, `getTheme`, `themes`, `AppTheme`, `ThemeMode`)
   - `src/components/ui/GlassCard.tsx` (`GlassCard`)
   - `src/components/ui/GlassInput.tsx` (`GlassInput`)
   - `src/components/ui/TeslaButton.tsx` (`TeslaButton`)
   - `src/components/ui/AccordionToggle.tsx` (`AccordionToggle`, `triggerAccordionAnimation`)
 - **Puntos de Contacto / Interfaces:**
-  - **Props de `GlassCard`:** `{ children, style?, intensity?: number }`.
+  - **Props de `GlassCard`:** `{ children, style?, intensity?, elevated?, muted?, noPadding? }`.
   - **Props de `GlassInput`:** `TextInputProps & { label?: string, error?: string, containerStyle? }`.
-  - **Props de `TeslaButton`:** `{ title, onPress, variant?: 'primary' | 'secondary' | 'ghost', loading?: boolean, disabled?: boolean, style? }`.
+  - **Props de `TeslaButton`:** `{ title, onPress, variant?: 'primary' | 'secondary' | 'accent' | 'ghost', loading?: boolean, disabled?: boolean, style? }`.
   - **Props de `AccordionToggle`:** `{ expanded, onPress, count?, label?, accessibilityLabel? }`.
 - **Dependencias Internas:**
+  - `feat-ui-dual-theme-system`
   - Transversal a todas las pantallas y módulos de `src/app/` y `src/components/`.
+
+---
+
+## [feat-ui-dual-theme-system] - Soporte Dual Modo Oscuro / Claro y Persistencia de Preferencia
+- **Estado:** Estable
+- **Descripción:** Contexto reactivo de apariencia (`ThemeProvider`, `useTheme`, `useThemedStyles`) con modo Oscuro (`dark`) como predeterminado, cambio instantáneo entre Oscuro y Claro (`setMode`, `toggleTheme`), persistencia multiplataforma (`AsyncStorage` en iOS/Android y `localStorage` síncrono en Web bajo `@finanzapp_theme_mode_v1`), inyección CSS global para suprimir el outline azul en inputs web y selector visual reutilizable (`ThemeToggleButton` en variantes `pill`, `icon` y `segmented`) integrado en navegación lateral, cabecera móvil de Dashboard, pantallas de acceso y sección Apariencia de Perfil.
+- **Archivos / Rutas Clave:**
+  - `src/context/ThemeContext.tsx` (`ThemeProvider`, `useTheme`, `useThemedStyles`)
+  - `src/components/ui/ThemeToggleButton.tsx` (`ThemeToggleButton`)
+  - `src/app/_layout.tsx` (carga de `@expo-google-fonts/plus-jakarta-sans` y `@expo-google-fonts/inter`, `ThemeProvider`, `StatusBar` adaptativa)
+  - `src/components/layout/AdaptiveNavigation.tsx` (`ThemeToggleButton variant="pill"`)
+  - `src/app/(main)/dashboard.tsx` (`ThemeToggleButton variant="icon"`)
+  - `src/app/(main)/profile.tsx` (`ThemeToggleButton variant="segmented"`)
+  - `src/app/index.tsx`, `src/app/(auth)/login.tsx`, `src/app/(auth)/register.tsx` (`ThemeToggleButton variant="icon"`)
+- **Puntos de Contacto / Interfaces:**
+  - **Hook:** `useTheme(): { mode, isDark, theme, colors, setMode, toggleTheme }`
+  - **Memoized Styles Helper:** `useThemedStyles<T>(factory: (theme: AppTheme) => T): T`
+  - **Componente UI:** `<ThemeToggleButton variant?: 'pill' | 'icon' | 'segmented' />`
+- **Dependencias Internas:**
+  - `feat-ui-liquid-glass-design-system`
+  - `feat-profile-personal-data`
+  - `feat-dashboard-console`
 
 ---
 
@@ -761,9 +784,9 @@
 
 ---
 
-## [feat-ui-ambient-hero-card] - Sistema Transversal de Cabecera Ambiental Liquid Glass y Acciones Circulares
+## [feat-ui-ambient-hero-card] - Sistema Transversal de Cabecera Ambiental Titanium + Coral y Acciones Circulares
 - **Estado:** Estable
-- **Descripción:** Componente visual reutilizable (`AmbientHeroCard`) que unifica la estética de cabecera en todas las pantallas y pestañas de FinanzApp: fondo `#0B101B` con doble halo radial SVG (`heroBlueOrbGlow` + `heroEmeraldSideGlow`), píldora superior interactiva con selector `< Mes >` integrado (`onPrevPeriod`, `onNextPeriod`), contador de alertas con ícono de llama (`Flame`), anillo circular SVG de porcentaje (`36×36px`), monto principal gigante con `tabular-nums` y badge de variación, fila inferior de botones circulares de acción rápida (`52×52px` con `gap: 10`) con iconografía vectorial fintech duotono/squircle a medida (`FintechAddIcon`, `FintechGoalsIcon`, `FintechAnalyticsIcon`, `FintechSparklesIcon`, `FintechExportIcon`, `FintechProfileIcon`, `FintechWalletIcon`, `FintechCheckIcon`, `FintechCopyIcon`, `FintechLogoutIcon`, `FintechCartIcon`) y orbe azul luminoso interactivo (`52×52px`).
+- **Descripción:** Componente visual reutilizable (`AmbientHeroCard`) que unifica la estética de cabecera en todas las pantallas y pestañas de FinanzApp: superficie Titanium Obsidian (`#14161A`) con línea especular superior de `1px` y doble halo radial SVG Titanium + Rojo Coral (`#FA6B6B`), píldora superior interactiva con selector `< Mes >` integrado (`onPrevPeriod`, `onNextPeriod`), contador de alertas con ícono de llama (`Flame`), anillo circular SVG de porcentaje (`36×36px`) con trazo Coral Red, monto principal gigante en `Plus Jakarta Sans` con `tabular-nums` y badge de variación, fila inferior de botones circulares de acción rápida (`52×52px` con `gap: 10`) con iconografía vectorial fintech de trazo limpio `1.75px` (`FintechAddIcon`, `FintechGoalsIcon`, `FintechAnalyticsIcon`, `FintechSparklesIcon`, `FintechExportIcon`, `FintechProfileIcon`, `FintechWalletIcon`, `FintechCheckIcon`, `FintechCopyIcon`, `FintechLogoutIcon`, `FintechCartIcon`) y orbe Coral interactivo (`52×52px`).
 - **Archivos / Rutas Clave:**
   - `src/components/ui/AmbientHeroCard.tsx` (`AmbientHeroCard`, `AmbientHeroAction`, `AmbientHeroCardProps`, `FintechAddIcon`, `FintechGoalsIcon`, `FintechAnalyticsIcon`, `FintechSparklesIcon`, `FintechExportIcon`, `FintechProfileIcon`, `FintechWalletIcon`, `FintechCheckIcon`, `FintechCopyIcon`, `FintechLogoutIcon`, `FintechCartIcon`)
   - `src/app/(main)/dashboard.tsx` (`DashboardScreen`)

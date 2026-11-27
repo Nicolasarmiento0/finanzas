@@ -1,10 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, Text, View, ViewStyle } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { useFinanzAI } from '@/context/FinanzAIContext';
-import { colors, radius } from '@/theme/tokens';
-
-const EMERALD = '#34D399';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { AppTheme } from '@/theme/tokens';
 
 interface FinanzAITriggerButtonProps {
   variant?: 'fab' | 'inline' | 'sidebar';
@@ -20,6 +19,8 @@ export function FinanzAITriggerButton({
   initialQuery,
 }: FinanzAITriggerButtonProps) {
   const { openFinanzAI } = useFinanzAI();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const handlePress = () => {
     openFinanzAI(initialQuery);
@@ -36,7 +37,11 @@ export function FinanzAITriggerButton({
         ]}
       >
         <View style={styles.sidebarIconBox}>
-          <Sparkles size={16} color={EMERALD} />
+          <Sparkles
+            size={18}
+            color={theme.colors.accentLink}
+            strokeWidth={theme.icons.strokeWidth}
+          />
         </View>
         <View style={styles.sidebarTextCol}>
           <Text style={styles.sidebarTitle}>FinanzAI</Text>
@@ -56,7 +61,11 @@ export function FinanzAITriggerButton({
           style,
         ]}
       >
-        <Sparkles size={14} color={EMERALD} />
+        <Sparkles
+          size={14}
+          color={theme.colors.accentLink}
+          strokeWidth={theme.icons.strokeWidth}
+        />
         <Text style={styles.inlineText}>{label}</Text>
       </Pressable>
     );
@@ -75,95 +84,94 @@ export function FinanzAITriggerButton({
       accessibilityLabel="Abrir Asistente Rápido FinanzAI"
     >
       <View style={styles.fabInner}>
-        <Sparkles size={18} color="#050505" strokeWidth={2.5} />
+        <Sparkles
+          size={18}
+          color={theme.colors.accentText}
+          strokeWidth={theme.icons.strokeWidth}
+        />
         <Text style={styles.fabText}>FinanzAI</Text>
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   buttonPressed: {
-    opacity: 0.8,
+    opacity: 0.82,
     transform: [{ scale: 0.97 }],
   },
   // FAB
   fabButton: {
-    position: 'absolute',
-    bottom: 84, // Por encima de la barra inferior móvil
+    position: 'absolute' as const,
+    bottom: 84,
     right: 18,
-    borderRadius: radius.pill,
-    backgroundColor: EMERALD,
-    paddingHorizontal: 16,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accent,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 10,
-    shadowColor: EMERALD,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 8,
+    ...theme.shadows.floating,
     zIndex: 99,
   },
   fabInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   fabText: {
-    color: '#050505',
+    color: theme.colors.accentText,
     fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    ...theme.typography.bodyBold,
   },
   // Inline
   inlineButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: theme.colors.accentBorder,
     flexShrink: 0,
   },
   inlineText: {
-    color: colors.textPrimary,
+    color: theme.colors.accentLink,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   // Sidebar
   sidebarButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.22)',
-    marginVertical: 8,
+    borderColor: theme.colors.accentBorder,
+    marginVertical: theme.spacing.sm,
   },
   sidebarIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(52, 211, 153, 0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    backgroundColor: theme.colors.accentSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   sidebarTextCol: {
     flex: 1,
   },
   sidebarTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   sidebarSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10,
-    fontWeight: '500',
+    ...theme.typography.caption,
   },
 });

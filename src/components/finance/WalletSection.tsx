@@ -1,16 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
   Calendar,
   Check,
   Coffee,
   Coins,
-  DollarSign,
   HandCoins,
   Landmark,
   Pencil,
@@ -36,8 +30,9 @@ import {
 } from '@/components/ui/AccordionToggle';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { TeslaButton } from '@/components/ui/TeslaButton';
-import { useResponsive } from '@/hooks/useResponsive';
 import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { useResponsive } from '@/hooks/useResponsive';
 import { QuickExpenseShortcuts } from './QuickExpenseShortcuts';
 import {
   Account,
@@ -57,27 +52,28 @@ import {
   SharedExpenseCategoryIcon,
   shiftPeriod,
 } from '@/lib/finance';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 function renderSharedCategoryIcon(
   iconName: SharedExpenseCategoryIcon,
   size: number,
-  color: string
+  color: string,
+  strokeWidth = 1.75
 ) {
   switch (iconName) {
     case 'Utensils':
-      return <Utensils size={size} color={color} />;
+      return <Utensils size={size} color={color} strokeWidth={strokeWidth} />;
     case 'Coffee':
-      return <Coffee size={size} color={color} />;
+      return <Coffee size={size} color={color} strokeWidth={strokeWidth} />;
     case 'Tag':
-      return <Tag size={size} color={color} />;
+      return <Tag size={size} color={color} strokeWidth={strokeWidth} />;
     case 'Sparkles':
-      return <Sparkles size={size} color={color} />;
+      return <Sparkles size={size} color={color} strokeWidth={strokeWidth} />;
     case 'HandCoins':
-      return <HandCoins size={size} color={color} />;
+      return <HandCoins size={size} color={color} strokeWidth={strokeWidth} />;
     case 'Receipt':
     default:
-      return <Receipt size={size} color={color} />;
+      return <Receipt size={size} color={color} strokeWidth={strokeWidth} />;
   }
 }
 
@@ -108,8 +104,10 @@ export function WalletSection({
   onUpdateVariableExpense,
   onDeleteVariableExpense,
 }: WalletSectionProps) {
-  const { isDesktop, isMobile } = useResponsive();
-  const { isPrivacyEnabled } = usePrivacy();
+  const { isMobile } = useResponsive();
+  usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   // Gestión de Cuentas Corrientes / Vista
   const [showCheckingForm, setShowCheckingForm] = useState(false);
@@ -144,7 +142,6 @@ export function WalletSection({
   const [savingEditExpense, setSavingEditExpense] = useState(false);
   const [editExpenseError, setEditExpenseError] = useState<string | null>(null);
 
-  // Cuentas Corrientes y Débito
   const checkingAccounts = useMemo(
     () => accounts.filter((a) => a.type === 'checking'),
     [accounts]
@@ -154,7 +151,6 @@ export function WalletSection({
     [checkingAccounts]
   );
 
-  // Gastos variables registrados en el periodo
   const periodExpenses = useMemo(
     () =>
       variableExpenses.filter(
@@ -168,7 +164,6 @@ export function WalletSection({
     [periodExpenses]
   );
 
-  // Saldos disponibles en cada cuenta tras descontar los gastos variables del periodo
   const checkingAccountBalances = useMemo(() => {
     const validIds = new Set(checkingAccounts.map((a) => a.id));
     const fallbackId = checkingAccounts[0]?.id;
@@ -212,8 +207,6 @@ export function WalletSection({
     [checkingAccountBalances]
   );
 
-  // Cálculos de presupuesto de sueldo libre:
-  // 1. Ingresos del mes
   const activeItems = useMemo(
     () => recurringItems.filter((i) => isItemActiveInMonth(i, period)),
     [recurringItems, period]
@@ -225,8 +218,6 @@ export function WalletSection({
         .reduce((sum, i) => sum + i.amount, 0),
     [activeItems]
   );
-
-  // 2. Gastos fijos del mes
   const monthlyFixedExpenses = useMemo(
     () =>
       activeItems
@@ -235,7 +226,6 @@ export function WalletSection({
     [activeItems]
   );
 
-  // 3. Tarjetas facturadas
   const creditCards = useMemo(
     () => accounts.filter((a) => a.type === 'credit_card'),
     [accounts]
@@ -245,7 +235,6 @@ export function WalletSection({
     [creditCards]
   );
 
-  // 4. Ahorro establecido (personal + pareja)
   const savingsAccounts = useMemo(
     () => accounts.filter((a) => a.type === 'savings'),
     [accounts]
@@ -256,11 +245,6 @@ export function WalletSection({
     [savingsAccounts]
   );
 
-  // Sueldo libre base disponible para gastos variables en el mes:
-  // Si el usuario tiene cuentas corrientes / vista registradas, asociamos directamente
-  // su Sueldo Libre Inicial a los Saldos Base Registrados en Cuentas (Hoy).
-  // Si no ha registrado cuentas corrientes, calculamos la fórmula teórica:
-  // Sueldo Libre = Ingresos - Gastos Fijos - Tarjetas Facturadas - Ahorro
   const initialFreeBudget = useMemo(() => {
     if (checkingAccounts.length > 0) {
       return totalCheckingBase;
@@ -284,7 +268,6 @@ export function WalletSection({
       ? Math.min(100, Math.round((totalSpentInVariables / initialFreeBudget) * 100))
       : 0;
 
-  // Días restantes en el mes para cálculo de ritmo diario
   const remainingDaysInMonth = useMemo(() => {
     const now = new Date();
     const [y, m] = period.split('-').map(Number);
@@ -302,7 +285,6 @@ export function WalletSection({
       ? Math.round(remainingFreeBudget / remainingDaysInMonth)
       : 0;
 
-  // Handlers de Cuentas Corrientes
   const openCreateChecking = () => {
     setEditingCheckingId(null);
     setCheckingName('');
@@ -345,7 +327,6 @@ export function WalletSection({
     }
   };
 
-  // Handlers de Gastos Variables
   const handleSaveVariableExpense = async () => {
     setExpenseError(null);
     const amountNum = Math.round(Number(varAmount.replace(/\D/g, '') || 0));
@@ -437,12 +418,15 @@ export function WalletSection({
 
   return (
     <View style={styles.container}>
-      {/* =====================================================================
-          HERO AMBIENTAL: BILLETERA Y DISPONIBLE RESTANTE HOY (SAFE-TO-SPEND)
-         ===================================================================== */}
       <AmbientHeroCard
         capsuleLabel={`Billetera · ${formatPeriodFull(period)}`}
-        capsuleIcon={<Wallet size={12} color="#FFFFFF" />}
+        capsuleIcon={
+          <Wallet
+            size={12}
+            color={theme.colors.textPrimary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
+        }
         onPrevPeriod={() => onChangePeriod(shiftPeriod(period, -1))}
         onNextPeriod={() => onChangePeriod(shiftPeriod(period, 1))}
         flameCount={periodExpenses.length}
@@ -473,14 +457,15 @@ export function WalletSection({
         ]}
       />
 
-      {/* =====================================================================
-          1. WIDGETS BENTO DE FLUJO LIBRE Y SAFE-TO-SPEND DIARIO
-         ===================================================================== */}
       <View style={[styles.bentoPairRow, isMobile && styles.bentoPairColMobile]}>
         <View style={styles.bentoLeftWidget}>
           <View style={styles.bentoWidgetTopRow}>
             <Text style={styles.bentoWidgetTitle}>Sueldo Libre Inicial</Text>
-            <Coins size={15} color={colors.textSecondary} />
+            <Coins
+              size={16}
+              color={theme.colors.textSecondary}
+              strokeWidth={theme.icons.strokeWidth}
+            />
           </View>
           <Text
             numberOfLines={1}
@@ -504,12 +489,16 @@ export function WalletSection({
         <View style={styles.bentoRightWidget}>
           <View style={styles.bentoWidgetTopRow}>
             <Text style={styles.bentoWidgetTitle}>Gastado en Variables</Text>
-            <TrendingDown size={15} color="#F59E0B" />
+            <TrendingDown
+              size={16}
+              color={theme.colors.warning}
+              strokeWidth={theme.icons.strokeWidth}
+            />
           </View>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            style={[styles.bentoWidgetBigValue, { color: '#F59E0B' }]}
+            style={[styles.bentoWidgetBigValue, { color: theme.colors.warning }]}
           >
             {formatCLP(totalSpentInVariables)}
           </Text>
@@ -531,8 +520,7 @@ export function WalletSection({
       </View>
 
       <GlassCard>
-        {/* Barra de Progreso de Consumo del Presupuesto Diario */}
-        <View style={[styles.budgetProgressSection, { marginTop: 0 }]}>
+        <View style={styles.budgetProgressSection}>
           <View style={styles.budgetProgressHeader}>
             <Text style={styles.budgetProgressLabel}>
               Consumo de Presupuesto Libre: {spentRatio}%
@@ -548,18 +536,25 @@ export function WalletSection({
                 {
                   width: `${Math.min(100, spentRatio)}%`,
                   backgroundColor:
-                    spentRatio > 85 ? '#EF4444' : spentRatio > 60 ? '#F59E0B' : '#34D399',
+                    spentRatio > 85
+                      ? theme.colors.danger
+                      : spentRatio > 60
+                      ? theme.colors.warning
+                      : theme.colors.accent,
                 },
               ]}
             />
           </View>
         </View>
 
-        {/* Banner Hero: Presupuesto Diario Seguro (Safe-to-Spend) */}
         <View style={styles.safeToSpendHeroBox}>
           <View style={styles.safeToSpendTopRow}>
             <View style={styles.safeToSpendIconWrap}>
-              <Sparkles size={16} color="#34D399" />
+              <Sparkles
+                size={theme.icons.size}
+                color={theme.colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <View style={styles.safeToSpendTitleCol}>
               <View style={styles.safeToSpendBadgeRow}>
@@ -592,11 +587,18 @@ export function WalletSection({
                   </Text>
                 </View>
               </View>
-              <Text style={styles.safeToSpendTitle}>Presupuesto Diario Seguro (Safe-to-Spend)</Text>
+              <Text style={styles.safeToSpendTitle}>
+                Presupuesto Diario Seguro (Safe-to-Spend)
+              </Text>
             </View>
           </View>
 
-          <View style={[styles.safeToSpendMetricsRow, isMobile && styles.safeToSpendMetricsRowMobile]}>
+          <View
+            style={[
+              styles.safeToSpendMetricsRow,
+              isMobile && styles.safeToSpendMetricsRowMobile,
+            ]}
+          >
             <View style={styles.safeToSpendNumberCol}>
               <Text
                 style={[
@@ -612,15 +614,29 @@ export function WalletSection({
               </Text>
             </View>
 
-            <View style={[styles.safeToSpendPillsCol, isMobile && styles.safeToSpendPillsColMobile]}>
+            <View
+              style={[
+                styles.safeToSpendPillsCol,
+                isMobile && styles.safeToSpendPillsColMobile,
+              ]}
+            >
               <View style={styles.safeToSpendMetaPill}>
-                <Calendar size={12} color={colors.textSecondary} />
+                <Calendar
+                  size={12}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.safeToSpendMetaPillText}>
-                  {remainingDaysInMonth} {remainingDaysInMonth === 1 ? 'día restante' : 'días restantes'}
+                  {remainingDaysInMonth}{' '}
+                  {remainingDaysInMonth === 1 ? 'día restante' : 'días restantes'}
                 </Text>
               </View>
               <View style={styles.safeToSpendMetaPill}>
-                <Coins size={12} color="#34D399" />
+                <Coins
+                  size={12}
+                  color={theme.colors.success}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.safeToSpendMetaPillText}>
                   {formatCLP(remainingFreeBudget)} libres totales
                 </Text>
@@ -630,9 +646,6 @@ export function WalletSection({
         </View>
       </GlassCard>
 
-      {/* =====================================================================
-          2. SALDOS BASE EN CUENTAS CORRIENTES / VISTA (HOY)
-         ===================================================================== */}
       <GlassCard>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionHeaderTextCol}>
@@ -648,16 +661,16 @@ export function WalletSection({
             </Text>
           </View>
 
-          <Pressable
-            onPress={openCreateChecking}
-            style={styles.addPillButton}
-          >
-            <Plus size={13} color={colors.buttonPrimaryText} />
+          <Pressable onPress={openCreateChecking} style={styles.addPillButton}>
+            <Plus
+              size={14}
+              color={theme.colors.voltText}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.addPillButtonText}>Agregar Cuenta</Text>
           </Pressable>
         </View>
 
-        {/* Lista de Cuentas */}
         {checkingAccountBalances.length === 0 ? (
           <View style={styles.emptyAccountsBox}>
             <Text style={styles.emptyAccountsText}>
@@ -673,7 +686,11 @@ export function WalletSection({
               >
                 <View style={styles.accountCardHeader}>
                   <View style={styles.accountCardIconWrap}>
-                    <Landmark size={15} color={colors.textPrimary} />
+                    <Landmark
+                      size={16}
+                      color={theme.colors.textPrimary}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </View>
                   <Text style={styles.accountCardName} numberOfLines={1}>
                     {acc.name}
@@ -683,7 +700,7 @@ export function WalletSection({
                 <Text
                   style={[
                     styles.accountCardBalance,
-                    acc.availableBalance < 0 && { color: '#EF4444' },
+                    acc.availableBalance < 0 && { color: theme.colors.danger },
                   ]}
                 >
                   {formatCLP(acc.availableBalance)}
@@ -701,14 +718,22 @@ export function WalletSection({
                     onPress={() => openEditChecking(acc)}
                     style={styles.accountActionBtn}
                   >
-                    <Pencil size={12} color={colors.textSecondary} />
+                    <Pencil
+                      size={12}
+                      color={theme.colors.textSecondary}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.accountActionBtnText}>Editar Saldo Base</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => onDeleteAccount(acc.id)}
                     style={styles.accountDeleteBtn}
                   >
-                    <Trash2 size={12} color={colors.textMuted} />
+                    <Trash2
+                      size={13}
+                      color={theme.colors.textMuted}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </Pressable>
                 </View>
               </View>
@@ -716,7 +741,6 @@ export function WalletSection({
           </View>
         )}
 
-        {/* Formulario Inline para Crear / Editar Cuenta */}
         {showCheckingForm ? (
           <View style={styles.inlineFormBox}>
             <Text style={styles.inlineFormTitle}>
@@ -762,9 +786,6 @@ export function WalletSection({
         ) : null}
       </GlassCard>
 
-      {/* =====================================================================
-          3. REGISTRO ÁGIL DE GASTOS VARIABLES DIARIOS
-         ===================================================================== */}
       <GlassCard>
         <View style={styles.sectionHeaderRow}>
           <Pressable
@@ -783,10 +804,14 @@ export function WalletSection({
           <View style={styles.sectionHeaderActions}>
             <Pressable
               onPress={() => setShowExpenseForm(!showExpenseForm)}
-              style={[styles.addPillButton, styles.addPillButtonEmerald]}
+              style={[styles.addPillButton, styles.addPillButtonAccent]}
             >
-              <Plus size={13} color="#050505" />
-              <Text style={styles.addPillButtonTextEmerald}>
+              <Plus
+                size={14}
+                color={theme.colors.accentText}
+                strokeWidth={theme.icons.strokeWidth}
+              />
+              <Text style={styles.addPillButtonTextAccent}>
                 {showExpenseForm ? 'Ocultar' : 'Registrar Gasto'}
               </Text>
             </Pressable>
@@ -800,7 +825,6 @@ export function WalletSection({
           </View>
         </View>
 
-        {/* Catálogo de Acciones Rápidas (Micro-Gastos Chilenos con Edición al Vuelo) */}
         <QuickExpenseShortcuts
           accounts={accounts}
           checkingAccounts={checkingAccountsForQuickLog}
@@ -811,14 +835,12 @@ export function WalletSection({
 
         <View style={styles.divider} />
 
-        {/* Formulario de Nuevo Gasto Variable */}
         {showExpenseForm ? (
           <View style={styles.expenseFormBox}>
             <Text style={styles.formSectionTitle}>
               Registrar Gasto Variable Cotidiano
             </Text>
 
-            {/* Categorías Rápidas */}
             <View style={styles.formSectionGroup}>
               <Text style={styles.fieldSectionLabel}>CATEGORÍA</Text>
               <View style={styles.chipsWrap}>
@@ -832,19 +854,20 @@ export function WalletSection({
                         styles.chip,
                         selected && {
                           borderColor: cat.color,
-                          backgroundColor: `${cat.color}24`,
+                          backgroundColor: `${cat.color}20`,
                         },
                       ]}
                     >
                       {renderSharedCategoryIcon(
                         cat.iconName,
                         12,
-                        selected ? cat.color : colors.textSecondary
+                        selected ? cat.color : theme.colors.textSecondary,
+                        theme.icons.strokeWidth
                       )}
                       <Text
                         style={[
                           styles.chipText,
-                          selected && { color: cat.color, fontWeight: '700' },
+                          selected && { color: cat.color, ...theme.typography.bodyBold },
                         ]}
                       >
                         {cat.label}
@@ -855,7 +878,6 @@ export function WalletSection({
               </View>
             </View>
 
-            {/* Cuenta de Pago */}
             {checkingAccounts.length > 0 ? (
               <View style={styles.formSectionGroup}>
                 <Text style={styles.fieldSectionLabel}>CUENTA O DÉBITO ASOCIADA</Text>
@@ -868,7 +890,13 @@ export function WalletSection({
                         onPress={() => setVarAccountId(acc.id)}
                         style={[styles.chip, selected && styles.chipActive]}
                       >
-                        <Landmark size={12} color={selected ? '#050505' : colors.textSecondary} />
+                        <Landmark
+                          size={12}
+                          color={
+                            selected ? theme.colors.voltText : theme.colors.textSecondary
+                          }
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                           {acc.name}
                         </Text>
@@ -879,7 +907,6 @@ export function WalletSection({
               </View>
             ) : null}
 
-            {/* Inputs de Título y Monto */}
             <View style={styles.formInputsGroup}>
               <GlassInput
                 label="Descripción del Gasto"
@@ -896,7 +923,6 @@ export function WalletSection({
               />
             </View>
 
-            {/* Checkbox: Descontar de cuenta */}
             {checkingAccounts.length > 0 ? (
               <Pressable
                 onPress={() => setDeductFromBalance(!deductFromBalance)}
@@ -908,7 +934,9 @@ export function WalletSection({
                     deductFromBalance && styles.checkboxBoxChecked,
                   ]}
                 >
-                  {deductFromBalance ? <Check size={12} color="#050505" strokeWidth={3} /> : null}
+                  {deductFromBalance ? (
+                    <Check size={12} color={theme.colors.accentText} strokeWidth={3} />
+                  ) : null}
                 </View>
                 <Text style={styles.checkboxOptionText}>
                   Descontar automáticamente este monto del saldo de la cuenta corriente
@@ -923,6 +951,7 @@ export function WalletSection({
             <View style={styles.formSubmitRow}>
               <TeslaButton
                 title="Guardar Gasto Variable"
+                variant="accent"
                 onPress={handleSaveVariableExpense}
                 loading={submittingExpense}
               />
@@ -930,7 +959,6 @@ export function WalletSection({
           </View>
         ) : null}
 
-        {/* Lista Cronológica de Gastos Variables (Acordeón) */}
         {!isVariableListExpanded ? (
           <Pressable
             onPress={toggleVariableListAccordion}
@@ -976,11 +1004,19 @@ export function WalletSection({
                     <View style={styles.inlineEditExpenseBox}>
                       <View style={styles.inlineEditHeader}>
                         <View style={styles.inlineEditHeaderLeft}>
-                          <Pencil size={14} color="#34D399" />
+                          <Pencil
+                            size={14}
+                            color={theme.colors.accentLink}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                           <Text style={styles.inlineEditTitle}>Editar Gasto Variable</Text>
                         </View>
                         <Pressable onPress={closeEditExpense} style={styles.inlineEditCloseBtn}>
-                          <X size={14} color={colors.textSecondary} />
+                          <X
+                            size={14}
+                            color={theme.colors.textSecondary}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                         </Pressable>
                       </View>
 
@@ -1023,19 +1059,23 @@ export function WalletSection({
                                   styles.chip,
                                   isSelected && {
                                     borderColor: cat.color,
-                                    backgroundColor: `${cat.color}22`,
+                                    backgroundColor: `${cat.color}20`,
                                   },
                                 ]}
                               >
                                 {renderSharedCategoryIcon(
                                   cat.iconName,
                                   13,
-                                  isSelected ? cat.color : colors.textSecondary
+                                  isSelected ? cat.color : theme.colors.textSecondary,
+                                  theme.icons.strokeWidth
                                 )}
                                 <Text
                                   style={[
                                     styles.chipText,
-                                    isSelected && { color: cat.color, fontWeight: '700' },
+                                    isSelected && {
+                                      color: cat.color,
+                                      ...theme.typography.bodyBold,
+                                    },
                                   ]}
                                 >
                                   {cat.label}
@@ -1065,9 +1105,10 @@ export function WalletSection({
                                     size={13}
                                     color={
                                       isSelected
-                                        ? colors.buttonPrimaryText
-                                        : colors.textSecondary
+                                        ? theme.colors.voltText
+                                        : theme.colors.textSecondary
                                     }
+                                    strokeWidth={theme.icons.strokeWidth}
                                   />
                                   <Text
                                     style={[
@@ -1147,13 +1188,21 @@ export function WalletSection({
                           onPress={() => openEditExpense(exp)}
                           style={styles.iconSmallBtn}
                         >
-                          <Pencil size={13} color={colors.textSecondary} />
+                          <Pencil
+                            size={13}
+                            color={theme.colors.textSecondary}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                         </Pressable>
                         <Pressable
                           onPress={() => onDeleteVariableExpense(exp.id)}
                           style={styles.iconSmallBtn}
                         >
-                          <Trash2 size={13} color={colors.textMuted} />
+                          <Trash2
+                            size={13}
+                            color={theme.colors.textMuted}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                         </Pressable>
                       </View>
                     </View>
@@ -1168,266 +1217,132 @@ export function WalletSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   container: {
-    width: '100%',
-    alignSelf: 'stretch',
-    gap: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  headerTextCol: {
-    flex: 1,
-    minWidth: 260,
-    gap: 4,
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
+    gap: theme.spacing.base,
   },
   sectionEyebrow: {
-    color: '#34D399',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-  },
-  headerTitle: {
-    color: colors.textPrimary,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  headerSubtitle: {
-    color: colors.textSecondary,
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginTop: 2,
-  },
-  periodNavigator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  periodNavBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  periodText: {
-    color: colors.textPrimary,
-    fontSize: 12.5,
-    fontWeight: '700',
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.divider,
+    backgroundColor: theme.colors.divider,
     marginVertical: 14,
   },
-  metricsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  metricsGridMobile: {
-    flexDirection: 'column',
-    gap: 10,
-  },
-  metricBox: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.025)',
-    flexDirection: 'column',
-    justifyContent: 'flex-start',
-    minHeight: 100,
-    gap: 6,
-  },
-  metricBoxMobile: {
-    flex: 0,
-    width: '100%',
-    minHeight: 'auto',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 6,
-  },
-  metricBoxHighlight: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
-  },
-  metricIconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metricLabel: {
-    color: colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    lineHeight: 15,
-  },
-  metricLabelEmerald: {
-    color: '#34D399',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    lineHeight: 15,
-  },
-  metricValue: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.4,
-    lineHeight: 24,
-  },
-  metricValueEmerald: {
-    color: '#34D399',
-    fontSize: 20,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.4,
-    lineHeight: 26,
-  },
-  metricValueNegative: {
-    color: '#F87171',
-  },
-  metricSub: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    lineHeight: 16,
-    flexShrink: 1,
-  },
   budgetProgressSection: {
-    marginTop: 14,
     gap: 6,
   },
   budgetProgressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
   },
   budgetProgressLabel: {
-    color: colors.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    ...theme.typography.bodySemiBold,
   },
   budgetProgressPercent: {
-    color: '#34D399',
-    fontSize: 11.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.success,
+    fontSize: 12,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   budgetProgressTrack: {
-    height: 7,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    overflow: 'hidden',
+    height: 8,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    overflow: 'hidden' as const,
   },
   budgetProgressFill: {
-    height: '100%',
-    borderRadius: radius.pill,
+    height: '100%' as const,
+    borderRadius: theme.radius.pill,
   },
   safeToSpendHeroBox: {
-    marginTop: 16,
+    marginTop: theme.spacing.base,
     padding: 18,
-    borderRadius: 22,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.32)',
-    backgroundColor: colors.bentoCard,
-    gap: 12,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
   },
   safeToSpendTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
   },
   safeToSpendIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    backgroundColor: theme.colors.accentSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   safeToSpendTitleCol: {
     flex: 1,
     gap: 2,
   },
   safeToSpendBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
+    flexWrap: 'wrap' as const,
   },
   safeToSpendEyebrow: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   safeToSpendStatusBadge: {
     paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: radius.pill,
+    paddingHorizontal: theme.spacing.sm,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   },
   statusBadgeOptimal: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   statusBadgeWarning: {
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   statusBadgeDanger: {
-    borderColor: 'rgba(239, 68, 68, 0.4)',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   statusBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   statusBadgeTextOptimal: {
-    color: '#34D399',
+    color: theme.colors.success,
   },
   statusBadgeTextWarning: {
-    color: '#F59E0B',
+    color: theme.colors.warning,
   },
   statusBadgeTextDanger: {
-    color: '#EF4444',
+    color: theme.colors.danger,
   },
   safeToSpendTitle: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    fontSize: 14.5,
+    ...theme.typography.cardTitle,
   },
   safeToSpendMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
   },
   safeToSpendMetricsRowMobile: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start' as const,
     gap: 10,
   },
   safeToSpendNumberCol: {
@@ -1436,59 +1351,58 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   safeToSpendAmount: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   safeToSpendAmountDanger: {
-    color: '#EF4444',
+    color: theme.colors.danger,
   },
   safeToSpendAmountPerDay: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 14,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   safeToSpendSubtext: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
   },
   safeToSpendPillsCol: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    gap: theme.spacing.sm,
+    flexWrap: 'wrap' as const,
   },
   safeToSpendPillsColMobile: {
-    width: '100%',
-    flexDirection: 'row',
+    width: '100%' as const,
+    flexDirection: 'row' as const,
   },
   safeToSpendMetaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   safeToSpendMetaPillText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 11,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
   },
   sectionHeaderTextCol: {
     flex: 1,
@@ -1496,318 +1410,318 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   sectionHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   collapsedAccordionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   collapsedAccordionInfo: {
     flex: 1,
     gap: 3,
   },
   collapsedAccordionTitle: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    fontSize: 13.5,
+    ...theme.typography.bodyBold,
   },
   collapsedAccordionSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
   },
   sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    color: theme.colors.textPrimary,
+    fontSize: 16.5,
+    ...theme.typography.cardTitle,
   },
   sectionSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
+    ...theme.typography.body,
   },
   addPillButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.voltBg,
   },
-  addPillButtonEmerald: {
-    backgroundColor: '#34D399',
+  addPillButtonAccent: {
+    backgroundColor: theme.colors.accent,
   },
   addPillButtonText: {
-    color: colors.buttonPrimaryText,
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    fontSize: 12,
+    ...theme.typography.bodyBold,
   },
-  addPillButtonTextEmerald: {
-    color: '#050505',
-    fontSize: 11.5,
-    fontWeight: '800',
+  addPillButtonTextAccent: {
+    color: theme.colors.accentText,
+    fontSize: 12,
+    ...theme.typography.bodyBold,
   },
   emptyAccountsBox: {
-    padding: 16,
-    borderRadius: radius.md,
+    padding: theme.spacing.base,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   emptyAccountsText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12.5,
-    textAlign: 'center',
+    ...theme.typography.body,
+    textAlign: 'center' as const,
   },
   accountsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
     marginTop: 6,
   },
   accountCard: {
     flex: 1,
     minWidth: 200,
-    paddingHorizontal: 16,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
-    flexDirection: 'column',
-    justifyContent: 'flex-start',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    flexDirection: 'column' as const,
+    justifyContent: 'flex-start' as const,
     minHeight: 100,
     gap: 6,
   },
   accountCardMobile: {
     flex: 0,
-    width: '100%',
-    minWidth: '100%',
-    minHeight: 'auto',
+    width: '100%' as const,
+    minWidth: '100%' as const,
+    minHeight: 'auto' as const,
   },
   accountCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   accountCardIconWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   accountCardName: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13.5,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
     lineHeight: 18,
     flex: 1,
   },
   accountCardBalance: {
-    color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.3,
-    lineHeight: 22,
+    color: theme.colors.textPrimary,
+    fontSize: 18,
+    ...theme.typography.kpi,
+    lineHeight: 24,
   },
   accountCardMeta: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '500',
+    ...theme.typography.caption,
     lineHeight: 15,
   },
   accountCardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginTop: theme.spacing.xs,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: theme.colors.divider,
   },
   accountActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.xs,
   },
   accountActionBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   accountDeleteBtn: {
-    padding: 4,
+    padding: theme.spacing.xs,
   },
   inlineFormBox: {
     marginTop: 14,
-    padding: 16,
-    borderRadius: 12,
+    padding: theme.spacing.base,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    backgroundColor: colors.bentoCard,
-    gap: 12,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
   },
   inlineFormTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   formGrid: {
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
   },
   formGridMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
     gap: 0,
   },
   formCol: {
     flex: 1,
   },
   inlineFormActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
-    marginTop: 4,
+    marginTop: theme.spacing.xs,
   },
   expenseFormBox: {
-    marginTop: 12,
-    padding: 16,
-    borderRadius: 12,
+    marginTop: theme.spacing.md,
+    padding: theme.spacing.base,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-    backgroundColor: colors.bentoCard,
-    gap: 16,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.base,
   },
   formSectionTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   formSectionGroup: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   fieldSectionLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'rgba(255, 255, 255, 0.035)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   chipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   chipText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   chipTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   formInputsGroup: {
     gap: 0,
   },
   checkboxOptionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
-    paddingVertical: 4,
+    paddingVertical: theme.spacing.xs,
   },
   checkboxBox: {
     width: 20,
     height: 20,
-    borderRadius: 5,
+    borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.inputBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   checkboxBoxChecked: {
-    backgroundColor: '#34D399',
-    borderColor: '#34D399',
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
   },
   checkboxOptionText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
+    ...theme.typography.body,
     flex: 1,
   },
   errorText: {
-    color: '#F87171',
+    color: theme.colors.danger,
     fontSize: 12,
+    ...theme.typography.bodyMedium,
   },
   formSubmitRow: {
-    marginTop: 4,
+    marginTop: theme.spacing.xs,
   },
   emptyExpensesBox: {
     padding: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: theme.spacing.xs,
   },
   emptyExpensesText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13.5,
-    fontWeight: '600',
-    textAlign: 'center',
+    ...theme.typography.bodySemiBold,
+    textAlign: 'center' as const,
   },
   emptyExpensesSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    textAlign: 'center',
+    ...theme.typography.caption,
+    textAlign: 'center' as const,
   },
   expenseList: {
     gap: 2,
-    marginTop: 8,
+    marginTop: theme.spacing.sm,
   },
   itemDivider: {
     height: 1,
-    backgroundColor: colors.divider,
+    backgroundColor: theme.colors.divider,
     marginVertical: 10,
   },
   expenseRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
     paddingVertical: 2,
   },
   expenseRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     flex: 1,
   },
@@ -1821,158 +1735,158 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   expenseTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14.5,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
     lineHeight: 19,
     flexShrink: 1,
   },
   expenseMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   categoryMiniBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1.5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   },
   categoryMiniBadgeText: {
     fontSize: 9,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
     letterSpacing: 0.4,
   },
   expenseDateText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
     lineHeight: 15,
   },
   expenseRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   expenseAmountText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
     lineHeight: 20,
   },
   iconSmallBtn: {
     padding: 6,
   },
   inlineEditExpenseBox: {
-    width: '100%',
-    padding: 16,
-    borderRadius: 12,
+    width: '100%' as const,
+    padding: theme.spacing.base,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: colors.bentoCard,
-    gap: 12,
-    marginVertical: 4,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
+    marginVertical: theme.spacing.xs,
   },
   inlineEditHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    marginBottom: theme.spacing.xs,
   },
   inlineEditHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   inlineEditTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   inlineEditCloseBtn: {
-    padding: 4,
+    padding: theme.spacing.xs,
   },
   inlineEditActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
-    marginTop: 8,
+    marginTop: theme.spacing.sm,
   },
   inlineEditBtn: {
     minWidth: 120,
     height: 44,
   },
   bentoPairRow: {
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
   },
   bentoPairColMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   bentoLeftWidget: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: colors.bentoCard,
-    paddingHorizontal: 16,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     minHeight: 124,
-    gap: 8,
+    gap: theme.spacing.sm,
+    ...theme.shadows.card,
   },
   bentoRightWidget: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: colors.bentoCardElevated,
-    paddingHorizontal: 16,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.cardElevated,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
     minHeight: 124,
-    gap: 8,
+    gap: theme.spacing.sm,
+    ...theme.shadows.card,
   },
   bentoWidgetTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.sm,
   },
   bentoWidgetTitle: {
-    color: 'rgba(226, 232, 240, 0.85)',
+    color: theme.colors.textSecondary,
     fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    ...theme.typography.bodySemiBold,
   },
   bentoWidgetBigValue: {
-    color: '#FFFFFF',
+    color: theme.colors.textPrimary,
     fontSize: 26,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
+    ...theme.typography.kpi,
   },
   bentoTrendBlock: {
     gap: 2,
   },
   bentoTrendBadgeText: {
     fontSize: 11.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   bentoTrendWarn: {
-    color: '#FB7185',
+    color: theme.colors.danger,
   },
   bentoTrendGood: {
-    color: '#34D399',
+    color: theme.colors.success,
   },
   bentoTrendSubtext: {
-    color: 'rgba(148, 163, 184, 0.8)',
+    color: theme.colors.textSecondary,
     fontSize: 11,
     lineHeight: 15,
+    ...theme.typography.caption,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });

@@ -1,13 +1,15 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/context/ThemeContext';
 
 export default function AuthLayout() {
+  const { theme } = useTheme();
+
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
+        contentStyle: { backgroundColor: theme.colors.canvas },
         animation: 'fade',
       }}
     >

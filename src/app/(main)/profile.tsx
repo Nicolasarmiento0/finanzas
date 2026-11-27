@@ -1,11 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Check,
@@ -15,6 +9,7 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
+  Palette,
   Share2,
   User as UserIcon,
 } from 'lucide-react-native';
@@ -28,6 +23,8 @@ import {
 } from '@/components/ui/AmbientHeroCard';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   getCurrentUser,
@@ -35,11 +32,13 @@ import {
   updateUserProfile,
   User,
 } from '@/lib/api';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { isMobile } = useResponsive();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -182,7 +181,7 @@ export default function ProfileScreen() {
     return (
       <ScreenContainer centered={false} maxWidth={740}>
         <View style={styles.loader}>
-          <ActivityIndicator color={colors.textPrimary} size="large" />
+          <ActivityIndicator color={theme.colors.accent} size="large" />
         </View>
       </ScreenContainer>
     );
@@ -205,7 +204,11 @@ export default function ProfileScreen() {
             initials ? (
               <Text style={styles.capsuleInitials}>{initials}</Text>
             ) : (
-              <UserIcon size={13} color="#FFFFFF" />
+              <UserIcon
+                size={12}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             )
           }
           flameCount={1}
@@ -239,14 +242,40 @@ export default function ProfileScreen() {
           ]}
         />
 
+        {/* Tarjeta de Apariencia / Tema Oscuro y Claro */}
+        <GlassCard>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.sectionIconBox, styles.sectionIconAccent]}>
+              <Palette
+                size={theme.icons.size}
+                color={theme.colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
+            </View>
+            <View style={styles.sectionTitleCol}>
+              <Text style={styles.sectionTitle}>Apariencia</Text>
+              <Text style={styles.sectionSubtitle}>
+                Elige entre modo Oscuro (por defecto) o Claro. Tu preferencia se guarda automáticamente en este dispositivo.
+              </Text>
+            </View>
+          </View>
+          <ThemeToggleButton variant="segmented" />
+        </GlassCard>
+
         {/* Tarjeta de ID de Usuario para Compartir */}
         <GlassCard>
           <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconBox}>
-              <Share2 size={16} color="#34D399" />
+            <View style={[styles.sectionIconBox, styles.sectionIconAccent]}>
+              <Share2
+                size={theme.icons.size}
+                color={theme.colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <View style={styles.sectionTitleCol}>
-              <Text style={styles.sectionTitle}>Tu ID de Usuario (Ahorro Compartido)</Text>
+              <Text style={styles.sectionTitle}>
+                Tu ID de Usuario (Ahorro Compartido)
+              </Text>
               <Text style={styles.sectionSubtitle}>
                 Comparte este código con tu pareja para que pueda vincularte a sus cuentas de ahorro y verlas juntos en tiempo real.
               </Text>
@@ -270,12 +299,20 @@ export default function ProfileScreen() {
             >
               {idCopied ? (
                 <>
-                  <Check size={14} color="#34D399" />
+                  <Check
+                    size={14}
+                    color={theme.colors.success}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.copyIdBtnTextActive}>¡Copiado!</Text>
                 </>
               ) : (
                 <>
-                  <Copy size={14} color={colors.textPrimary} />
+                  <Copy
+                    size={14}
+                    color={theme.colors.textPrimary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.copyIdBtnText}>Copiar ID</Text>
                 </>
               )}
@@ -287,7 +324,11 @@ export default function ProfileScreen() {
         <GlassCard>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionIconBox}>
-              <UserIcon size={16} color={colors.textPrimary} />
+              <UserIcon
+                size={theme.icons.size}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <View style={styles.sectionTitleCol}>
               <Text style={styles.sectionTitle}>Datos Personales</Text>
@@ -326,7 +367,11 @@ export default function ProfileScreen() {
 
           {infoSuccess ? (
             <View style={styles.successBanner}>
-              <CheckCircle2 size={15} color="#34D399" />
+              <CheckCircle2
+                size={15}
+                color={theme.colors.success}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.successBannerText}>{infoSuccess}</Text>
             </View>
           ) : null}
@@ -344,7 +389,11 @@ export default function ProfileScreen() {
         <GlassCard>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionIconBox}>
-              <KeyRound size={16} color={colors.textPrimary} />
+              <KeyRound
+                size={theme.icons.size}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <View style={styles.sectionTitleCol}>
               <Text style={styles.sectionTitle}>Seguridad y Contraseña</Text>
@@ -358,9 +407,17 @@ export default function ProfileScreen() {
               style={styles.toggleVisibilityBtn}
             >
               {showPasswords ? (
-                <EyeOff size={14} color={colors.textSecondary} />
+                <EyeOff
+                  size={14}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
               ) : (
-                <Eye size={14} color={colors.textSecondary} />
+                <Eye
+                  size={14}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
               )}
               <Text style={styles.toggleVisibilityText}>
                 {showPasswords ? 'Ocultar' : 'Mostrar'}
@@ -407,7 +464,11 @@ export default function ProfileScreen() {
 
           {passwordSuccess ? (
             <View style={styles.successBanner}>
-              <CheckCircle2 size={15} color="#34D399" />
+              <CheckCircle2
+                size={15}
+                color={theme.colors.success}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.successBannerText}>{passwordSuccess}</Text>
             </View>
           ) : null}
@@ -426,8 +487,14 @@ export default function ProfileScreen() {
           <View style={styles.logoutRow}>
             <View style={styles.logoutTextCol}>
               <View style={styles.logoutTitleRow}>
-                <LogOut size={16} color={colors.textPrimary} />
-                <Text style={styles.sectionTitle}>Cerrar Sesión en este Dispositivo</Text>
+                <LogOut
+                  size={18}
+                  color={theme.colors.danger}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
+                <Text style={styles.sectionTitle}>
+                  Cerrar Sesión en este Dispositivo
+                </Text>
               </View>
               <Text style={styles.sectionSubtitle}>
                 Tus cuentas, gastos fijos y pronósticos quedan respaldados de forma segura en la nube.
@@ -447,134 +514,138 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   loader: {
     paddingVertical: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    width: '100%' as const,
   },
   pageStack: {
-    width: '100%',
-    alignSelf: 'stretch',
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
     flexGrow: 1,
     gap: 14,
-    paddingBottom: 40,
+    paddingBottom: theme.spacing.xxl,
   },
   capsuleInitials: {
-    color: '#FFFFFF',
+    color: theme.colors.textPrimary,
     fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    ...theme.typography.bodyBold,
   },
   sectionHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    gap: theme.spacing.md,
     marginBottom: 18,
   },
   sectionIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCardElevated,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+  },
+  sectionIconAccent: {
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   sectionTitleCol: {
     flex: 1,
     gap: 3,
   },
   sectionTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   sectionSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 18,
+    ...theme.typography.body,
   },
   toggleVisibilityBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   toggleVisibilityText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   formGrid: {
-    width: '100%',
-    flexDirection: 'row',
-    gap: 12,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
   },
   formGridMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   formCol: {
     flex: 1,
-    width: '100%',
+    width: '100%' as const,
   },
   passwordFieldsStack: {
-    width: '100%',
-    gap: 12,
+    width: '100%' as const,
+    gap: theme.spacing.md,
   },
   errorBanner: {
-    width: '100%',
+    width: '100%' as const,
     marginTop: 14,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.45)',
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   errorBannerText: {
-    color: '#F87171',
+    color: theme.colors.danger,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   successBanner: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     marginTop: 14,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   successBannerText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
     flex: 1,
   },
   actionsRow: {
-    width: '100%',
-    marginTop: 16,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    width: '100%' as const,
+    marginTop: theme.spacing.base,
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
   },
   logoutRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 16,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.base,
   },
   logoutTextCol: {
     flex: 1,
@@ -582,24 +653,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   logoutTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   userIdContainer: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
-    paddingHorizontal: 16,
+    width: '100%' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
+    paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-    backgroundColor: colors.bentoCard,
-    marginTop: 8,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    marginTop: theme.spacing.sm,
   },
   userIdBox: {
     flex: 1,
@@ -607,40 +678,39 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   userIdLabel: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   userIdValue: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   copyIdBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   copyIdBtnActive: {
-    borderColor: 'rgba(52, 211, 153, 0.5)',
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   copyIdBtnText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   copyIdBtnTextActive: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   pressed: {
     opacity: 0.75,

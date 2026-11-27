@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -10,7 +10,9 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
+import { useThemedStyles } from '@/context/ThemeContext';
 import { CardBrand } from '@/lib/api';
+import { AppTheme } from '@/theme/tokens';
 
 // Imágenes oficiales de tarjetas subidas por el usuario
 const SANTANDER_CARD_IMAGE = require('../../../assets/cards/santander-worldmember.jpg');
@@ -30,21 +32,21 @@ export const CARD_DESIGN_OPTIONS: CardDesignOption[] = [
     label: 'Santander',
     subtitle: 'WorldMember LATAM Pass',
     suggestedName: 'Tarjeta Santander',
-    accentColor: '#7C3AED',
+    accentColor: '#FA6B6B',
   },
   {
     id: 'falabella',
     label: 'CMR Falabella',
     subtitle: 'Banco Falabella Mastercard',
     suggestedName: 'CMR Falabella',
-    accentColor: '#64BE51',
+    accentColor: '#3FB984',
   },
   {
     id: 'other',
     label: 'Otra Tarjeta',
-    subtitle: 'Diseño Minimalista Default',
+    subtitle: 'Diseño Titanium Minimalista',
     suggestedName: 'Tarjeta de Crédito',
-    accentColor: '#A1A1AA',
+    accentColor: '#949AA6',
   },
 ];
 
@@ -90,6 +92,7 @@ export function CreditCardVisual({
   cardName,
   compact = false,
 }: CreditCardVisualProps) {
+  const styles = useThemedStyles(createStyles);
   const borderRadius = compact ? 10 : 18;
 
   if (brand === 'santander') {
@@ -143,7 +146,7 @@ export function CreditCardVisual({
     );
   }
 
-  // Diseño por Default ("Otra"): Estilo Tesla Minimalist + iOS Liquid Glass Obsidian Titanium
+  // Diseño por Default ("Otra"): Titanium Monochrome + Coral Red accent
   return (
     <View
       style={[
@@ -162,37 +165,33 @@ export function CreditCardVisual({
       >
         <Defs>
           <LinearGradient id="defaultDarkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#24242C" />
-            <Stop offset="50%" stopColor="#121217" />
-            <Stop offset="100%" stopColor="#07070A" />
+            <Stop offset="0%" stopColor="#262932" />
+            <Stop offset="50%" stopColor="#14161A" />
+            <Stop offset="100%" stopColor="#0A0B0D" />
           </LinearGradient>
 
           <LinearGradient id="defaultGlassGlow" x1="0%" y1="0%" x2="100%" y2="80%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
-            <Stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.03" />
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.12" />
+            <Stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.02" />
             <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
           </LinearGradient>
 
           <LinearGradient id="defaultChipGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <Stop offset="0%" stopColor="#E4E4E7" />
-            <Stop offset="50%" stopColor="#A1A1AA" />
+            <Stop offset="50%" stopColor="#949AA6" />
             <Stop offset="100%" stopColor="#D4D4D8" />
           </LinearGradient>
         </Defs>
 
-        {/* Fondo Titanio Oscuro */}
         <Rect x="0" y="0" width="380" height="240" rx="18" fill="url(#defaultDarkGrad)" />
-
-        {/* Reflejo diagonal Liquid Glass */}
         <Path d="M0 0 L250 0 L140 240 L0 240 Z" fill="url(#defaultGlassGlow)" />
 
-        {/* Líneas geométricas sutiles */}
         <Circle
           cx="340"
           cy="30"
           r="110"
           stroke="#FFFFFF"
-          strokeOpacity="0.05"
+          strokeOpacity="0.06"
           strokeWidth="1"
           fill="none"
         />
@@ -200,19 +199,18 @@ export function CreditCardVisual({
           cx="340"
           cy="30"
           r="75"
-          stroke="#FFFFFF"
-          strokeOpacity="0.05"
+          stroke="#FA6B6B"
+          strokeOpacity="0.18"
           strokeWidth="1"
           fill="none"
         />
 
-        {/* Cabecera de marca */}
         <SvgText
           x="32"
           y="40"
-          fill="#A1A1AA"
+          fill="#949AA6"
           fontSize="10"
-          fontWeight="700"
+          fontWeight="600"
           letterSpacing="2"
         >
           FINANZAPP · TITANIUM
@@ -227,7 +225,7 @@ export function CreditCardVisual({
             height="36"
             rx="6"
             fill="url(#defaultChipGrad)"
-            stroke="#71717A"
+            stroke="#606673"
             strokeWidth="1"
           />
           <Path
@@ -241,8 +239,8 @@ export function CreditCardVisual({
         {/* Contactless */}
         <G
           transform="translate(94, 74)"
-          stroke="#A1A1AA"
-          strokeWidth="2.4"
+          stroke="#949AA6"
+          strokeWidth="2.2"
           strokeLinecap="round"
           fill="none"
         >
@@ -255,7 +253,7 @@ export function CreditCardVisual({
         <SvgText
           x="32"
           y="162"
-          fill="#FFFFFF"
+          fill="#F5F7FA"
           fontSize="19"
           fontWeight="700"
           letterSpacing="-0.3"
@@ -266,7 +264,7 @@ export function CreditCardVisual({
         <SvgText
           x="32"
           y="184"
-          fill="#A1A1AA"
+          fill="#949AA6"
           fontSize="11"
           fontWeight="600"
           letterSpacing="2.2"
@@ -274,23 +272,23 @@ export function CreditCardVisual({
           ••••  ••••  ••••  CLP
         </SvgText>
 
-        {/* Círculos metálicos entrelazados */}
+        {/* Círculos entrelazados Titanium + Coral */}
         <G transform="translate(292, 166)">
-          <Circle cx="18" cy="18" r="18" fill="#A1A1AA" fillOpacity="0.45" />
-          <Circle cx="38" cy="18" r="18" fill="#FFFFFF" fillOpacity="0.55" />
+          <Circle cx="18" cy="18" r="18" fill="#FA6B6B" fillOpacity="0.65" />
+          <Circle cx="38" cy="18" r="18" fill="#F5F7FA" fillOpacity="0.55" />
         </G>
       </Svg>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   cardFrame: {
-    width: '100%',
+    width: '100%' as const,
     aspectRatio: 1.586,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#0A0A0D',
+    overflow: 'hidden' as const,
+    position: 'relative' as const,
+    backgroundColor: '#0A0B0D',
   },
   cardFrameCompact: {
     aspectRatio: 1.586,
@@ -300,38 +298,37 @@ const styles = StyleSheet.create({
   },
   cardFrameDefaultBorder: {
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: theme.colors.glassBorderStrong,
   },
   cardImage: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 0,
     left: 0,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   cardSvg: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 0,
     left: 0,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   santanderBadgeWrap: {
-    position: 'absolute',
+    position: 'absolute' as const,
     bottom: 12,
     left: 14,
-    maxWidth: '62%',
+    maxWidth: '62%' as const,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(5, 5, 8, 0.68)',
+    backgroundColor: 'rgba(10, 11, 13, 0.72)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   santanderBadgeText: {
     color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    ...theme.typography.bodyBold,
   },
 });

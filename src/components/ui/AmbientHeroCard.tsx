@@ -2,7 +2,6 @@ import React, { useId } from 'react';
 import {
   Pressable,
   StyleProp,
-  StyleSheet,
   Text,
   View,
   ViewStyle,
@@ -17,8 +16,9 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { ChevronLeft, ChevronRight, Flame } from 'lucide-react-native';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
-import { colors } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 // ============================================================================
 // ICONOS VECTORIALES FINTECH A MEDIDA (ESTILO DUOTONO / SQUIRCLE FINO)
@@ -27,22 +27,39 @@ import { colors } from '@/theme/tokens';
 interface FintechIconProps {
   active?: boolean;
   size?: number;
+  color?: string;
 }
 
-/** Icono "+" de trazo geométrico fino (como "Add" en la referencia) */
-export function FintechAddIcon({ active = false, size = 19 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const glow = active ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)';
+function useIconPalette(active = false, explicitColor?: string) {
+  const { theme } = useTheme();
+  const stroke =
+    explicitColor ??
+    (active ? theme.colors.voltText : theme.colors.textPrimary);
+  const fill = active
+    ? theme.isDark
+      ? 'rgba(10, 11, 13, 0.14)'
+      : 'rgba(255, 255, 255, 0.22)'
+    : theme.colors.pillHover;
+  return { stroke, fill };
+}
+
+/** Icono "+" de trazo geométrico fino */
+export function FintechAddIcon({
+  active = false,
+  size = 20,
+  color,
+}: FintechIconProps) {
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <Circle cx="10" cy="10" r="7.5" fill={glow} />
+      <Circle cx="10" cy="10" r="7.5" fill={fill} />
       <Line
         x1="10"
         y1="5.2"
         x2="10"
         y2="14.8"
         stroke={stroke}
-        strokeWidth="1.8"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
       <Line
@@ -51,24 +68,27 @@ export function FintechAddIcon({ active = false, size = 19 }: FintechIconProps) 
         x2="14.8"
         y2="10"
         stroke={stroke}
-        strokeWidth="1.8"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
   );
 }
 
-/** Icono de Banderín / Meta ("Goals" en la referencia) */
-export function FintechGoalsIcon({ active = false, size = 19 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.18)';
+/** Icono de Banderín / Meta */
+export function FintechGoalsIcon({
+  active = false,
+  size = 20,
+  color,
+}: FintechIconProps) {
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Path
         d="M5.5 4.2H14.8L12.7 7.6L14.8 11H5.5V4.2Z"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.65"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -78,20 +98,20 @@ export function FintechGoalsIcon({ active = false, size = 19 }: FintechIconProps
         x2="5.5"
         y2="16.4"
         stroke={stroke}
-        strokeWidth="1.65"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
   );
 }
 
-/** Icono Squircle con Barras de Analítica ("Analytics" en la referencia) */
+/** Icono Squircle con Barras de Analítica */
 export function FintechAnalyticsIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.15)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -102,7 +122,7 @@ export function FintechAnalyticsIcon({
         rx="4.2"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
       />
       <Line
         x1="7.2"
@@ -110,7 +130,7 @@ export function FintechAnalyticsIcon({
         x2="7.2"
         y2="9.6"
         stroke={stroke}
-        strokeWidth="1.65"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
       <Line
@@ -119,7 +139,7 @@ export function FintechAnalyticsIcon({
         x2="10"
         y2="7.2"
         stroke={stroke}
-        strokeWidth="1.65"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
       <Line
@@ -128,7 +148,7 @@ export function FintechAnalyticsIcon({
         x2="12.8"
         y2="10.6"
         stroke={stroke}
-        strokeWidth="1.65"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
@@ -138,17 +158,17 @@ export function FintechAnalyticsIcon({
 /** Icono Destello IA / Consejos / Optimización */
 export function FintechSparklesIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.2)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Path
         d="M9.5 3.2L11.1 7.6L15.5 9.2L11.1 10.8L9.5 15.2L7.9 10.8L3.5 9.2L7.9 7.6L9.5 3.2Z"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.55"
+        strokeWidth="1.75"
         strokeLinejoin="round"
       />
       <Path
@@ -159,13 +179,13 @@ export function FintechSparklesIcon({
   );
 }
 
-/** Icono Reporte / Exportar Hoja Financiera (Squircle con flecha fina) */
+/** Icono Reporte / Exportar Hoja Financiera */
 export function FintechExportIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.15)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -176,12 +196,12 @@ export function FintechExportIcon({
         rx="4.2"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
       />
       <Path
         d="M10 6.5V11.8M10 11.8L7.6 9.5M10 11.8L12.4 9.5"
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -191,7 +211,7 @@ export function FintechExportIcon({
         x2="13.2"
         y2="13.8"
         stroke={stroke}
-        strokeWidth="1.5"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
@@ -201,10 +221,10 @@ export function FintechExportIcon({
 /** Icono Perfil / Cuenta en Squircle Duotono */
 export function FintechProfileIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.16)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -215,19 +235,19 @@ export function FintechProfileIcon({
         rx="4.5"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.55"
+        strokeWidth="1.75"
       />
       <Circle
         cx="10"
         cy="8.2"
         r="2.2"
         stroke={stroke}
-        strokeWidth="1.5"
+        strokeWidth="1.75"
       />
       <Path
         d="M6.3 14.3C6.9 12.6 8.3 11.8 10 11.8C11.7 11.8 13.1 12.6 13.7 14.3"
         stroke={stroke}
-        strokeWidth="1.55"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
@@ -237,10 +257,10 @@ export function FintechProfileIcon({
 /** Icono Billetera / Cuentas en Duotono */
 export function FintechWalletIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.16)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -251,15 +271,15 @@ export function FintechWalletIcon({
         rx="3.2"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
       />
       <Path
         d="M12.5 8.8H17V11.8H12.5C11.67 11.8 11 11.13 11 10.3C11 9.47 11.67 8.8 12.5 8.8Z"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.5"
+        strokeWidth="1.75"
       />
-      <Circle cx="13.2" cy="10.3" r="0.8" fill={stroke} />
+      <Circle cx="13.2" cy="10.3" r="0.85" fill={stroke} />
     </Svg>
   );
 }
@@ -267,10 +287,10 @@ export function FintechWalletIcon({
 /** Icono Check / Completado / Guardar en Squircle */
 export function FintechCheckIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.16)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -281,7 +301,7 @@ export function FintechCheckIcon({
         rx="4.2"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
       />
       <Path
         d="M7.2 10.2L9.2 12.2L13.1 8"
@@ -297,10 +317,10 @@ export function FintechCheckIcon({
 /** Icono Copiar ID / Vincular en Squircle */
 export function FintechCopyIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.16)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Rect
@@ -311,12 +331,12 @@ export function FintechCopyIcon({
         rx="2.8"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.55"
+        strokeWidth="1.75"
       />
       <Path
         d="M13.2 6.8V5.6C13.2 4.38 12.22 3.4 11 3.4H5.6C4.38 3.4 3.4 4.38 3.4 5.6V11C3.4 12.22 4.38 13.2 5.6 13.2H6.8"
         stroke={stroke}
-        strokeWidth="1.55"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
@@ -326,23 +346,23 @@ export function FintechCopyIcon({
 /** Icono Salir / Cerrar Sesión en Squircle */
 export function FintechLogoutIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.14)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Path
         d="M11 4H6.5C5.12 4 4 5.12 4 6.5V13.5C4 14.88 5.12 16 6.5 16H11"
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
       <Circle cx="11.5" cy="10" r="4.5" fill={fill} />
       <Path
         d="M8.5 10H15.8M15.8 10L13.3 7.6M15.8 10L13.3 12.4"
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -353,23 +373,23 @@ export function FintechLogoutIcon({
 /** Icono Bolsa / Carrito de Compras Futuras */
 export function FintechCartIcon({
   active = false,
-  size = 19,
+  size = 20,
+  color,
 }: FintechIconProps) {
-  const stroke = active ? '#0F172A' : '#FFFFFF';
-  const fill = active ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.16)';
+  const { stroke, fill } = useIconPalette(active, color);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <Path
         d="M4.6 7.2H15.4L14.5 15.2C14.38 16.22 13.52 17 12.5 17H7.5C6.48 17 5.62 16.22 5.5 15.2L4.6 7.2Z"
         fill={fill}
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
         strokeLinejoin="round"
       />
       <Path
         d="M7.6 7.2V5.8C7.6 4.47 8.67 3.4 10 3.4C11.33 3.4 12.4 4.47 12.4 5.8V7.2"
         stroke={stroke}
-        strokeWidth="1.6"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
     </Svg>
@@ -430,407 +450,463 @@ export function AmbientHeroCard({
   heroValue,
   subtitle,
   actions,
-  onPressOrb,
   footerContent,
   style,
 }: AmbientHeroCardProps) {
   const { isDesktop } = useResponsive();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const clampedPercent = Math.max(0, Math.min(100, Math.round(ringPercent || 0)));
 
   return (
-    <View style={[styles.heroAmbientShell, style]}>
-      {/* Halo Ambiental Azul/Esmeralda estilo Liquid Glass */}
-      <View style={styles.heroBackdropSvgWrap} pointerEvents="none">
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 400 320"
-          preserveAspectRatio="none"
-        >
-          <Defs>
-            <RadialGradient
-              id={`heroBlueOrbGlow-${rawId}`}
-              cx="55%"
-              cy="38%"
-              rx="62%"
-              ry="58%"
-            >
-              <Stop offset="0%" stopColor="#3B82F6" stopOpacity="0.34" />
-              <Stop offset="50%" stopColor="#2563EB" stopOpacity="0.14" />
-              <Stop offset="100%" stopColor="#090D16" stopOpacity="0" />
-            </RadialGradient>
-            <RadialGradient
-              id={`heroEmeraldSideGlow-${rawId}`}
-              cx="20%"
-              cy="20%"
-              rx="48%"
-              ry="45%"
-            >
-              <Stop offset="0%" stopColor="#10B981" stopOpacity="0.18" />
-              <Stop offset="100%" stopColor="#090D16" stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          <Rect
-            x="0"
-            y="0"
-            width="400"
-            height="320"
-            fill={`url(#heroBlueOrbGlow-${rawId})`}
-          />
-          <Rect
-            x="0"
-            y="0"
-            width="400"
-            height="320"
-            fill={`url(#heroEmeraldSideGlow-${rawId})`}
-          />
-        </Svg>
-      </View>
+    <View style={[styles.heroAmbientOuter, style]}>
+      <View style={styles.heroAmbientShell}>
+        <View pointerEvents="none" style={styles.topSpecular} />
 
-      {/* Barra Superior: Píldora de Identidad (con selector < Mes > integrado) + Burbuja + Anillo */}
-      <View style={styles.heroTopPillRow}>
-        <View style={styles.personalCapsulePill}>
-          {onPrevPeriod ? (
-            <Pressable
-              onPress={onPrevPeriod}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.capsuleNavMiniBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronLeft size={14} color="#CBD5E1" />
-            </Pressable>
-          ) : (
-            <View style={styles.personalAvatarCircle}>{capsuleIcon}</View>
-          )}
-
-          <Pressable
-            onPress={onPressCapsule}
-            disabled={!onPressCapsule}
-            style={({ pressed }) => [
-              styles.capsuleCenterPress,
-              pressed && onPressCapsule ? styles.pressed : null,
-            ]}
+        {/* Halo Ambiental Titanium + Coral Red sutil */}
+        <View style={styles.heroBackdropSvgWrap} pointerEvents="none">
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 400 320"
+            preserveAspectRatio="none"
           >
-            {onPrevPeriod ? (
-              <View style={styles.personalAvatarCircleSmall}>{capsuleIcon}</View>
-            ) : null}
-            <Text numberOfLines={1} style={styles.personalCapsuleText}>
-              {capsuleLabel}
-            </Text>
-          </Pressable>
-
-          {onNextPeriod ? (
-            <Pressable
-              onPress={onNextPeriod}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.capsuleNavMiniBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronRight size={14} color="#CBD5E1" />
-            </Pressable>
-          ) : null}
+            <Defs>
+              <RadialGradient
+                id={`heroCoralGlow-${rawId}`}
+                cx="55%"
+                cy="34%"
+                rx="60%"
+                ry="54%"
+              >
+                <Stop
+                  offset="0%"
+                  stopColor="#FA6B6B"
+                  stopOpacity={theme.isDark ? '0.15' : '0.08'}
+                />
+                <Stop
+                  offset="55%"
+                  stopColor="#FA6B6B"
+                  stopOpacity={theme.isDark ? '0.05' : '0.02'}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={theme.colors.card}
+                  stopOpacity="0"
+                />
+              </RadialGradient>
+              <RadialGradient
+                id={`heroTitaniumGlow-${rawId}`}
+                cx="18%"
+                cy="18%"
+                rx="48%"
+                ry="45%"
+              >
+                <Stop
+                  offset="0%"
+                  stopColor={theme.isDark ? '#FFFFFF' : '#111318'}
+                  stopOpacity={theme.isDark ? '0.06' : '0.03'}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={theme.colors.card}
+                  stopOpacity="0"
+                />
+              </RadialGradient>
+            </Defs>
+            <Rect
+              x="0"
+              y="0"
+              width="400"
+              height="320"
+              fill={`url(#heroCoralGlow-${rawId})`}
+            />
+            <Rect
+              x="0"
+              y="0"
+              width="400"
+              height="320"
+              fill={`url(#heroTitaniumGlow-${rawId})`}
+            />
+          </Svg>
         </View>
 
-        <View style={styles.heroRightBadgesRow}>
-          <Pressable
-            onPress={onPressFlame}
-            disabled={!onPressFlame}
-            style={({ pressed }) => [
-              styles.heroStatBubble,
-              flameAlert && styles.heroStatBubbleAlert,
-              pressed && onPressFlame ? styles.pressed : null,
-            ]}
-          >
-            <Flame size={14} color={flameAlert ? '#FB923C' : '#F59E0B'} />
-            <Text style={styles.heroStatBubbleText}>{flameCount}</Text>
-          </Pressable>
+        {/* Barra Superior: Píldora de Identidad (con selector < Mes > integrado) + Burbuja + Anillo */}
+        <View style={styles.heroTopPillRow}>
+          <View style={styles.personalCapsulePill}>
+            {onPrevPeriod ? (
+              <Pressable
+                onPress={onPrevPeriod}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.capsuleNavMiniBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ChevronLeft
+                  size={14}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
+              </Pressable>
+            ) : (
+              <View style={styles.personalAvatarCircle}>{capsuleIcon}</View>
+            )}
 
-          <View style={styles.heroRingBadge}>
-            <Svg width={36} height={36} viewBox="0 0 36 36">
-              <Circle
-                cx="18"
-                cy="18"
-                r="14"
-                stroke="rgba(255,255,255,0.14)"
-                strokeWidth="2.5"
-                fill="none"
+            <Pressable
+              onPress={onPressCapsule}
+              disabled={!onPressCapsule}
+              style={({ pressed }) => [
+                styles.capsuleCenterPress,
+                pressed && onPressCapsule ? styles.pressed : null,
+              ]}
+            >
+              {onPrevPeriod ? (
+                <View style={styles.personalAvatarCircleSmall}>
+                  {capsuleIcon}
+                </View>
+              ) : null}
+              <Text numberOfLines={1} style={styles.personalCapsuleText}>
+                {capsuleLabel}
+              </Text>
+            </Pressable>
+
+            {onNextPeriod ? (
+              <Pressable
+                onPress={onNextPeriod}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.capsuleNavMiniBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ChevronRight
+                  size={14}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.heroRightBadgesRow}>
+            <Pressable
+              onPress={onPressFlame}
+              disabled={!onPressFlame}
+              style={({ pressed }) => [
+                styles.heroStatBubble,
+                flameAlert && styles.heroStatBubbleAlert,
+                pressed && onPressFlame ? styles.pressed : null,
+              ]}
+            >
+              <Flame
+                size={14}
+                color={
+                  flameAlert ? theme.colors.accent : theme.colors.warning
+                }
+                strokeWidth={theme.icons.strokeWidth}
               />
-              <Circle
-                cx="18"
-                cy="18"
-                r="14"
-                stroke={ringAlert ? '#F43F5E' : '#60A5FA'}
-                strokeWidth="2.5"
-                strokeDasharray={`${Math.round((clampedPercent / 100) * 88)} 88`}
-                strokeLinecap="round"
-                fill="none"
-                rotation="-90"
-                origin="18, 18"
-              />
-            </Svg>
-            <Text style={styles.heroRingBadgeText}>{clampedPercent}%</Text>
+              <Text style={styles.heroStatBubbleText}>{flameCount}</Text>
+            </Pressable>
+
+            <View style={styles.heroRingBadge}>
+              <Svg width={36} height={36} viewBox="0 0 36 36">
+                <Circle
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  stroke={theme.colors.divider}
+                  strokeWidth="2.5"
+                  fill="none"
+                />
+                <Circle
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  stroke={
+                    ringAlert ? theme.colors.danger : theme.colors.accent
+                  }
+                  strokeWidth="2.5"
+                  strokeDasharray={`${Math.round((clampedPercent / 100) * 88)} 88`}
+                  strokeLinecap="round"
+                  fill="none"
+                  rotation="-90"
+                  origin="18, 18"
+                />
+              </Svg>
+              <Text style={styles.heroRingBadgeText}>{clampedPercent}%</Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      {/* Bloque Central: Eyebrow + Badge + Monto Gigante + Subtítulo */}
-      <View style={styles.heroBalanceCenterBox}>
-        <View style={styles.heroEyebrowRow}>
-          <Text style={styles.heroEyebrowLabel}>{eyebrowLabel}</Text>
-          {badgeText ? (
-            <View
-              style={[
-                styles.heroPositiveBadge,
-                badgeNegative && styles.heroNegativeBadge,
-              ]}
-            >
-              <Text
+        {/* Bloque Central: Eyebrow + Badge + Monto Gigante + Subtítulo */}
+        <View style={styles.heroBalanceCenterBox}>
+          <View style={styles.heroEyebrowRow}>
+            <Text style={styles.heroEyebrowLabel}>{eyebrowLabel}</Text>
+            {badgeText ? (
+              <View
                 style={[
-                  styles.heroPositiveArrow,
-                  badgeNegative && styles.heroNegativeText,
+                  styles.heroPositiveBadge,
+                  badgeNegative && styles.heroNegativeBadge,
                 ]}
               >
-                {badgeArrow}
-              </Text>
-              <Text
-                style={[
-                  styles.heroPositiveText,
-                  badgeNegative && styles.heroNegativeText,
-                ]}
-              >
-                {badgeText}
-              </Text>
-            </View>
-          ) : null}
+                <Text
+                  style={[
+                    styles.heroPositiveArrow,
+                    badgeNegative && styles.heroNegativeText,
+                  ]}
+                >
+                  {badgeArrow}
+                </Text>
+                <Text
+                  style={[
+                    styles.heroPositiveText,
+                    badgeNegative && styles.heroNegativeText,
+                  ]}
+                >
+                  {badgeText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[
+              styles.heroGiantBalance,
+              !isDesktop && styles.heroGiantBalanceMobile,
+            ]}
+          >
+            {heroValue}
+          </Text>
+
+          <Text style={styles.heroSubHint}>{subtitle}</Text>
         </View>
 
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[
-            styles.heroGiantBalance,
-            !isDesktop && styles.heroGiantBalanceMobile,
-          ]}
-        >
-          {heroValue}
-        </Text>
-
-        <Text style={styles.heroSubHint}>{subtitle}</Text>
-      </View>
-
-      {/* Fila Inferior: Circunferencias 52x52 de Acción Rápida */}
-      <View style={styles.heroActionRow}>
-        <View style={styles.heroCircleActionsGroup}>
-          {actions.map((action) => (
-            <Pressable
-              key={action.id}
-              onPress={action.onPress}
-              disabled={action.disabled}
-              style={({ pressed }) => [
-                styles.heroCircleActionBtn,
-                action.active && styles.heroCircleActionBtnActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              {action.icon}
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.heroCircleActionLabel,
-                  action.active && styles.heroCircleActionLabelActive,
+        {/* Fila Inferior: Circunferencias 52x52 de Acción Rápida */}
+        <View style={styles.heroActionRow}>
+          <View style={styles.heroCircleActionsGroup}>
+            {actions.map((action) => (
+              <Pressable
+                key={action.id}
+                onPress={action.onPress}
+                disabled={action.disabled}
+                style={({ pressed }) => [
+                  styles.heroCircleActionBtn,
+                  action.active && styles.heroCircleActionBtnActive,
+                  pressed && styles.pressed,
                 ]}
               >
-                {action.label}
-              </Text>
-            </Pressable>
-          ))}
+                {action.icon}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.heroCircleActionLabel,
+                    action.active && styles.heroCircleActionLabelActive,
+                  ]}
+                >
+                  {action.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-      </View>
 
-      {footerContent ? (
-        <View style={styles.footerSlotWrap}>{footerContent}</View>
-      ) : null}
+        {footerContent ? (
+          <View style={styles.footerSlotWrap}>{footerContent}</View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  heroAmbientShell: {
-    width: '100%',
-    position: 'relative',
-    overflow: 'hidden',
-    borderRadius: 16,
+const createStyles = (theme: AppTheme) => ({
+  heroAmbientOuter: {
+    width: '100%' as const,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    backgroundColor: '#0B101B',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 18,
-    justifyContent: 'space-between',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
+    ...theme.shadows.card,
+  },
+  heroAmbientShell: {
+    width: '100%' as const,
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
+    borderRadius: theme.radius.xl - 1,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
+    justifyContent: 'space-between' as const,
     gap: 18,
   },
+  topSpecular: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: theme.colors.topHighlight,
+    zIndex: 2,
+  },
   heroBackdropSvgWrap: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
   },
   heroTopPillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: 10,
   },
   personalCapsulePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingLeft: 6,
     paddingRight: 10,
     paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
-    maxWidth: '68%',
+    borderColor: theme.colors.glassBorderStrong,
+    maxWidth: '68%' as const,
   },
   capsuleCenterPress: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     flexShrink: 1,
   },
   capsuleNavMiniBtn: {
     width: 24,
     height: 24,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   personalAvatarCircle: {
     width: 26,
     height: 26,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   personalAvatarCircleSmall: {
     width: 22,
     height: 22,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   personalCapsuleText: {
-    color: '#F8FAFC',
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    ...theme.typography.bodySemiBold,
     flexShrink: 1,
   },
   heroRightBadgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   heroStatBubble: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     height: 36,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: theme.colors.glassBorderStrong,
   },
   heroStatBubbleAlert: {
-    backgroundColor: 'rgba(249, 115, 22, 0.16)',
-    borderColor: 'rgba(249, 115, 22, 0.45)',
+    backgroundColor: theme.colors.accentSoft,
+    borderColor: theme.colors.accentBorder,
   },
   heroStatBubbleText: {
-    color: '#F8FAFC',
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   heroRingBadge: {
     width: 38,
     height: 38,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    position: 'relative' as const,
   },
   heroRingBadgeText: {
-    position: 'absolute',
-    color: '#E2E8F0',
+    position: 'absolute' as const,
+    color: theme.colors.textPrimary,
     fontSize: 9,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   heroBalanceCenterBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingVertical: theme.spacing.sm,
     gap: 6,
   },
   heroEyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   heroEyebrowLabel: {
-    color: 'rgba(226, 232, 240, 0.72)',
-    fontSize: 14,
-    fontWeight: '500',
-    letterSpacing: -0.1,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   heroPositiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 3,
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.successSoft,
+    borderWidth: 1,
+    borderColor: theme.colors.successBorder,
   },
   heroNegativeBadge: {
-    backgroundColor: 'rgba(244, 63, 94, 0.16)',
+    backgroundColor: theme.colors.dangerSoft,
+    borderColor: theme.colors.dangerBorder,
   },
   heroPositiveArrow: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '800',
+    ...theme.typography.bodyBold,
   },
   heroPositiveText: {
-    color: '#34D399',
-    fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.success,
+    fontSize: 12.5,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   heroNegativeText: {
-    color: '#FB7185',
+    color: theme.colors.danger,
   },
   heroGiantBalance: {
-    color: '#FFFFFF',
+    color: theme.colors.textPrimary,
     fontSize: 48,
-    fontWeight: '800',
-    letterSpacing: -1.4,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
+    ...theme.typography.kpi,
+    letterSpacing: -0.55,
+    textAlign: 'center' as const,
     lineHeight: 56,
   },
   heroGiantBalanceMobile: {
@@ -838,52 +914,51 @@ const styles = StyleSheet.create({
     lineHeight: 46,
   },
   heroSubHint: {
-    color: 'rgba(148, 163, 184, 0.85)',
-    fontSize: 11.5,
-    fontWeight: '500',
-    textAlign: 'center',
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    ...theme.typography.caption,
+    textAlign: 'center' as const,
   },
   heroActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'flex-start' as const,
     paddingTop: 2,
   },
   heroCircleActionsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   heroCircleActionBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    width: 54,
+    height: 54,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorderStrong,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 3,
   },
   heroCircleActionBtnActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   heroCircleActionLabel: {
-    color: '#E2E8F0',
+    color: theme.colors.textSecondary,
     fontSize: 9.5,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    ...theme.typography.bodySemiBold,
   },
   heroCircleActionLabelActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   footerSlotWrap: {
-    paddingTop: 6,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: theme.colors.divider,
   },
   pressed: {
     opacity: 0.82,

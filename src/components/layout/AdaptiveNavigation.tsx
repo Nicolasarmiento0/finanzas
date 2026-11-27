@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Href, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,9 +14,10 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { FinanzAIAssistantModal } from '@/components/finance/FinanzAIAssistantModal';
 import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
-import { usePrivacy } from '@/context/PrivacyContext';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { logoutUser } from '@/lib/api';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 export interface NavItem {
   key: string;
@@ -62,7 +58,8 @@ interface AdaptiveNavigationProps {
 
 export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   const { isDesktop } = useResponsive();
-  const { isPrivacyEnabled } = usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -75,13 +72,20 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   if (isDesktop) {
     return (
       <View style={styles.desktopRoot}>
-        {/* Sidebar izquierdo estilo Consola Tesla + Liquid Glass */}
+        {/* Sidebar izquierdo estilo Titanium Monochrome */}
         <View style={styles.sidebarWrapper}>
-          <BlurView intensity={35} tint="dark" style={styles.sidebarBlur}>
+          <BlurView
+            intensity={35}
+            tint={theme.colors.blurTint}
+            style={styles.sidebarBlur}
+          >
             <View style={styles.sidebarInner}>
               {/* Cabecera de Marca */}
               <View style={styles.brandSection}>
-                <Text style={styles.brandTitle}>FinanzApp</Text>
+                <View style={styles.brandTitleRow}>
+                  <View style={styles.brandCoralDot} />
+                  <Text style={styles.brandTitle}>FinanzApp</Text>
+                </View>
                 <View style={styles.brandBadge}>
                   <Text style={styles.brandBadgeText}>CLP</Text>
                 </View>
@@ -93,7 +97,9 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
               <View style={styles.navList}>
                 <Text style={styles.navSectionLabel}>MENÚ</Text>
                 {NAV_ITEMS.map((item) => {
-                  const isActive = pathname === item.matchPath || pathname.startsWith(item.matchPath);
+                  const isActive =
+                    pathname === item.matchPath ||
+                    pathname.startsWith(item.matchPath);
                   const IconComponent = item.icon;
 
                   return (
@@ -107,9 +113,13 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                       ]}
                     >
                       <IconComponent
-                        size={18}
-                        color={isActive ? colors.buttonPrimaryText : colors.textSecondary}
-                        strokeWidth={2}
+                        size={theme.icons.size}
+                        color={
+                          isActive
+                            ? theme.colors.voltText
+                            : theme.colors.textSecondary
+                        }
+                        strokeWidth={theme.icons.strokeWidth}
                       />
                       <Text
                         style={[
@@ -127,10 +137,14 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                 <FinanzAITriggerButton variant="sidebar" />
               </View>
 
-              {/* Pie del Sidebar: Modo Privado y Cerrar sesión */}
+              {/* Pie del Sidebar: Tema, Modo Privado y Cerrar sesión */}
               <View style={styles.sidebarFooter}>
                 <View style={styles.sidebarDivider} />
-                <PrivacyToggleButton style={{ marginBottom: 12, width: '100%', justifyContent: 'center' }} />
+                <ThemeToggleButton
+                  variant="pill"
+                  style={styles.sidebarFooterBtn}
+                />
+                <PrivacyToggleButton style={styles.sidebarFooterBtn} />
                 <Pressable
                   onPress={handleLogout}
                   style={({ pressed }) => [
@@ -138,7 +152,11 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     pressed && styles.itemPressed,
                   ]}
                 >
-                  <LogOut size={18} color={colors.textSecondary} strokeWidth={2} />
+                  <LogOut
+                    size={18}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.sidebarLogoutText}>Cerrar sesión</Text>
                 </Pressable>
               </View>
@@ -155,7 +173,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
     );
   }
 
-  // Vista Móvil (Android / iOS / Web pequeña): Barra inferior flotante estilo iOS Liquid Glass
+  // Vista Móvil: Barra inferior flotante estilo Glass Pill
   return (
     <View style={styles.mobileRoot}>
       <View style={styles.mobileContent}>{children}</View>
@@ -173,222 +191,255 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
         ]}
       >
         <View style={styles.bottomBarOuter}>
-          <BlurView intensity={45} tint="dark" style={styles.bottomBarBlur}>
-            <View style={styles.bottomBarInner}>
-              {NAV_ITEMS.map((item) => {
-                const isActive = pathname === item.matchPath || pathname.startsWith(item.matchPath);
-                const IconComponent = item.icon;
+          <View style={styles.bottomBarClip}>
+            <BlurView
+              intensity={45}
+              tint={theme.colors.blurTint}
+              style={styles.bottomBarBlur}
+            >
+              <View pointerEvents="none" style={styles.bottomBarSpecular} />
+              <View style={styles.bottomBarInner}>
+                {NAV_ITEMS.map((item) => {
+                  const isActive =
+                    pathname === item.matchPath ||
+                    pathname.startsWith(item.matchPath);
+                  const IconComponent = item.icon;
 
-                return (
-                  <Pressable
-                    key={item.key}
-                    onPress={() => router.push(item.href)}
-                    style={({ pressed }) => [
-                      styles.bottomBarItem,
-                      isActive && styles.bottomBarItemActive,
-                      pressed && styles.itemPressed,
-                    ]}
-                  >
-                    <IconComponent
-                      size={17}
-                      color={isActive ? colors.buttonPrimaryText : colors.textSecondary}
-                      strokeWidth={2}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.bottomBarText,
-                        isActive && styles.bottomBarTextActive,
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() => router.push(item.href)}
+                      style={({ pressed }) => [
+                        styles.bottomBarItem,
+                        isActive && styles.bottomBarItemActive,
+                        pressed && styles.itemPressed,
                       ]}
                     >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </BlurView>
+                      <IconComponent
+                        size={18}
+                        color={
+                          isActive
+                            ? theme.colors.voltText
+                            : theme.colors.textSecondary
+                        }
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.bottomBarText,
+                          isActive && styles.bottomBarTextActive,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </BlurView>
+          </View>
         </View>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  // Desktop / Tablet (Tesla Console Sidebar)
+const createStyles = (theme: AppTheme) => ({
+  // Desktop / Tablet
   desktopRoot: {
     flex: 1,
-    width: '100%',
-    height: '100%',
-    flexDirection: 'row',
-    backgroundColor: colors.background,
+    width: '100%' as const,
+    height: '100%' as const,
+    flexDirection: 'row' as const,
+    backgroundColor: theme.colors.canvas,
   },
   sidebarWrapper: {
     width: 260,
     borderRightWidth: 1,
-    borderRightColor: colors.bentoBorder,
-    backgroundColor: colors.obsidianHero,
+    borderRightColor: theme.colors.divider,
+    backgroundColor: theme.colors.shell,
   },
   sidebarBlur: {
     flex: 1,
   },
   sidebarInner: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 28,
-    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.xl,
+    justifyContent: 'space-between' as const,
   },
   brandSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingHorizontal: theme.spacing.sm,
+  },
+  brandTitleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
+  },
+  brandCoralDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.colors.accent,
   },
   brandTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.5,
+    ...theme.typography.docTitle,
   },
   brandBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   brandBadgeText: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 1.2,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   sidebarDivider: {
     height: 1,
-    backgroundColor: colors.divider,
-    marginVertical: 20,
+    backgroundColor: theme.colors.divider,
+    marginVertical: theme.spacing.lg,
   },
   navList: {
     flex: 1,
     gap: 6,
   },
   navSectionLabel: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.4,
-    paddingHorizontal: 12,
-    marginBottom: 8,
+    color: theme.colors.textMuted,
+    ...theme.typography.eyebrow,
+    paddingHorizontal: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   sidebarItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
     height: 46,
     paddingHorizontal: 14,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
   },
   sidebarItemActive: {
-    backgroundColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
   },
   sidebarItemText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 14,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   sidebarItemTextActive: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
   },
   sidebarFooter: {
-    width: '100%',
+    width: '100%' as const,
+  },
+  sidebarFooterBtn: {
+    marginBottom: 10,
+    width: '100%' as const,
+    justifyContent: 'center' as const,
   },
   sidebarLogoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
     height: 46,
     paddingHorizontal: 14,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   sidebarLogoutText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 14,
-    fontWeight: '500',
+    ...theme.typography.bodyMedium,
   },
   desktopContent: {
     flex: 1,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
 
-  // Mobile (iOS Liquid Glass Floating Bottom Bar)
+  // Mobile (Floating Bottom Pill)
   mobileRoot: {
     flex: 1,
-    width: '100%',
-    height: '100%',
-    backgroundColor: colors.background,
+    width: '100%' as const,
+    height: '100%' as const,
+    backgroundColor: theme.colors.canvas,
   },
   mobileContent: {
     flex: 1,
-    width: '100%',
-    height: '100%',
+    width: '100%' as const,
+    height: '100%' as const,
   },
   bottomBarContainer: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
+    position: 'absolute' as const,
+    left: theme.spacing.base,
+    right: theme.spacing.base,
     bottom: 0,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     zIndex: 100,
   },
   bottomBarOuter: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 400,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    backgroundColor: 'rgba(11, 16, 27, 0.86)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.glassFill,
+    ...theme.shadows.floating,
+  },
+  bottomBarClip: {
+    width: '100%' as const,
+    borderRadius: theme.radius.pill,
+    overflow: 'hidden' as const,
+    position: 'relative' as const,
+  },
+  bottomBarSpecular: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+    backgroundColor: theme.colors.topHighlight,
+    zIndex: 2,
   },
   bottomBarBlur: {
-    width: '100%',
+    width: '100%' as const,
   },
   bottomBarInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     padding: 6,
   },
   bottomBarItem: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     height: 44,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.spacing.sm,
   },
   bottomBarItemActive: {
-    backgroundColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
   },
   bottomBarText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   bottomBarTextActive: {
-    color: colors.buttonPrimaryText,
-  },
-  bottomBarVerticalDivider: {
-    width: 1,
-    height: 22,
-    backgroundColor: colors.divider,
-    marginHorizontal: 6,
+    color: theme.colors.voltText,
   },
   itemPressed: {
     opacity: 0.8,

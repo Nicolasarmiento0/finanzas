@@ -25,9 +25,10 @@ import {
 import { AccordionToggle } from '@/components/ui/AccordionToggle';
 import { ChatMessage, useFinanzAI } from '@/context/FinanzAIContext';
 import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { ProposedChatAction, QueryEngineResult } from '@/lib/queryEngine';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 function maskSensitiveText(text: string, isPrivacyEnabled: boolean): string {
   if (!isPrivacyEnabled || !text) return text;
@@ -43,14 +44,6 @@ function formatMessageTime(iso: string): string {
     return '';
   }
 }
-
-const ACCENTS = {
-  emerald: '#34D399',
-  amber: '#F59E0B',
-  coral: '#F43F5E',
-  blue: '#38BDF8',
-  textTertiary: '#71717A',
-};
 
 const QUICK_PILLS = [
   {
@@ -134,6 +127,8 @@ export function FinanzAIAssistantModal() {
   } = useFinanzAI();
   const { isPrivacyEnabled } = usePrivacy();
   const { isDesktop } = useResponsive();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const chatScrollRef = useRef<ScrollView>(null);
@@ -224,36 +219,35 @@ export function FinanzAIAssistantModal() {
     }));
   };
 
-  // Determinar paleta de color según el veredicto
   const getVerdictStyle = (tone?: string) => {
     switch (tone) {
       case 'emerald':
         return {
-          bg: 'rgba(52, 211, 153, 0.12)',
-          border: 'rgba(52, 211, 153, 0.35)',
-          text: ACCENTS.emerald,
+          bg: theme.colors.successSoft,
+          border: theme.colors.successBorder,
+          text: theme.colors.success,
           icon: CheckCircle2,
         };
       case 'amber':
         return {
-          bg: 'rgba(245, 158, 11, 0.12)',
-          border: 'rgba(245, 158, 11, 0.35)',
-          text: ACCENTS.amber,
+          bg: theme.colors.warningSoft,
+          border: theme.colors.warningBorder,
+          text: theme.colors.warning,
           icon: AlertTriangle,
         };
       case 'coral':
         return {
-          bg: 'rgba(244, 63, 94, 0.12)',
-          border: 'rgba(244, 63, 94, 0.35)',
-          text: ACCENTS.coral,
+          bg: theme.colors.dangerSoft,
+          border: theme.colors.dangerBorder,
+          text: theme.colors.danger,
           icon: AlertTriangle,
         };
       case 'blue':
       default:
         return {
-          bg: 'rgba(56, 189, 248, 0.12)',
-          border: 'rgba(56, 189, 248, 0.35)',
-          text: ACCENTS.blue,
+          bg: theme.colors.accentSoft,
+          border: theme.colors.accentBorder,
+          text: theme.colors.accentLink,
           icon: Sparkles,
         };
     }
@@ -306,7 +300,6 @@ export function FinanzAIAssistantModal() {
     return (
       <View key={msg.id} style={styles.assistantRow}>
         <View style={styles.assistantBubble}>
-          {/* Badge de Veredicto */}
           <View
             style={[
               styles.verdictBadge,
@@ -316,7 +309,11 @@ export function FinanzAIAssistantModal() {
               },
             ]}
           >
-            <VerdictIcon size={15} color={verdictTheme.text} />
+            <VerdictIcon
+              size={15}
+              color={verdictTheme.text}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text
               style={[styles.verdictText, { color: verdictTheme.text }]}
               numberOfLines={2}
@@ -325,10 +322,8 @@ export function FinanzAIAssistantModal() {
             </Text>
           </View>
 
-          {/* Recomendación Ejecutiva Principal */}
           <Text style={styles.recommendationText}>{mask(res.recommendation)}</Text>
 
-          {/* Entidades Multi-Entidad Detectadas */}
           {res.extractedEntities &&
           (res.extractedEntities.category ||
             res.extractedEntities.installmentsCount ||
@@ -370,7 +365,6 @@ export function FinanzAIAssistantModal() {
             </View>
           ) : null}
 
-          {/* Métricas Destacadas */}
           {res.metrics && res.metrics.length > 0 ? (
             <View style={styles.metricsRow}>
               {res.metrics.map((metric, idx) => (
@@ -382,7 +376,6 @@ export function FinanzAIAssistantModal() {
             </View>
           ) : null}
 
-          {/* Desglose Matemático Transparente (Acordeón Colapsable) */}
           {res.detailedBreakdown.length > 0 ? (
             <View style={styles.breakdownBox}>
               <View style={styles.breakdownHeaderRow}>
@@ -408,7 +401,6 @@ export function FinanzAIAssistantModal() {
             </View>
           ) : null}
 
-          {/* Action Cards Confirmables en 1 Toque */}
           {res.proposedActions && res.proposedActions.length > 0 ? (
             <View style={styles.actionCardsSection}>
               <Text style={styles.followUpsLabel}>ACCIONES SUGERIDAS</Text>
@@ -430,7 +422,11 @@ export function FinanzAIAssistantModal() {
                       ]}
                     >
                       <Text style={styles.actionButtonText}>{mask(action.label)}</Text>
-                      <ArrowRight size={15} color={colors.buttonPrimaryText} />
+                      <ArrowRight
+                        size={15}
+                        color={theme.colors.voltText}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                     </Pressable>
                   );
                 }
@@ -461,12 +457,17 @@ export function FinanzAIAssistantModal() {
                       >
                         <Check
                           size={13}
-                          color={feedback.ok ? ACCENTS.emerald : ACCENTS.coral}
+                          color={feedback.ok ? theme.colors.success : theme.colors.danger}
+                          strokeWidth={theme.icons.strokeWidth}
                         />
                         <Text
                           style={[
                             styles.actionFeedbackText,
-                            { color: feedback.ok ? ACCENTS.emerald : ACCENTS.coral },
+                            {
+                              color: feedback.ok
+                                ? theme.colors.success
+                                : theme.colors.danger,
+                            },
                           ]}
                         >
                           {mask(feedback.message)}
@@ -493,10 +494,14 @@ export function FinanzAIAssistantModal() {
                           ]}
                         >
                           {isExecuting ? (
-                            <ActivityIndicator size="small" color="#052e16" />
+                            <ActivityIndicator size="small" color={theme.colors.accentText} />
                           ) : (
                             <>
-                              <Check size={14} color="#052e16" />
+                              <Check
+                                size={14}
+                                color={theme.colors.accentText}
+                                strokeWidth={theme.icons.strokeWidth}
+                              />
                               <Text style={styles.actionConfirmText}>
                                 {action.confirmLabel || 'Confirmar'}
                               </Text>
@@ -513,7 +518,11 @@ export function FinanzAIAssistantModal() {
                         ]}
                       >
                         <Text style={styles.actionTriggerText}>Ejecutar acción</Text>
-                        <ArrowRight size={14} color={ACCENTS.emerald} />
+                        <ArrowRight
+                          size={14}
+                          color={theme.colors.accentLink}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       </Pressable>
                     )}
                   </View>
@@ -529,11 +538,14 @@ export function FinanzAIAssistantModal() {
               ]}
             >
               <Text style={styles.actionButtonText}>{mask(res.actionLabel)}</Text>
-              <ArrowRight size={15} color={colors.buttonPrimaryText} />
+              <ArrowRight
+                size={15}
+                color={theme.colors.voltText}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </Pressable>
           ) : null}
 
-          {/* Preguntas Sugeridas / Follow-ups (solo en el último turno para no saturar el hilo) */}
           {isLatestAssistant &&
           res.suggestedFollowUps &&
           res.suggestedFollowUps.length > 0 ? (
@@ -551,7 +563,11 @@ export function FinanzAIAssistantModal() {
                       pressed && styles.buttonPressed,
                     ]}
                   >
-                    <Sparkles size={13} color={ACCENTS.emerald} />
+                    <Sparkles
+                      size={13}
+                      color={theme.colors.accentLink}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.followUpText}>{mask(q)}</Text>
                   </Pressable>
                 ))}
@@ -601,7 +617,11 @@ export function FinanzAIAssistantModal() {
             <View style={styles.headerRow}>
               <View style={styles.headerLeft}>
                 <View style={styles.sparkleIconBox}>
-                  <Sparkles size={18} color={ACCENTS.emerald} />
+                  <Sparkles
+                    size={theme.icons.size}
+                    color={theme.colors.accentLink}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                 </View>
                 <View>
                   <Text style={styles.headerTitle}>FinanzAI · Chat Financiero</Text>
@@ -621,7 +641,11 @@ export function FinanzAIAssistantModal() {
                   ]}
                   hitSlop={8}
                 >
-                  <RotateCcw size={14} color={colors.textSecondary} />
+                  <RotateCcw
+                    size={14}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.resetChatText}>Nueva</Text>
                 </Pressable>
 
@@ -633,12 +657,16 @@ export function FinanzAIAssistantModal() {
                   ]}
                   hitSlop={10}
                 >
-                  <X size={18} color={colors.textSecondary} />
+                  <X
+                    size={18}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                 </Pressable>
               </View>
             </View>
 
-            {/* Píldoras de 1 Toque (Horizontal Scroll) */}
+            {/* Píldoras de 1 Toque */}
             <View style={styles.pillsSection}>
               <Text style={styles.pillsSectionLabel}>CONSULTAS RÁPIDAS (1 TOQUE)</Text>
               <ScrollView
@@ -661,7 +689,7 @@ export function FinanzAIAssistantModal() {
               </ScrollView>
             </View>
 
-            {/* Hilo de Conversación (Burbujas Usuario / FinanzAI) */}
+            {/* Hilo de Conversación */}
             <ScrollView
               ref={chatScrollRef}
               style={styles.resultScrollView}
@@ -689,22 +717,29 @@ export function FinanzAIAssistantModal() {
               {loadingData || isSending ? (
                 <View style={styles.assistantRow}>
                   <View style={styles.loadingBubble}>
-                    <ActivityIndicator size="small" color={ACCENTS.emerald} />
+                    <ActivityIndicator size="small" color={theme.colors.accent} />
                     <Text style={styles.loadingBubbleText}>
-                      {isSending ? 'Consultando tus cuentas con IA...' : 'Analizando tus cuentas...'}
+                      {isSending
+                        ? 'Consultando tus cuentas con IA...'
+                        : 'Analizando tus cuentas...'}
                     </Text>
                   </View>
                 </View>
               ) : null}
             </ScrollView>
 
-            {/* Barra Inferior de Redacción (Composer) */}
+            {/* Composer Inferior */}
             <View style={styles.inputContainer}>
               <View style={styles.inputWrapper}>
                 <TextInput
-                  style={styles.textInput}
+                  style={[
+                    styles.textInput,
+                    Platform.OS === 'web' &&
+                      ({ outlineStyle: 'none', outlineWidth: 0 } as any),
+                  ]}
                   placeholder="Escribe aquí... ej: ¿Y en 6 cuotas? o ¿Puedo gastar 45 lucas?"
-                  placeholderTextColor={ACCENTS.textTertiary}
+                  placeholderTextColor={theme.colors.textMuted}
+                  selectionColor={theme.colors.accent}
                   value={inputText}
                   onChangeText={setInputText}
                   onSubmitEditing={handleSend}
@@ -716,7 +751,11 @@ export function FinanzAIAssistantModal() {
                     onPress={() => setInputText('')}
                     style={styles.inputClearButton}
                   >
-                    <X size={15} color={ACCENTS.textTertiary} />
+                    <X
+                      size={15}
+                      color={theme.colors.textMuted}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </Pressable>
                 ) : null}
               </View>
@@ -732,7 +771,12 @@ export function FinanzAIAssistantModal() {
               >
                 <Send
                   size={16}
-                  color={inputText.trim() ? colors.buttonPrimaryText : ACCENTS.textTertiary}
+                  color={
+                    inputText.trim()
+                      ? theme.colors.accentText
+                      : theme.colors.textMuted
+                  }
+                  strokeWidth={theme.icons.strokeWidth}
                 />
               </Pressable>
             </View>
@@ -743,137 +787,132 @@ export function FinanzAIAssistantModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
+    backgroundColor: theme.colors.overlayBackdrop,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
+    padding: theme.spacing.base,
   },
   backdropPressable: {
     ...StyleSheet.absoluteFillObject,
   },
   modalContentWrapper: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 680,
-    maxHeight: '90%',
+    maxHeight: '90%' as const,
     zIndex: 10,
   },
   modalContentWrapperDesktop: {
     maxWidth: 680,
   },
   glassContainer: {
-    backgroundColor: colors.obsidianHero,
-    borderRadius: 30,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
-    maxHeight: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.5,
-    shadowRadius: 28,
+    borderColor: theme.colors.glassBorderStrong,
+    overflow: 'hidden' as const,
+    display: 'flex' as const,
+    flexDirection: 'column' as const,
+    maxHeight: '100%' as const,
+    ...theme.shadows.modal,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingHorizontal: theme.spacing.lg,
     paddingTop: 18,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: theme.colors.divider,
   },
   headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
   },
   sparkleIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.accentBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   headerTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    ...theme.typography.cardTitle,
   },
   headerSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '500',
+    ...theme.typography.caption,
     marginTop: 2,
   },
   headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   resetChatButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
     paddingHorizontal: 10,
     height: 32,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: theme.colors.glassBorder,
   },
   resetChatText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   closeButton: {
     width: 32,
     height: 32,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   buttonPressed: {
-    opacity: 0.75,
+    opacity: 0.78,
     transform: [{ scale: 0.98 }],
   },
-  // Input (Bottom Composer)
   inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.md,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'rgba(5, 5, 5, 0.4)',
+    borderTopColor: theme.colors.divider,
+    backgroundColor: theme.colors.shell,
   },
   inputWrapper: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bentoCard,
-    borderRadius: radius.md,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: theme.colors.inputBg,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
+    borderColor: theme.colors.glassBorderStrong,
     paddingHorizontal: 14,
     height: 44,
   },
   textInput: {
     flex: 1,
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '500',
+    ...theme.typography.bodyMedium,
     paddingVertical: 0,
   },
   inputClearButton: {
@@ -882,47 +921,43 @@ const styles = StyleSheet.create({
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.buttonPrimaryBg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   sendButtonDisabled: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: theme.colors.pillBg,
   },
-  // Pills
   pillsSection: {
     paddingTop: 10,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: theme.colors.divider,
   },
   pillsSectionLabel: {
-    color: ACCENTS.textTertiary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    paddingHorizontal: 20,
-    marginBottom: 8,
+    color: theme.colors.textMuted,
+    ...theme.typography.eyebrow,
+    paddingHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
   },
   pillsScrollContainer: {
-    paddingHorizontal: 20,
-    gap: 8,
+    paddingHorizontal: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   pillButton: {
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: theme.colors.glassBorder,
   },
   pillText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
-  // Chat Thread
   resultScrollView: {
     flexGrow: 1,
     maxHeight: 460,
@@ -933,335 +968,330 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   userRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
   },
   userBubble: {
-    maxWidth: '82%',
-    backgroundColor: 'rgba(52, 211, 153, 0.16)',
+    maxWidth: '82%' as const,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
+    borderColor: theme.colors.accentBorder,
     borderRadius: 18,
     borderBottomRightRadius: 4,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    gap: 4,
+    gap: theme.spacing.xs,
   },
   userBubbleText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   userTimestamp: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: theme.colors.textSecondary,
     fontSize: 10,
-    textAlign: 'right',
+    ...theme.typography.caption,
+    textAlign: 'right' as const,
   },
   assistantRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-start' as const,
   },
   assistantBubble: {
-    width: '94%',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    width: '94%' as const,
+    backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
-    borderRadius: 20,
+    borderColor: theme.colors.glassBorder,
+    borderRadius: theme.radius.lg,
     borderTopLeftRadius: 4,
     padding: 14,
   },
   loadingBubble: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: theme.colors.glassBorder,
     borderRadius: 18,
     borderTopLeftRadius: 4,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   loadingBubbleText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '500',
+    ...theme.typography.bodyMedium,
   },
   assistantFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginTop: 10,
   },
   sourceBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: theme.colors.glassBorder,
   },
   sourceBadgeAI: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.28)',
+    backgroundColor: theme.colors.accentSoft,
+    borderColor: theme.colors.accentBorder,
   },
   sourceBadgeText: {
-    color: ACCENTS.textTertiary,
+    color: theme.colors.textMuted,
     fontSize: 10,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   sourceBadgeTextAI: {
-    color: ACCENTS.emerald,
+    color: theme.colors.accentLink,
   },
   msgTimestamp: {
-    color: ACCENTS.textTertiary,
+    color: theme.colors.textMuted,
     fontSize: 10,
-    textAlign: 'right',
+    ...theme.typography.caption,
+    textAlign: 'right' as const,
   },
   verdictBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
     marginBottom: 14,
   },
   verdictText: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...theme.typography.bodyBold,
   },
   recommendationText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
     lineHeight: 21,
-    fontWeight: '500',
-    marginBottom: 16,
+    ...theme.typography.bodyMedium,
+    marginBottom: theme.spacing.base,
   },
   metricsRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
-    marginBottom: 16,
+    marginBottom: theme.spacing.base,
   },
   metricCard: {
     flex: 1,
-    backgroundColor: colors.bentoCard,
-    borderRadius: 12,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    padding: 12,
+    borderColor: theme.colors.glassBorder,
+    padding: theme.spacing.md,
   },
   metricLabel: {
-    color: ACCENTS.textTertiary,
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    marginBottom: 4,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
+    marginBottom: theme.spacing.xs,
   },
   metricValue: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   breakdownBox: {
-    backgroundColor: colors.bentoCardElevated,
-    borderRadius: 12,
+    backgroundColor: theme.colors.cardElevated,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    paddingHorizontal: 12,
+    borderColor: theme.colors.glassBorder,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 10,
     marginBottom: 14,
   },
   breakdownHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.sm,
   },
   breakdownEyebrow: {
     flex: 1,
-    color: ACCENTS.textTertiary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   breakdownBody: {
     marginTop: 10,
-    paddingTop: 8,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: theme.colors.divider,
   },
   breakdownLine: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 18,
+    ...theme.typography.body,
     marginBottom: 4,
   },
   actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.buttonPrimaryBg,
-    borderRadius: radius.md,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.voltBg,
+    borderRadius: theme.radius.md,
     paddingVertical: 11,
-    marginBottom: 16,
+    marginBottom: theme.spacing.base,
   },
   actionButtonText: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   followUpsContainer: {
     marginTop: 4,
   },
   followUpsLabel: {
-    color: ACCENTS.textTertiary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginBottom: 8,
+    color: theme.colors.textMuted,
+    ...theme.typography.eyebrow,
+    marginBottom: theme.spacing.sm,
   },
   followUpsList: {
     gap: 6,
   },
   followUpItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: theme.colors.glassBorder,
   },
   followUpText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '500',
+    ...theme.typography.bodyMedium,
   },
   entityChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
     marginBottom: 14,
   },
   entityChip: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.25)',
+    borderColor: theme.colors.accentBorder,
   },
   entityChipText: {
-    color: ACCENTS.blue,
+    color: theme.colors.accentLink,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   actionCardsSection: {
     gap: 10,
-    marginBottom: 16,
+    marginBottom: theme.spacing.base,
   },
   actionCardBox: {
-    backgroundColor: colors.bentoCard,
-    borderRadius: 14,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    padding: 12,
+    borderColor: theme.colors.glassBorderStrong,
+    padding: theme.spacing.md,
     gap: 10,
   },
   actionCardDone: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   actionCardHeader: {
     gap: 3,
   },
   actionCardTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   actionCardDesc: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 17,
+    ...theme.typography.body,
   },
   actionTriggerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     paddingVertical: 9,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.32)',
+    borderColor: theme.colors.accentBorder,
   },
   actionTriggerText: {
-    color: ACCENTS.emerald,
+    color: theme.colors.accentLink,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   actionConfirmRow: {
-    flexDirection: 'row',
-    gap: 8,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.sm,
   },
   actionCancelBtn: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingVertical: 9,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: theme.colors.glassBorder,
   },
   actionCancelText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   actionConfirmBtn: {
     flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     paddingVertical: 9,
-    borderRadius: radius.md,
-    backgroundColor: ACCENTS.emerald,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accent,
   },
   actionConfirmText: {
-    color: '#052e16',
+    color: theme.colors.accentText,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   actionFeedbackPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
   },
   actionFeedbackOk: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    backgroundColor: theme.colors.successSoft,
   },
   actionFeedbackErr: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+    backgroundColor: theme.colors.dangerSoft,
   },
   actionFeedbackText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
 });

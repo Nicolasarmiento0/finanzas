@@ -74,7 +74,8 @@ import {
   PurchaseViabilityVerdict,
   shiftPeriod,
 } from '@/lib/finance';
-import { colors, radius } from '@/theme/tokens';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { AppTheme } from '@/theme/tokens';
 
 interface FuturePurchasesSectionProps {
   period: string;
@@ -116,7 +117,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'one_time_cash',
     defaultInstallments: 3,
     expenseCategory: 'general',
-    color: '#38BDF8',
+    color: '#7C93B0',
   },
   {
     key: 'accesorios',
@@ -128,7 +129,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'one_time_cash',
     defaultInstallments: 3,
     expenseCategory: 'general',
-    color: '#A855F7',
+    color: '#9F88C4',
   },
   {
     key: 'tecnologia',
@@ -140,7 +141,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'installments',
     defaultInstallments: 6,
     expenseCategory: 'entretenimiento',
-    color: '#10B981',
+    color: '#3FB984',
   },
   {
     key: 'suscripcion',
@@ -152,7 +153,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'recurring_subscription',
     defaultInstallments: 1,
     expenseCategory: 'suscripciones',
-    color: '#818CF8',
+    color: '#FA6B6B',
   },
   {
     key: 'hogar',
@@ -164,7 +165,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'installments',
     defaultInstallments: 6,
     expenseCategory: 'general',
-    color: '#F59E0B',
+    color: '#D4A054',
   },
   {
     key: 'experiencias',
@@ -176,7 +177,7 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'one_time_cash',
     defaultInstallments: 3,
     expenseCategory: 'entretenimiento',
-    color: '#EC4899',
+    color: '#C77D98',
   },
   {
     key: 'otros',
@@ -188,36 +189,40 @@ const CATEGORIES_CATALOG: CategoryCatalogItem[] = [
     defaultMode: 'one_time_cash',
     defaultInstallments: 3,
     expenseCategory: 'general',
-    color: '#94A3B8',
+    color: '#949AA6',
   },
 ];
 
-const PRIORITY_META: Record<
+function getPriorityMeta(
+  theme: AppTheme
+): Record<
   FuturePurchasePriority,
   { label: string; shortLabel: string; color: string; bg: string; border: string }
-> = {
-  high: {
-    label: '🔴 Alta / Necesidad',
-    shortLabel: 'Prioridad Alta',
-    color: '#F87171',
-    bg: 'rgba(248, 113, 113, 0.12)',
-    border: 'rgba(248, 113, 113, 0.35)',
-  },
-  medium: {
-    label: '🟡 Media / Planificada',
-    shortLabel: 'Planificada',
-    color: '#F59E0B',
-    bg: 'rgba(245, 158, 11, 0.12)',
-    border: 'rgba(245, 158, 11, 0.35)',
-  },
-  low: {
-    label: '🔵 Baja / Capricho',
-    shortLabel: 'Capricho / Baja',
-    color: '#38BDF8',
-    bg: 'rgba(56, 189, 248, 0.12)',
-    border: 'rgba(56, 189, 248, 0.35)',
-  },
-};
+> {
+  return {
+    high: {
+      label: '🔴 Alta / Necesidad',
+      shortLabel: 'Prioridad Alta',
+      color: theme.colors.danger,
+      bg: theme.colors.dangerSoft,
+      border: theme.colors.dangerBorder,
+    },
+    medium: {
+      label: '🟡 Media / Planificada',
+      shortLabel: 'Planificada',
+      color: theme.colors.warning,
+      bg: theme.colors.warningSoft,
+      border: theme.colors.warningBorder,
+    },
+    low: {
+      label: 'Coral / Capricho',
+      shortLabel: 'Capricho / Baja',
+      color: theme.colors.accentLink,
+      bg: theme.colors.accentSoft,
+      border: theme.colors.accentBorder,
+    },
+  };
+}
 
 const INSTALLMENT_QUICK_OPTIONS = [3, 6, 12];
 
@@ -228,48 +233,53 @@ function getCategoryMeta(catKey: string): CategoryCatalogItem {
   );
 }
 
-function renderCategoryIcon(catKey: string, size = 15, color = '#FFFFFF') {
+function renderCategoryIcon(
+  catKey: string,
+  size = 15,
+  color = '#F5F7FA',
+  strokeWidth = 1.75
+) {
   switch (catKey) {
     case 'ropa':
-      return <Shirt size={size} color={color} />;
+      return <Shirt size={size} color={color} strokeWidth={strokeWidth} />;
     case 'accesorios':
-      return <Watch size={size} color={color} />;
+      return <Watch size={size} color={color} strokeWidth={strokeWidth} />;
     case 'tecnologia':
-      return <Laptop size={size} color={color} />;
+      return <Laptop size={size} color={color} strokeWidth={strokeWidth} />;
     case 'suscripcion':
-      return <Repeat size={size} color={color} />;
+      return <Repeat size={size} color={color} strokeWidth={strokeWidth} />;
     case 'hogar':
-      return <Home size={size} color={color} />;
+      return <Home size={size} color={color} strokeWidth={strokeWidth} />;
     case 'experiencias':
-      return <Compass size={size} color={color} />;
+      return <Compass size={size} color={color} strokeWidth={strokeWidth} />;
     default:
-      return <ShoppingBag size={size} color={color} />;
+      return <ShoppingBag size={size} color={color} strokeWidth={strokeWidth} />;
   }
 }
 
-function getVerdictTheme(verdict: PurchaseViabilityVerdict) {
+function getVerdictTheme(verdict: PurchaseViabilityVerdict, theme: AppTheme) {
   switch (verdict) {
     case 'viable_today':
       return {
-        color: '#34D399',
-        bg: 'rgba(52, 211, 153, 0.12)',
-        border: 'rgba(52, 211, 153, 0.38)',
-        dot: '🟢',
+        color: theme.colors.success,
+        bg: theme.colors.successSoft,
+        border: theme.colors.successBorder,
+        dot: '●',
       };
     case 'viable_planned':
       return {
-        color: '#F59E0B',
-        bg: 'rgba(245, 158, 11, 0.12)',
-        border: 'rgba(245, 158, 11, 0.38)',
-        dot: '🟡',
+        color: theme.colors.warning,
+        bg: theme.colors.warningSoft,
+        border: theme.colors.warningBorder,
+        dot: '●',
       };
     case 'postpone':
     default:
       return {
-        color: '#F87171',
-        bg: 'rgba(248, 113, 113, 0.12)',
-        border: 'rgba(248, 113, 113, 0.38)',
-        dot: '🔴',
+        color: theme.colors.danger,
+        bg: theme.colors.dangerSoft,
+        border: theme.colors.dangerBorder,
+        dot: '●',
       };
   }
 }
@@ -290,6 +300,9 @@ export function FuturePurchasesSection({
   onCreateRecurringItem,
 }: FuturePurchasesSectionProps) {
   const { isDesktop } = useResponsive();
+  const { theme, colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const priorityMetaMap = useMemo(() => getPriorityMeta(theme), [theme]);
   usePrivacy(); // Suscripción reactiva al modo privado global
 
   // Referencias y animaciones para desplazar y resaltar el módulo de edición
@@ -707,7 +720,13 @@ export function FuturePurchasesSection({
       {/* HERO AMBIENTAL: CAPACIDAD DE COMPRA Y VIABILIDAD DE METAS */}
       <AmbientHeroCard
         capsuleLabel={`Compras Futuras · ${formatPeriodFull(period)}`}
-        capsuleIcon={<ShoppingBag size={13} color="#FFFFFF" />}
+        capsuleIcon={
+          <ShoppingBag
+            size={13}
+            color="#F5F7FA"
+            strokeWidth={theme.icons.strokeWidth}
+          />
+        }
         flameCount={activeItems.length}
         ringPercent={overallHealthScore}
         ringAlert={overallHealthScore < 50}
@@ -754,12 +773,16 @@ export function FuturePurchasesSection({
         {/* Tarjeta 1: Presupuesto Seguro para Compras Hoy */}
         <View style={[styles.kpiCard, styles.bentoKpiCard]}>
           <View style={styles.kpiHeaderRow}>
-            <View style={[styles.kpiIconBadge, styles.kpiIconEmerald]}>
-              <Wallet size={15} color="#34D399" />
+            <View style={[styles.kpiIconBadge, styles.kpiIconSuccess]}>
+              <Wallet
+                size={16}
+                color={colors.success}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <Text style={styles.kpiEyebrow}>CAPACIDAD AL CONTADO HOY</Text>
           </View>
-          <Text style={[styles.kpiMainValue, { color: '#34D399' }]}>
+          <Text style={[styles.kpiMainValue, { color: colors.success }]}>
             {formatCLP(baselineEval.cashPath.safeAvailableToday)}
           </Text>
           <Text style={styles.kpiSubText}>
@@ -771,14 +794,18 @@ export function FuturePurchasesSection({
         {/* Tarjeta 2: Próximo Impulso de Liquidez (Smart Debt-Release) */}
         <View style={[styles.kpiCard, styles.bentoKpiCardElevated]}>
           <View style={styles.kpiHeaderRow}>
-            <View style={[styles.kpiIconBadge, styles.kpiIconBlue]}>
-              <Calendar size={15} color="#38BDF8" />
+            <View style={[styles.kpiIconBadge, styles.kpiIconCoral]}>
+              <Calendar
+                size={16}
+                color={colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <Text style={styles.kpiEyebrow}>PRÓXIMO IMPULSO DE LIQUIDEZ</Text>
           </View>
           {nextMilestone ? (
             <>
-              <Text style={[styles.kpiMainValue, { color: '#38BDF8' }]}>
+              <Text style={[styles.kpiMainValue, { color: colors.accentLink }]}>
                 +{formatCLP(nextMilestone.releasedMonthlyAmount)}/mes
               </Text>
               <Text style={styles.kpiSubText} numberOfLines={2}>
@@ -802,7 +829,11 @@ export function FuturePurchasesSection({
         <View style={[styles.kpiCard, styles.bentoKpiCard]}>
           <View style={styles.kpiHeaderRow}>
             <View style={[styles.kpiIconBadge, styles.kpiIconAmber]}>
-              <ShoppingCart size={15} color="#F59E0B" />
+              <ShoppingCart
+                size={16}
+                color={colors.warning}
+                strokeWidth={theme.icons.strokeWidth}
+              />
             </View>
             <Text style={styles.kpiEyebrow}>
               SIMULADOR CARRITO ({cartSimulation.selectedCount} SELECC.)
@@ -810,7 +841,7 @@ export function FuturePurchasesSection({
           </View>
           {cartSimulation.selectedCount > 0 ? (
             <>
-              <Text style={[styles.kpiMainValue, { color: '#F59E0B' }]}>
+              <Text style={[styles.kpiMainValue, { color: colors.warning }]}>
                 {formatCLP(cartSimulation.immediateCashOutflow)}{' '}
                 {cartSimulation.additionalMonthlyOutflow > 0
                   ? `+ ${formatCLP(cartSimulation.additionalMonthlyOutflow)}/m`
@@ -850,7 +881,7 @@ export function FuturePurchasesSection({
           {
             borderColor: editHighlightAnim.interpolate({
               inputRange: [0, 1],
-              outputRange: ['rgba(255, 255, 255, 0)', '#34D399'],
+              outputRange: ['rgba(250, 107, 107, 0)', colors.accent],
             }),
           },
         ]}
@@ -875,7 +906,11 @@ export function FuturePurchasesSection({
                   pressed && styles.pressed,
                 ]}
               >
-                <ShoppingCart size={13} color={colors.textPrimary} />
+                <ShoppingCart
+                  size={13}
+                  color={colors.textPrimary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.secondaryActionPillText}>
                   {selectedCartIds.size === activeItems.length
                     ? 'Limpiar Carrito'
@@ -901,12 +936,20 @@ export function FuturePurchasesSection({
             >
               {showForm ? (
                 <>
-                  <X size={14} color={colors.buttonPrimaryText} />
+                  <X
+                    size={14}
+                    color={colors.voltText}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.primaryActionPillText}>Cerrar</Text>
                 </>
               ) : (
                 <>
-                  <Plus size={14} color={colors.buttonPrimaryText} />
+                  <Plus
+                    size={14}
+                    color={colors.voltText}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.primaryActionPillText}>
                     Nueva Futura Compra
                   </Text>
@@ -1006,11 +1049,16 @@ export function FuturePurchasesSection({
                         styles.optionChip,
                         active && {
                           borderColor: cat.color,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          backgroundColor: colors.pillHover,
                         },
                       ]}
                     >
-                      <Text style={styles.optionChipText}>
+                      <Text
+                        style={[
+                          styles.optionChipText,
+                          active && { color: colors.textPrimary },
+                        ]}
+                      >
                         {cat.emoji} {cat.label}
                       </Text>
                     </Pressable>
@@ -1086,7 +1134,7 @@ export function FuturePurchasesSection({
                 <View style={styles.chipsWrap}>
                   {(['high', 'medium', 'low'] as FuturePurchasePriority[]).map(
                     (prioKey) => {
-                      const pMeta = PRIORITY_META[prioKey];
+                      const pMeta = priorityMetaMap[prioKey];
                       const active = priority === prioKey;
                       return (
                         <Pressable
@@ -1103,7 +1151,10 @@ export function FuturePurchasesSection({
                           <Text
                             style={[
                               styles.optionChipText,
-                              active && { color: pMeta.color, fontWeight: '700' },
+                              active && [
+                                theme.typography.bodySemiBold,
+                                { color: pMeta.color },
+                              ],
                             ]}
                           >
                             {pMeta.label}
@@ -1213,7 +1264,11 @@ export function FuturePurchasesSection({
             <View style={styles.cartBannerTopRow}>
             <View style={styles.cartBannerTitleCol}>
               <View style={styles.cartBadgeRow}>
-                <ShoppingCart size={15} color="#F59E0B" />
+                <ShoppingCart
+                  size={15}
+                  color={colors.warning}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.cartEyebrow}>
                   SIMULACIÓN COMBINADA MULTI-ÍTEM ({cartSimulation.selectedCount}{' '}
                   SELECCIONADOS)
@@ -1253,8 +1308,8 @@ export function FuturePurchasesSection({
                   {
                     color:
                       cartSimulation.projectedFreeCashFlow >= 0
-                        ? '#34D399'
-                        : '#F87171',
+                        ? colors.success
+                        : colors.danger,
                   },
                 ]}
               >
@@ -1269,8 +1324,8 @@ export function FuturePurchasesSection({
                   {
                     color:
                       cartSimulation.projectedSafePerDay >= 8000
-                        ? '#34D399'
-                        : '#F59E0B',
+                        ? colors.success
+                        : colors.warning,
                   },
                 ]}
               >
@@ -1380,7 +1435,11 @@ export function FuturePurchasesSection({
       {filteredItems.length === 0 ? (
         <GlassCard style={styles.emptyCard}>
           <View style={styles.emptyCardContent}>
-          <Sparkles size={26} color="#34D399" />
+          <Sparkles
+            size={26}
+            color={colors.accent}
+            strokeWidth={theme.icons.strokeWidth}
+          />
           <Text style={styles.emptyTitle}>
             {statusView === 'active'
               ? 'Tu Simulador de Futuras Compras está listo'
@@ -1414,8 +1473,8 @@ export function FuturePurchasesSection({
         {filteredItems.map((item) => {
           const catMeta = getCategoryMeta(item.category);
           const prioMeta =
-            PRIORITY_META[item.priority as FuturePurchasePriority] ||
-            PRIORITY_META.medium;
+            priorityMetaMap[item.priority as FuturePurchasePriority] ||
+            priorityMetaMap.medium;
           const override = cardSimOverrides[item.id];
           const effectiveMode = override?.mode ?? item.payment_mode;
           const effectiveInstallments =
@@ -1429,7 +1488,7 @@ export function FuturePurchasesSection({
             effectiveMode
           );
 
-          const vTheme = getVerdictTheme(evaluation.verdict);
+          const vTheme = getVerdictTheme(evaluation.verdict, theme);
           const isSelectedInCart = selectedCartIds.has(item.id);
           const isPurchased = item.status === 'purchased';
           const isExpanded = expandedProductIds.has(item.id);
@@ -1453,13 +1512,25 @@ export function FuturePurchasesSection({
                       hitSlop={8}
                     >
                       {isSelectedInCart ? (
-                        <CheckSquare size={18} color="#F59E0B" />
+                        <CheckSquare
+                          size={18}
+                          color={colors.warning}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       ) : (
-                        <Square size={18} color={colors.textSecondary} />
+                        <Square
+                          size={18}
+                          color={colors.textSecondary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       )}
                     </Pressable>
                   ) : (
-                    <CheckCircle2 size={18} color="#34D399" />
+                    <CheckCircle2
+                      size={18}
+                      color={colors.success}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   )}
 
                   <View
@@ -1468,7 +1539,12 @@ export function FuturePurchasesSection({
                       { borderColor: `${catMeta.color}55` },
                     ]}
                   >
-                    {renderCategoryIcon(item.category, 13, catMeta.color)}
+                    {renderCategoryIcon(
+                      item.category,
+                      13,
+                      catMeta.color,
+                      theme.icons.strokeWidth
+                    )}
                     <Text
                       style={[styles.categoryBadgeText, { color: catMeta.color }]}
                     >
@@ -1537,7 +1613,11 @@ export function FuturePurchasesSection({
                   ) : null}
                   {editingId === item.id && showForm && !isExpanded ? (
                     <View style={styles.editingInlineHint}>
-                      <ArrowUp size={11} color="#34D399" />
+                      <ArrowUp
+                        size={11}
+                        color={colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.editingIndicatorText}>
                         Editando arriba
                       </Text>
@@ -1665,7 +1745,11 @@ export function FuturePurchasesSection({
               evaluation.debtReleaseMatch.recommendationText ? (
                 <View style={styles.debtReleaseBanner}>
                   <View style={styles.debtReleaseHeader}>
-                    <Sparkles size={14} color="#38BDF8" />
+                    <Sparkles
+                      size={14}
+                      color={colors.accentLink}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.debtReleaseTitle}>
                       VENTANA ÓPTIMA DETECTADA ·{' '}
                       {evaluation.debtReleaseMatch.optimalPurchaseLabel?.toUpperCase()}
@@ -1701,12 +1785,16 @@ export function FuturePurchasesSection({
                     style={[
                       styles.pathBox,
                       isCashRecommended
-                        ? styles.pathBoxRecommendedEmerald
+                        ? styles.pathBoxRecommendedSuccess
                         : styles.pathBoxSecondary,
                     ]}
                   >
                     <View style={styles.pathHeader}>
-                      <Wallet size={13} color="#34D399" />
+                      <Wallet
+                        size={13}
+                        color={colors.success}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.pathTitle}>CAMINO A · CONTADO HOY</Text>
                     </View>
                     <Text style={styles.pathMainMetric}>
@@ -1724,12 +1812,16 @@ export function FuturePurchasesSection({
                     style={[
                       styles.pathBox,
                       isInstallmentsRecommended
-                        ? styles.pathBoxRecommendedBlue
+                        ? styles.pathBoxRecommendedCoral
                         : styles.pathBoxSecondary,
                     ]}
                   >
                     <View style={styles.pathHeader}>
-                      <CreditCard size={13} color="#38BDF8" />
+                      <CreditCard
+                        size={13}
+                        color={colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.pathTitle}>
                         CAMINO B · {evaluation.installmentsPath.installmentsCount}{' '}
                         CUOTAS (0%)
@@ -1750,12 +1842,16 @@ export function FuturePurchasesSection({
                     style={[
                       styles.pathBox,
                       isSavingsRecommended
-                        ? styles.pathBoxRecommendedPurple
+                        ? styles.pathBoxRecommendedAmber
                         : styles.pathBoxSecondary,
                     ]}
                   >
                     <View style={styles.pathHeader}>
-                      <PiggyBank size={13} color="#A855F7" />
+                      <PiggyBank
+                        size={13}
+                        color={colors.warning}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.pathTitle}>
                         CAMINO C · AHORRO PREVIO
                       </Text>
@@ -1779,7 +1875,11 @@ export function FuturePurchasesSection({
               {/* Indicadores Anti-Impulso: Horas de Trabajo y Costo de Oportunidad */}
               <View style={styles.antiImpulseBar}>
                 <View style={styles.antiImpulseChip}>
-                  <Briefcase size={12} color={colors.textSecondary} />
+                  <Briefcase
+                    size={12}
+                    color={colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.antiImpulseText}>
                     Esfuerzo laboral:{' '}
                     <Text style={styles.antiImpulseStrong}>
@@ -1790,12 +1890,16 @@ export function FuturePurchasesSection({
                 </View>
 
                 <View style={styles.antiImpulseChip}>
-                  <TrendingUp size={12} color="#34D399" />
+                  <TrendingUp
+                    size={12}
+                    color={colors.success}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.antiImpulseText}>
                     Costo oportunidad (1 año en{' '}
                     {evaluation.antiImpulse.bestSavingsAccountName} al{' '}
                     {evaluation.antiImpulse.bestAnnualRatePercent}%):{' '}
-                    <Text style={styles.antiImpulseStrongEmerald}>
+                    <Text style={styles.antiImpulseStrongSuccess}>
                       {formatCLP(evaluation.antiImpulse.opportunityCost1YearTotal)}
                     </Text>{' '}
                     (+{formatCLP(evaluation.antiImpulse.opportunityCost1YearInterest)}{' '}
@@ -1821,7 +1925,11 @@ export function FuturePurchasesSection({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <CheckCircle2 size={15} color="#050505" />
+                    <CheckCircle2
+                      size={15}
+                      color={colors.accentText}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.markPurchasedBtnText}>
                       {convertingId === item.id
                         ? 'Registrando...'
@@ -1834,7 +1942,11 @@ export function FuturePurchasesSection({
                   </Pressable>
                 ) : (
                   <View style={styles.purchasedDoneBadge}>
-                    <CheckCircle2 size={14} color="#34D399" />
+                    <CheckCircle2
+                      size={14}
+                      color={colors.success}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.purchasedDoneText}>
                       Adquirido e integrado en tus finanzas
                     </Text>
@@ -1860,9 +1972,10 @@ export function FuturePurchasesSection({
                   >
                     <Edit3
                       size={15}
+                      strokeWidth={theme.icons.strokeWidth}
                       color={
                         editingId === item.id && showForm
-                          ? '#34D399'
+                          ? colors.accentLink
                           : colors.textSecondary
                       }
                     />
@@ -1878,7 +1991,11 @@ export function FuturePurchasesSection({
                         pressed && styles.pressed,
                       ]}
                     >
-                      <ArrowUp size={11} color="#34D399" />
+                      <ArrowUp
+                        size={11}
+                        color={colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.editingIndicatorText}>
                         Editando arriba
                       </Text>
@@ -1889,7 +2006,11 @@ export function FuturePurchasesSection({
                     style={styles.iconBtn}
                     hitSlop={8}
                   >
-                    <Trash2 size={15} color="#F87171" />
+                    <Trash2
+                      size={15}
+                      color={colors.danger}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </Pressable>
                 </View>
               </View>
@@ -1904,7 +2025,7 @@ export function FuturePurchasesSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   sectionStack: {
     gap: 16,
   },
@@ -1912,75 +2033,75 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   kpiGridDesktop: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
   },
   kpiCard: {
     flex: 1,
     gap: 6,
   },
   bentoKpiCard: {
-    borderRadius: 16,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    ...theme.shadows.card,
   },
   bentoKpiCardElevated: {
-    borderRadius: 16,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    backgroundColor: colors.bentoCardElevated,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.cardElevated,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    ...theme.shadows.card,
   },
   kpiHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
   },
   kpiIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
   },
-  kpiIconEmerald: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.35)',
+  kpiIconSuccess: {
+    backgroundColor: theme.colors.successSoft,
+    borderColor: theme.colors.successBorder,
   },
-  kpiIconBlue: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: 'rgba(56, 189, 248, 0.35)',
+  kpiIconCoral: {
+    backgroundColor: theme.colors.accentSoft,
+    borderColor: theme.colors.accentBorder,
   },
   kpiIconAmber: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    backgroundColor: theme.colors.warningSoft,
+    borderColor: theme.colors.warningBorder,
   },
   kpiEyebrow: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    ...theme.typography.eyebrow,
+    color: theme.colors.textSecondary,
+    flexShrink: 1,
   },
   kpiMainValue: {
-    color: colors.textPrimary,
+    ...theme.typography.kpi,
+    color: theme.colors.textPrimary,
     fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   kpiSubText: {
-    color: colors.textSecondary,
-    fontSize: 11.5,
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
     lineHeight: 16,
   },
   catalogHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 12,
     marginBottom: 12,
   },
@@ -1989,94 +2110,92 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   sectionEyebrow: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    ...theme.typography.eyebrow,
+    color: theme.colors.accentLink,
   },
   sectionTitle: {
-    color: colors.textPrimary,
+    ...theme.typography.cardTitle,
+    color: theme.colors.textPrimary,
     fontSize: 17,
-    fontWeight: '700',
   },
   catalogHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
   },
   primaryActionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.voltBg,
   },
   primaryActionPillText: {
-    color: colors.buttonPrimaryText,
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.voltText,
     fontSize: 12,
-    fontWeight: '700',
   },
   secondaryActionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   secondaryActionPillText: {
-    color: colors.textPrimary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
   },
   quickTemplatesRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
     paddingVertical: 4,
   },
   quickTemplateChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   quickTemplateEmoji: {
     fontSize: 13,
   },
   quickTemplateText: {
-    color: colors.textPrimary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
   },
   formContainer: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
     gap: 14,
   },
   formHeading: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
+    color: theme.colors.textPrimary,
+    fontSize: 15,
   },
   formGrid: {
     gap: 12,
   },
   formGridDesktop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
   },
   formFieldFlex2: {
     flex: 2,
@@ -2088,242 +2207,241 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   selectorLabel: {
-    color: colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 1,
+    ...theme.typography.eyebrow,
+    color: theme.colors.textSecondary,
     marginBottom: 4,
   },
   chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   optionChip: {
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   optionChipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   optionChipText: {
-    color: colors.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '600',
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textSecondary,
+    fontSize: 12,
   },
   optionChipTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.voltText,
+    fontSize: 12,
   },
   formFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    justifyContent: 'flex-end' as const,
     gap: 10,
     marginTop: 4,
   },
   cartBannerCard: {
-    borderColor: 'rgba(245, 158, 11, 0.45)',
-    backgroundColor: 'rgba(245, 158, 11, 0.05)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   cartBannerContent: {
-    width: '100%',
+    width: '100%' as const,
     gap: 12,
   },
   cartBannerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
   },
   cartBannerTitleCol: {
     gap: 2,
   },
   cartBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   cartEyebrow: {
-    color: '#F59E0B',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    ...theme.typography.eyebrow,
+    color: theme.colors.warning,
   },
   cartHeadline: {
-    color: colors.textPrimary,
+    ...theme.typography.cardTitle,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
   },
   clearCartBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   clearCartBtnText: {
-    color: colors.textSecondary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
   },
   cartMetricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   cartMetricBox: {
     flex: 1,
     minWidth: 135,
-    padding: 10,
-    borderRadius: radius.md,
+    padding: 12,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.cardMuted,
     gap: 3,
   },
   cartMetricLabel: {
-    color: colors.textSecondary,
+    ...theme.typography.eyebrow,
+    color: theme.colors.textSecondary,
     fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
   },
   cartMetricValue: {
-    color: colors.textPrimary,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   filtersBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   filterPillsScroll: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 6,
     paddingVertical: 2,
   },
   filterPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
   },
   filterPillActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   filterPillText: {
-    color: colors.textSecondary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
   },
   filterPillTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.voltText,
+    fontSize: 12,
   },
   statusToggleGroup: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     padding: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   statusTabBtn: {
     paddingHorizontal: 11,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
   },
   statusTabBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: theme.colors.pillHover,
   },
   statusTabText: {
-    color: colors.textSecondary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
-    fontWeight: '600',
   },
   statusTabTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '700',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.textPrimary,
+    fontSize: 11.5,
   },
   emptyCard: {
     paddingVertical: 14,
   },
   emptyCardContent: {
-    width: '100%',
-    alignItems: 'center',
+    width: '100%' as const,
+    alignItems: 'center' as const,
     paddingVertical: 18,
     gap: 10,
   },
   emptyTitle: {
-    color: colors.textPrimary,
+    ...theme.typography.cardTitle,
+    color: theme.colors.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
+    textAlign: 'center' as const,
   },
   emptyDesc: {
-    color: colors.textSecondary,
+    ...theme.typography.body,
+    color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     maxWidth: 540,
   },
   emptyActionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    justifyContent: 'center' as const,
     gap: 10,
     marginTop: 8,
   },
   cardsStack: {
     gap: 12,
   },
-  purchaseCard: {
-  },
+  purchaseCard: {},
   purchaseCardContent: {
-    width: '100%',
+    width: '100%' as const,
     gap: 12,
   },
   purchaseCardExpandedBody: {
-    width: '100%',
+    width: '100%' as const,
     gap: 12,
   },
   purchaseCardSelected: {
-    borderColor: 'rgba(245, 158, 11, 0.5)',
+    borderColor: theme.colors.warningBorder,
   },
   cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
   },
   cardTopLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     flexShrink: 1,
   },
   cardTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
   },
   editingInlineHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
     marginTop: 2,
   },
@@ -2331,45 +2449,45 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   categoryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: theme.colors.pillBg,
   },
   categoryBadgeText: {
+    ...theme.typography.bodySemiBold,
     fontSize: 11,
-    fontWeight: '700',
   },
   priorityBadge: {
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   },
   priorityBadgeText: {
+    ...theme.typography.bodySemiBold,
     fontSize: 10.5,
-    fontWeight: '700',
   },
   verdictPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   },
   verdictPillText: {
-    fontSize: 11,
-    fontWeight: '800',
+    ...theme.typography.eyebrow,
+    fontSize: 10.5,
     letterSpacing: 0.4,
   },
   cardMainRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
+    flexWrap: 'wrap' as const,
     gap: 12,
   },
   cardTitleCol: {
@@ -2378,144 +2496,146 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   itemTitle: {
-    color: colors.textPrimary,
+    ...theme.typography.cardTitle,
+    color: theme.colors.textPrimary,
     fontSize: 18,
-    fontWeight: '700',
     flexShrink: 1,
   },
   itemNotes: {
-    color: colors.textSecondary,
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
     fontSize: 12,
   },
   cardPriceCol: {
-    alignItems: 'flex-end',
+    alignItems: 'flex-end' as const,
   },
   itemPrice: {
-    color: colors.textPrimary,
+    ...theme.typography.kpi,
+    color: theme.colors.textPrimary,
     fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
   },
   itemPriceSub: {
-    color: colors.textSecondary,
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
   verdictExplanationBox: {
     padding: 12,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
     gap: 3,
   },
   verdictHeadlineText: {
+    ...theme.typography.bodySemiBold,
     fontSize: 13,
-    fontWeight: '700',
   },
   verdictExplanationText: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    lineHeight: 17,
+    ...theme.typography.body,
+    color: theme.colors.textPrimary,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   inlineSimulatorBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   inlineSimLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
+    ...theme.typography.eyebrow,
+    color: theme.colors.textSecondary,
     letterSpacing: 0.9,
   },
   inlineSimPills: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   simModePill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   simModePillActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   simModePillText: {
-    color: colors.textSecondary,
+    ...theme.typography.bodyMedium,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
   },
   simModePillTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.voltText,
+    fontSize: 11,
   },
   debtReleaseBanner: {
     padding: 12,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.35)',
-    backgroundColor: 'rgba(56, 189, 248, 0.07)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
     gap: 4,
   },
   debtReleaseHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   debtReleaseTitle: {
-    color: '#38BDF8',
-    fontSize: 10.5,
-    fontWeight: '800',
+    ...theme.typography.eyebrow,
+    color: theme.colors.accentLink,
     letterSpacing: 0.9,
   },
   debtReleaseText: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    lineHeight: 17,
+    ...theme.typography.body,
+    color: theme.colors.textPrimary,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   pathsComparatorGrid: {
     gap: 8,
   },
   pathsComparatorGridDesktop: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
   },
   pathBox: {
     flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoCard,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.cardMuted,
     gap: 4,
   },
-  pathBoxRecommendedEmerald: {
+  pathBoxRecommendedSuccess: {
     borderWidth: 1.5,
-    borderColor: 'rgba(52, 211, 153, 0.72)',
-    backgroundColor: 'rgba(52, 211, 153, 0.07)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
-  pathBoxRecommendedBlue: {
+  pathBoxRecommendedCoral: {
     borderWidth: 1.5,
-    borderColor: 'rgba(56, 189, 248, 0.72)',
-    backgroundColor: 'rgba(56, 189, 248, 0.07)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
-  pathBoxRecommendedPurple: {
+  pathBoxRecommendedAmber: {
     borderWidth: 1.5,
-    borderColor: 'rgba(168, 85, 247, 0.72)',
-    backgroundColor: 'rgba(168, 85, 247, 0.07)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   pathBoxSecondary: {
     paddingHorizontal: 12,
@@ -2523,135 +2643,139 @@ const styles = StyleSheet.create({
     opacity: 0.88,
   },
   pathHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   pathTitle: {
-    color: colors.textSecondary,
+    ...theme.typography.eyebrow,
+    color: theme.colors.textSecondary,
     fontSize: 9.5,
-    fontWeight: '800',
     letterSpacing: 0.8,
     flexShrink: 1,
   },
   pathMainMetric: {
-    color: colors.textPrimary,
-    fontSize: 14.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
+    color: theme.colors.textPrimary,
+    fontSize: 15,
   },
   pathSubDesc: {
-    color: colors.textSecondary,
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
     fontSize: 11,
     lineHeight: 15,
     flexShrink: 1,
   },
   antiImpulseBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     paddingTop: 4,
   },
   antiImpulseChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: colors.bentoCardElevated,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
+    borderColor: theme.colors.glassBorder,
   },
   antiImpulseText: {
-    color: colors.textSecondary,
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
     fontSize: 11,
     flexShrink: 1,
   },
   antiImpulseStrong: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
+    color: theme.colors.textPrimary,
+    fontSize: 11,
   },
-  antiImpulseStrongEmerald: {
-    color: '#34D399',
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+  antiImpulseStrongSuccess: {
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
+    color: theme.colors.success,
+    fontSize: 11,
   },
   cardFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
   },
   markPurchasedBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 7,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: radius.pill,
-    backgroundColor: '#34D399',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accent,
   },
   markPurchasedBtnText: {
-    color: '#050505',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.accentText,
     fontSize: 12,
-    fontWeight: '700',
   },
   purchasedDoneBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   purchasedDoneText: {
-    color: '#34D399',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '600',
   },
   cardIconActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
   },
   iconBtn: {
     padding: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   iconBtnEditing: {
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   editingIndicatorPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   editingIndicatorText: {
-    color: '#34D399',
+    ...theme.typography.bodySemiBold,
+    color: theme.colors.accentLink,
     fontSize: 10.5,
-    fontWeight: '700',
   },
   animatedFormCardWrapper: {
-    borderRadius: 16,
+    borderRadius: theme.radius.lg,
     borderWidth: 1.5,
   },
   formErrorText: {
-    color: '#F87171',
+    ...theme.typography.bodyMedium,
+    color: theme.colors.danger,
     fontSize: 12.5,
-    fontWeight: '600',
   },
   pressed: {
     opacity: 0.82,

@@ -3,25 +3,20 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   CheckSquare,
-  ChevronLeft,
   ChevronRight,
   Clock,
   CreditCard,
-  Download,
   Landmark,
   LayoutGrid,
-  Lightbulb,
   PiggyBank,
   ShoppingBag,
   Sparkles,
-  User as UserIcon,
   Wallet,
 } from 'lucide-react-native';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
@@ -31,7 +26,6 @@ import { FixedItemsSection } from '@/components/finance/FixedItemsSection';
 import { FuturePurchasesSection } from '@/components/finance/FuturePurchasesSection';
 import { SavingsForecastSection } from '@/components/finance/SavingsForecastSection';
 import { WalletSection } from '@/components/finance/WalletSection';
-import { GlassCard } from '@/components/ui/GlassCard';
 import {
   AmbientHeroCard,
   FintechAnalyticsIcon,
@@ -42,7 +36,10 @@ import {
 import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { useFinanzAI } from '@/context/FinanzAIContext';
+import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   Account,
@@ -93,8 +90,7 @@ import {
   shiftPeriod,
 } from '@/lib/finance';
 import { generateFinancialIntelligence } from '@/lib/intelligence';
-import { usePrivacy } from '@/context/PrivacyContext';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 type DashboardTab = 'summary' | 'wallet' | 'fixed' | 'cards' | 'savings' | 'future_purchases';
 
@@ -102,6 +98,8 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { isDesktop } = useResponsive();
   const { isPrivacyEnabled } = usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const {
     syncFinancialData,
     mutationVersion,
@@ -204,14 +202,12 @@ export default function DashboardScreen() {
   const handleSeedExcelTemplate = async () => {
     setSeeding(true);
     try {
-      // 1. Cuenta Corriente Principal
       const checking = await createAccount({
         name: 'Cuenta Corriente Santander',
         type: 'checking',
         current_balance: 1850000,
       });
 
-      // 2. Tarjeta de Crédito Santander
       const santanderCard = await createAccount({
         name: 'Tarjeta Santander',
         type: 'credit_card',
@@ -221,7 +217,6 @@ export default function DashboardScreen() {
         billing_day: 23,
       });
 
-      // 3. Tarjeta CMR Falabella
       const cmrCard = await createAccount({
         name: 'CMR Falabella',
         type: 'credit_card',
@@ -231,7 +226,6 @@ export default function DashboardScreen() {
         billing_day: 5,
       });
 
-      // 4. Cuenta de Ahorro Rentable (4% Anual)
       await createAccount(
         savingsAccountToAccountInput({
           name: 'Ahorro Inversión 4%',
@@ -243,7 +237,6 @@ export default function DashboardScreen() {
         })
       );
 
-      // 5. Cuenta de Ahorro Tradicional (0% Sin Interés)
       await createAccount(
         savingsAccountToAccountInput({
           name: 'Fondo Emergencia 0%',
@@ -255,7 +248,6 @@ export default function DashboardScreen() {
         })
       );
 
-      // Ingreso fijo mensual
       await createRecurringItem({
         account_id: checking.id,
         title: 'Sueldo Líquido Mensual',
@@ -266,7 +258,6 @@ export default function DashboardScreen() {
         is_active: true,
       });
 
-      // Gasto con fecha límite: Crédito Vehicular hasta Diciembre 2026
       await createRecurringItem({
         account_id: checking.id,
         title: 'Crédito Vehicular (Hasta Dic 2026)',
@@ -278,7 +269,6 @@ export default function DashboardScreen() {
         is_active: true,
       });
 
-      // Gasto con fecha límite: Arancel / Compromiso hasta Abril 2027
       await createRecurringItem({
         account_id: cmrCard.id,
         title: 'Arancel Educación (Hasta Abr 2027)',
@@ -290,7 +280,6 @@ export default function DashboardScreen() {
         is_active: true,
       });
 
-      // Gasto Matriz con Sub-ítems anidados: Paquete Suscripciones (Apple + YouTube + SmartFit)
       await createRecurringItem({
         account_id: santanderCard.id,
         title: 'Paquete Suscripciones & Gym',
@@ -305,7 +294,6 @@ export default function DashboardScreen() {
         ],
       });
 
-      // Cuota fija mensual del Préstamo Santander 2026-2028
       await createRecurringItem({
         account_id: checking.id,
         title: 'Cuota Préstamo Santander (Hasta Oct 2028)',
@@ -430,8 +418,6 @@ export default function DashboardScreen() {
 
     const res = await deleteVariableExpense(id);
 
-    // Si el Worker remoto alteró el saldo base de la cuenta al eliminar el gasto,
-    // restaurar el Saldo Base original para que el Sueldo Libre Inicial permanezca intacto.
     if (res?.balance_restored && targetAcc && preservedBaseBalance !== undefined) {
       try {
         await updateAccount(targetAcc.id, {
@@ -461,7 +447,6 @@ export default function DashboardScreen() {
 
     await updateVariableExpense(id, input);
 
-    // Preservar intacto el Saldo Base de las cuentas afectadas
     for (const [accId, baseBal] of preservedBalances.entries()) {
       try {
         await updateAccount(accId, { current_balance: baseBal });
@@ -491,7 +476,6 @@ export default function DashboardScreen() {
     await loadAllData();
   };
 
-  // Proyección dinámica del Patrimonio Neto y Liquidez según el mes seleccionado (period)
   const currentBasePeriod = getCurrentPeriod();
   const isCurrentPeriod = period === currentBasePeriod;
 
@@ -514,7 +498,6 @@ export default function DashboardScreen() {
     ]
   );
 
-  // Resumen mensual activo en el periodo
   const activeInMonth = useMemo(
     () => recurringItems.filter((item) => isItemActiveInMonth(item, period)),
     [recurringItems, period]
@@ -566,8 +549,6 @@ export default function DashboardScreen() {
   const totalDebt = projected.totalDebt;
   const netWorthWithSavings = monthlyIncome + savingsTotal - totalDebt;
   const netWorthWithoutSavings = monthlyIncome - totalDebt;
-  const checkingTotal = projected.checkingBalance;
-  const netWorth = netWorthWithSavings;
 
   const paidItemIdsInPeriod = useMemo(
     () =>
@@ -618,7 +599,7 @@ export default function DashboardScreen() {
     return (
       <ScreenContainer centered={false} maxWidth={740}>
         <View style={styles.loaderContainer}>
-          <ActivityIndicator color={colors.textPrimary} size="large" />
+          <ActivityIndicator color={theme.colors.accent} size="large" />
         </View>
       </ScreenContainer>
     );
@@ -630,7 +611,13 @@ export default function DashboardScreen() {
         {/* Tarjeta Superior Ambiental de Cabecera y Resumen Ejecutivo */}
         <AmbientHeroCard
           capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
-          capsuleIcon={<LayoutGrid size={12} color="#FFFFFF" />}
+          capsuleIcon={
+            <LayoutGrid
+              size={12}
+              color={theme.colors.textPrimary}
+              strokeWidth={theme.icons.strokeWidth}
+            />
+          }
           onPressCapsule={() => setPeriod(getCurrentPeriod())}
           onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
           onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
@@ -697,7 +684,7 @@ export default function DashboardScreen() {
             },
           ]}
           footerContent={
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: theme.spacing.md }}>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -712,8 +699,11 @@ export default function DashboardScreen() {
                   </Pressable>
                 ) : null}
 
-                {/* Modo Privado / Ocultar Montos en Transporte Público */}
-                <PrivacyToggleButton />
+                {/* Alternar Modo Oscuro / Claro rápido */}
+                {!isDesktop ? <ThemeToggleButton variant="icon" /> : null}
+
+                {/* Modo Privado / Ocultar Montos */}
+                <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
 
                 {/* Asistente FinanzAI */}
                 <FinanzAITriggerButton variant="inline" label="FinanzAI" />
@@ -728,7 +718,11 @@ export default function DashboardScreen() {
                   <View style={styles.debtCompositionChips}>
                     {projected.creditCardsDebt > 0 ? (
                       <View style={styles.debtCompChip}>
-                        <CreditCard size={11} color={colors.textSecondary} />
+                        <CreditCard
+                          size={12}
+                          color={theme.colors.textSecondary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                         <Text style={styles.debtCompChipText}>
                           Tarjetas: {formatCLP(projected.creditCardsDebt)}
                         </Text>
@@ -736,27 +730,39 @@ export default function DashboardScreen() {
                     ) : null}
 
                     {projected.fixedLoansDebt > 0 ? (
-                      <View style={styles.debtCompChip}>
-                        <Clock size={11} color="#FB923C" />
-                        <Text style={[styles.debtCompChipText, { color: '#FB923C' }]}>
+                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                        <Clock
+                          size={12}
+                          color={theme.colors.warning}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
                           Préstamos & Créditos Fijos: {formatCLP(projected.fixedLoansDebt)}
                         </Text>
                       </View>
                     ) : null}
 
                     {projected.loansDebt > 0 ? (
-                      <View style={styles.debtCompChip}>
-                        <Landmark size={11} color="#FB923C" />
-                        <Text style={[styles.debtCompChipText, { color: '#FB923C' }]}>
+                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                        <Landmark
+                          size={12}
+                          color={theme.colors.warning}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
                           Cuentas Préstamo: {formatCLP(projected.loansDebt)}
                         </Text>
                       </View>
                     ) : null}
 
                     {projected.variableLoansDebt > 0 ? (
-                      <View style={styles.debtCompChip}>
-                        <Wallet size={11} color="#F87171" />
-                        <Text style={[styles.debtCompChipText, { color: '#F87171' }]}>
+                      <View style={[styles.debtCompChip, styles.debtCompChipDanger]}>
+                        <Wallet
+                          size={12}
+                          color={theme.colors.danger}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.danger }]}>
                           Deudas Variables: {formatCLP(projected.variableLoansDebt)}
                         </Text>
                       </View>
@@ -769,7 +775,11 @@ export default function DashboardScreen() {
                 <View style={styles.seedBanner}>
                   <View style={styles.seedBannerTextCol}>
                     <View style={styles.seedTitleRow}>
-                      <Sparkles size={15} color={colors.textPrimary} />
+                      <Sparkles
+                        size={16}
+                        color={theme.colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
                       <Text style={styles.seedTitle}>
                         ¿Reemplazar tu Excel con 1 clic?
                       </Text>
@@ -805,18 +815,21 @@ export default function DashboardScreen() {
                         styles.intelligenceIconBadge,
                         topInsight.tone === 'critical'
                           ? styles.intelligenceBadgeCritical
+                          : topInsight.tone === 'warning'
+                          ? styles.intelligenceBadgeWarning
                           : styles.intelligenceBadgeDefault,
                       ]}
                     >
                       <Sparkles
-                        size={14}
+                        size={15}
                         color={
                           topInsight.tone === 'critical'
-                            ? '#F87171'
+                            ? theme.colors.danger
                             : topInsight.tone === 'warning'
-                            ? '#F59E0B'
-                            : '#34D399'
+                            ? theme.colors.warning
+                            : theme.colors.accentLink
                         }
+                        strokeWidth={theme.icons.strokeWidth}
                       />
                     </View>
                     <View style={styles.intelligenceTextCol}>
@@ -849,7 +862,11 @@ export default function DashboardScreen() {
 
                   <View style={styles.intelligenceActionBtn}>
                     <Text style={styles.intelligenceActionBtnText}>Ver Análisis</Text>
-                    <ChevronRight size={14} color="#34D399" />
+                    <ChevronRight
+                      size={14}
+                      color={theme.colors.accentLink}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </View>
                 </Pressable>
               ) : null}
@@ -857,168 +874,80 @@ export default function DashboardScreen() {
           }
         />
 
-        {/* Navegación Interna Horizontal de Módulos (Resumen | Billetera | Fijos | Tarjetas | Ahorro | Deseos) */}
+        {/* Navegación Interna Horizontal de Módulos */}
         <View style={styles.moduleTabsBarShell}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.moduleTabsScrollContent}
           >
-            <Pressable
-              onPress={() => setActiveTab('summary')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'summary' && styles.moduleTabActive,
-              ]}
-            >
-              <LayoutGrid
-                size={14}
-                color={
-                  activeTab === 'summary'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'summary' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Resumen Ejecutivo' : 'Resumen'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('wallet')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'wallet' && styles.moduleTabActive,
-              ]}
-            >
-              <Wallet
-                size={14}
-                color={
-                  activeTab === 'wallet'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'wallet' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Cuentas & Variables' : 'Billetera'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('fixed')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'fixed' && styles.moduleTabActive,
-              ]}
-            >
-              <CheckSquare
-                size={14}
-                color={
-                  activeTab === 'fixed'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'fixed' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Gastos e Ingresos Fijos' : 'Gastos Fijos'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('cards')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'cards' && styles.moduleTabActive,
-              ]}
-            >
-              <CreditCard
-                size={14}
-                color={
-                  activeTab === 'cards'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'cards' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Tarjetas y Cupos' : 'Tarjetas'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('savings')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'savings' && styles.moduleTabActive,
-              ]}
-            >
-              <PiggyBank
-                size={14}
-                color={
-                  activeTab === 'savings'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'savings' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Ahorro y Pronóstico' : 'Ahorro'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveTab('future_purchases')}
-              style={[
-                styles.moduleTab,
-                activeTab === 'future_purchases' && styles.moduleTabActive,
-              ]}
-            >
-              <ShoppingBag
-                size={14}
-                color={
-                  activeTab === 'future_purchases'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
-                }
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.moduleTabText,
-                  activeTab === 'future_purchases' && styles.moduleTabTextActive,
-                ]}
-              >
-                {isDesktop ? 'Compras Futuras' : 'Compras Futuras'}
-              </Text>
-            </Pressable>
+            {(
+              [
+                {
+                  id: 'summary',
+                  icon: LayoutGrid,
+                  labelDesktop: 'Resumen Ejecutivo',
+                  labelMobile: 'Resumen',
+                },
+                {
+                  id: 'wallet',
+                  icon: Wallet,
+                  labelDesktop: 'Cuentas & Variables',
+                  labelMobile: 'Billetera',
+                },
+                {
+                  id: 'fixed',
+                  icon: CheckSquare,
+                  labelDesktop: 'Gastos e Ingresos Fijos',
+                  labelMobile: 'Gastos Fijos',
+                },
+                {
+                  id: 'cards',
+                  icon: CreditCard,
+                  labelDesktop: 'Tarjetas y Cupos',
+                  labelMobile: 'Tarjetas',
+                },
+                {
+                  id: 'savings',
+                  icon: PiggyBank,
+                  labelDesktop: 'Ahorro y Pronóstico',
+                  labelMobile: 'Ahorro',
+                },
+                {
+                  id: 'future_purchases',
+                  icon: ShoppingBag,
+                  labelDesktop: 'Compras Futuras',
+                  labelMobile: 'Compras Futuras',
+                },
+              ] as const
+            ).map((tab) => {
+              const isActive = activeTab === tab.id;
+              const TabIcon = tab.icon;
+              return (
+                <Pressable
+                  key={tab.id}
+                  onPress={() => setActiveTab(tab.id)}
+                  style={[styles.moduleTab, isActive && styles.moduleTabActive]}
+                >
+                  <TabIcon
+                    size={15}
+                    color={
+                      isActive ? theme.colors.voltText : theme.colors.textSecondary
+                    }
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.moduleTabText,
+                      isActive && styles.moduleTabTextActive,
+                    ]}
+                  >
+                    {isDesktop ? tab.labelDesktop : tab.labelMobile}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </View>
 
@@ -1129,482 +1058,266 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   loaderContainer: {
     paddingVertical: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   pageStack: {
-    width: '100%',
-    alignSelf: 'stretch',
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
     flexGrow: 1,
     gap: 14,
-    paddingBottom: 40,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  headerIdentityCol: {
-    flexShrink: 1,
-  },
-  brand: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  welcome: {
-    color: colors.textPrimary,
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  email: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    marginTop: 4,
-  },
-  headerControlsScrollView: {
-    maxWidth: '100%',
-    flexGrow: 0,
-  },
-  headerControlsScrollViewMobile: {
-    width: '100%',
-    marginTop: 8,
+    paddingBottom: theme.spacing.xxl,
   },
   headerControlsScroll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     paddingVertical: 2,
-    paddingRight: 16,
-  },
-  headerRightCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  periodPicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    flexShrink: 0,
-  },
-  periodIconBtn: {
-    padding: 5,
-    borderRadius: radius.pill,
-  },
-  periodText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-    minWidth: 110,
-    textAlign: 'center',
-    textTransform: 'capitalize',
+    paddingRight: theme.spacing.base,
   },
   todayChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
+    borderColor: theme.colors.glassBorderStrong,
   },
   todayChipText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 11,
-    fontWeight: '600',
-  },
-  headerQuickActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    alignItems: 'center',
-  },
-  quickHeaderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    flexShrink: 0,
-  },
-  quickHeaderBtnText: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  quickHeaderBtnTextEmerald: {
-    color: '#34D399',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.divider,
-    marginVertical: 20,
-  },
-  topSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 16,
-  },
-  balanceSection: {
-    paddingVertical: 4,
-    flex: 1,
-    minWidth: 230,
-  },
-  balanceHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginBottom: 4,
-  },
-  diffPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  diffPillPositive: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-  },
-  diffPillNegative: {
-    borderColor: 'rgba(248, 113, 113, 0.4)',
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
-  },
-  diffPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  diffPillTextPositive: {
-    color: '#34D399',
-  },
-  diffPillTextNegative: {
-    color: '#F87171',
-  },
-  balanceLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.4,
-  },
-  balanceAmount: {
-    color: colors.textPrimary,
-    fontSize: 36,
-    fontWeight: '700',
-    letterSpacing: -1,
-    fontVariant: ['tabular-nums'],
-    lineHeight: 42,
-  },
-  balanceAmountMobile: {
-    fontSize: 28,
-    lineHeight: 34,
-  },
-  balanceSubHint: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-    fontVariant: ['tabular-nums'],
-    lineHeight: 18,
-  },
-  withoutSavingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginTop: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  withoutSavingsLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    lineHeight: 14,
-  },
-  withoutSavingsValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 17,
-  },
-  withoutSavingsPos: {
-    color: colors.textPrimary,
-  },
-  withoutSavingsNeg: {
-    color: '#F87171',
+    ...theme.typography.bodySemiBold,
   },
   debtCompositionRow: {
-    marginTop: 8,
-    paddingTop: 8,
+    marginTop: theme.spacing.sm,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
     gap: 6,
   },
   debtCompositionLabel: {
-    color: colors.textSecondary,
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   debtCompositionChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   debtCompChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(20, 24, 34, 0.85)',
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
+    borderColor: theme.colors.glassBorder,
+  },
+  debtCompChipWarn: {
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
+  },
+  debtCompChipDanger: {
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   debtCompChipText: {
-    color: colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  freeCashMiniCard: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    gap: 4,
-  },
-  freeCashMiniLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    lineHeight: 14,
-  },
-  freeCashMiniValue: {
-    color: '#34D399',
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 28,
-  },
-  freeCashMiniSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontVariant: ['tabular-nums'],
-    lineHeight: 16,
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   seedBanner: {
-    width: '100%',
+    width: '100%' as const,
     padding: 18,
-    borderRadius: 22,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: colors.bentoBorderStrong,
-    backgroundColor: colors.bentoCard,
-    gap: 12,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
   },
   seedBannerTextCol: {
-    gap: 4,
+    gap: theme.spacing.xs,
   },
   seedTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   seedTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     flexShrink: 1,
   },
   seedDesc: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 17,
+    ...theme.typography.body,
   },
   moduleTabsBarShell: {
-    borderRadius: 22,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: colors.bentoBorder,
-    backgroundColor: colors.bentoShell,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.shell,
     padding: 5,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
+    ...theme.shadows.card,
   },
   moduleTabsScrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     flexGrow: 1,
   },
   moduleTab: {
     flexGrow: 1,
     flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     paddingVertical: 11,
     paddingHorizontal: 14,
-    borderRadius: 17,
+    borderRadius: theme.radius.md,
   },
   moduleTabActive: {
-    backgroundColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
   },
   moduleTabText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   moduleTabTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   intelligenceHighlightCard: {
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 22,
+    marginTop: 4,
+    padding: theme.spacing.base,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
-    backgroundColor: 'rgba(20, 24, 34, 0.9)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    flexWrap: 'wrap',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.md,
+    flexWrap: 'wrap' as const,
   },
   intelligenceCardCritical: {
-    borderColor: 'rgba(248, 113, 113, 0.38)',
-    backgroundColor: 'rgba(248, 113, 113, 0.05)',
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   intelligenceCardWarning: {
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    backgroundColor: 'rgba(245, 158, 11, 0.04)',
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   intelligenceHighlightLeft: {
     flex: 1,
     minWidth: 260,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
     gap: 10,
   },
   intelligenceIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     borderWidth: 1,
   },
   intelligenceBadgeDefault: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
+  },
+  intelligenceBadgeWarning: {
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningSoft,
   },
   intelligenceBadgeCritical: {
-    borderColor: 'rgba(248, 113, 113, 0.35)',
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
   },
   intelligenceTextCol: {
     flex: 1,
-    gap: 3,
+    gap: 4,
   },
   intelligenceMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   intelligenceEyebrow: {
-    color: '#34D399',
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   intelligenceScorePill: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   intelligenceScorePillText: {
-    color: colors.textSecondary,
-    fontSize: 9.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.textSecondary,
+    fontSize: 10,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   intelligenceSavingsPill: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.successSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: theme.colors.successBorder,
   },
   intelligenceSavingsPillText: {
-    color: '#34D399',
-    fontSize: 9.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.success,
+    fontSize: 10,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   intelligenceTitle: {
-    color: colors.textPrimary,
-    fontSize: 13.5,
-    fontWeight: '700',
-    lineHeight: 18,
+    color: theme.colors.textPrimary,
+    fontSize: 14,
+    ...theme.typography.cardTitle,
+    lineHeight: 19,
     flexShrink: 1,
   },
   intelligenceDesc: {
-    color: colors.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 16,
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+    ...theme.typography.body,
     flexShrink: 1,
   },
   intelligenceActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   intelligenceActionBtnText: {
-    color: colors.textPrimary,
-    fontSize: 11.5,
-    fontWeight: '600',
+    color: theme.colors.accentLink,
+    fontSize: 12,
+    ...theme.typography.bodySemiBold,
   },
   pressed: {
     opacity: 0.85,
