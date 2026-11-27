@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
@@ -93,7 +94,7 @@ export default function RegisterScreen() {
 
           <View style={styles.topBar}>
             <View style={styles.brandPill}>
-              <View style={styles.coralDot} />
+              <BrandLogo size={18} />
               <Text style={styles.brand}>FinanzApp</Text>
             </View>
             <ThemeToggleButton variant="icon" />
@@ -200,19 +201,13 @@ const createStyles = (theme: AppTheme) => ({
   brandPill: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: 8,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 5,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
-  },
-  coralDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: theme.colors.accent,
   },
   brand: {
     color: theme.colors.textPrimary,

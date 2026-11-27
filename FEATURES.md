@@ -165,7 +165,7 @@
 
 ## [feat-layout-adaptive-navigation] - Navegación Adaptativa Multiplataforma (Sidebar Desktop y Floating Bottom Pill Mobile)
 - **Estado:** Estable
-- **Descripción:** Estructura de navegación responsiva que detecta el ancho de ventana (`DESKTOP_BREAKPOINT = 768px`) para renderizar una barra lateral izquierda fija de vidrio esmerilado (`260px`) en Web/Desktop o una barra flotante inferior estilo píldora con botón de acción rápida (FAB) en iOS/Android, incluyendo el disparador global de FinanzAI y el botón de modo privado.
+- **Descripción:** Estructura de navegación responsiva que detecta el ancho de ventana (`DESKTOP_BREAKPOINT = 768px`) para renderizar una barra lateral izquierda fija de vidrio esmerilado (`260px`) en Web/Desktop (con anclaje superior de marca vía `BrandLogo`) o una barra flotante inferior estilo píldora con botón de acción rápida (FAB) en iOS/Android, incluyendo el disparador global de FinanzAI y el botón de modo privado.
 - **Archivos / Rutas Clave:**
   - `src/hooks/useResponsive.ts` (`useResponsive`, `DESKTOP_BREAKPOINT`)
   - `src/components/layout/AdaptiveNavigation.tsx` (`AdaptiveNavigation`)
@@ -186,9 +186,11 @@
 
 ## [feat-ui-liquid-glass-design-system] - Sistema de Diseño "Titanium Monochrome + Coral Red" y Componentes Atómicos
 - **Estado:** Estable
-- **Descripción:** Biblioteca centralizada de tokens visuales dual-tema (**Oscuro `#0A0B0D` por defecto** y **Claro `#F5F5F7`**) estilo Apple Pro / Tesla UI, con superficies monocromáticas grafito/titanio, desenfoque sutil (`expo-blur` + bordes hairline translúcidos + línea especular superior de `1px`), acento hegemónico único en Rojo Coral (`#FA6B6B`, contraste `#DF4F4F` en links en modo claro), botón contraste neutro Volt (`#F5F7FA` / `#111318`), tipografía dual Google Fonts (`Plus Jakarta Sans` 500/600/700 para display/títulos/KPIs/eyebrows con `tabular-nums`, e `Inter` 400/500/600/700 para cuerpo/UI/inputs sin faux-bold), geometría estandarizada (`radius`: `8/12/16/22/28/9999`, iconos de trazo `1.75px` y badges squircle `38×38px`) y eliminación del `outline` azul nativo en `:focus`/`:focus-visible` web.
+- **Descripción:** Biblioteca centralizada de tokens visuales dual-tema (**Oscuro `#0A0B0D` por defecto** y **Claro `#F5F5F7`**) estilo Apple Pro / Tesla UI, con superficies monocromáticas grafito/titanio, desenfoque sutil (`expo-blur` + bordes hairline translúcidos + línea especular superior de `1px`), acento hegemónico único en Rojo Coral (`#FA6B6B`, contraste `#DF4F4F` en links en modo claro), botón contraste neutro Volt (`#F5F7FA` / `#111318`), tipografía dual Google Fonts (`Plus Jakarta Sans` 500/600/700 para display/títulos/KPIs/eyebrows con `tabular-nums`, e `Inter` 400/500/600/700 para cuerpo/UI/inputs sin faux-bold), geometría estandarizada (`radius`: `8/12/16/22/28/9999`, iconos de trazo `1.75px` y badges squircle `38×38px`), componente de marca `BrandLogo` (activos transparentes e iconos en `assets/logo-finanzas.png`, `assets/favicon.png`, `assets/icon.png` y `assets/adaptive-icon.png` enlazados en `app.json`) y eliminación del `outline` azul nativo en `:focus`/`:focus-visible` web.
 - **Archivos / Rutas Clave:**
   - `src/theme/tokens.ts` (`darkColors`, `lightColors`, `spacing`, `radius`, `iconTokens`, `shadows`, `fonts`, `typography`, `getTheme`, `themes`, `AppTheme`, `ThemeMode`)
+  - `src/components/ui/BrandLogo.tsx` (`BrandLogo`)
+  - `assets/logo-finanzas.png`, `assets/favicon.png`, `assets/icon.png`, `assets/adaptive-icon.png`, `app.json`
   - `src/components/ui/GlassCard.tsx` (`GlassCard`)
   - `src/components/ui/GlassInput.tsx` (`GlassInput`)
   - `src/components/ui/TeslaButton.tsx` (`TeslaButton`)

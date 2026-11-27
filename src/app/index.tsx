@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -68,6 +69,10 @@ export default function HomeScreen() {
               <Text style={styles.badgeText}>PERSONAL FINANCE</Text>
             </View>
             <ThemeToggleButton variant="icon" />
+          </View>
+
+          <View style={styles.logoWrap}>
+            <BrandLogo size={68} framed />
           </View>
 
           <Text style={styles.title}>FinanzApp</Text>
@@ -147,6 +152,10 @@ const createStyles = (theme: AppTheme) => ({
   badgeText: {
     color: theme.colors.textSecondary,
     ...theme.typography.eyebrow,
+  },
+  logoWrap: {
+    alignItems: 'center' as const,
+    marginBottom: theme.spacing.base,
   },
   title: {
     color: theme.colors.textPrimary,

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react-native';
 import { useResponsive } from '@/hooks/useResponsive';
 import { FinanzAIAssistantModal } from '@/components/finance/FinanzAIAssistantModal';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
@@ -83,7 +84,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
               {/* Cabecera de Marca */}
               <View style={styles.brandSection}>
                 <View style={styles.brandTitleRow}>
-                  <View style={styles.brandCoralDot} />
+                  <BrandLogo size={32} framed />
                   <Text style={styles.brandTitle}>FinanzApp</Text>
                 </View>
                 <View style={styles.brandBadge}>
@@ -278,13 +279,7 @@ const createStyles = (theme: AppTheme) => ({
   brandTitleRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: theme.spacing.sm,
-  },
-  brandCoralDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.accent,
+    gap: 10,
   },
   brandTitle: {
     color: theme.colors.textPrimary,

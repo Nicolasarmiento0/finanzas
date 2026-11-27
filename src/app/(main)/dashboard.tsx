@@ -33,6 +33,7 @@ import {
   FintechGoalsIcon,
   FintechProfileIcon,
 } from '@/components/ui/AmbientHeroCard';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
 import { TeslaButton } from '@/components/ui/TeslaButton';
@@ -611,13 +612,7 @@ export default function DashboardScreen() {
         {/* Tarjeta Superior Ambiental de Cabecera y Resumen Ejecutivo */}
         <AmbientHeroCard
           capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
-          capsuleIcon={
-            <LayoutGrid
-              size={12}
-              color={theme.colors.textPrimary}
-              strokeWidth={theme.icons.strokeWidth}
-            />
-          }
+          capsuleIcon={<BrandLogo size={18} />}
           onPressCapsule={() => setPeriod(getCurrentPeriod())}
           onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
           onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
