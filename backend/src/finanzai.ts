@@ -404,7 +404,7 @@ async function loadUserFinancialDataset(
       .all<AccountRecord>(),
     db
       .prepare(
-        `SELECT id, account_id, title, amount, type, category, start_date, end_date, is_active
+        `SELECT *
          FROM recurring_items
          WHERE user_id = ?`
       )
@@ -495,7 +495,6 @@ function buildFinancialSnapshot(dataset: UserFinancialDataset): FinancialSnapsho
   const safeToSpendTotal = Math.max(0, checkingBalance - pendingFixedExpenses);
   const dailyBudget = Math.round(safeToSpendTotal / remainingDaysInMonth);
   const currentBaseYM = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  const nonInstallmentCats = new Set(['educacion', 'suscripciones', 'servicios']);
 
   const monthDiff = (fromYM: string, toYM: string): number => {
     const [fy, fm] = fromYM.split('-').map(Number);
@@ -543,20 +542,34 @@ function buildFinancialSnapshot(dataset: UserFinancialDataset): FinancialSnapsho
       for (const item of cardAllExpenses) {
         const startYM = (item.start_date || targetYM).slice(0, 7);
         const endYM = item.end_date ? item.end_date.slice(0, 7) : null;
-        const cat = (item.category || '').toLowerCase();
-        const cuotasMatch = item.title.match(/(\d+)\s*cuotas?/i);
-        let totalInstallments: number | null = null;
-        if (endYM && endYM >= startYM) {
-          const span = monthDiff(startYM, endYM) + 1;
-          if (span >= 1 && (!nonInstallmentCats.has(cat) || Boolean(cuotasMatch))) {
-            totalInstallments = span;
-          }
-        } else if (cuotasMatch) {
-          const parsed = parseInt(cuotasMatch[1], 10);
-          if (parsed >= 1) totalInstallments = parsed;
-        }
+        const hasExplicitCount =
+          typeof item.installments_count === 'number' && item.installments_count >= 1;
+        const hasExplicitTotal =
+          typeof item.total_purchase_amount === 'number' &&
+          item.total_purchase_amount > 0;
+        const cuotasMatch =
+          !hasExplicitCount && !hasExplicitTotal && item.title
+            ? item.title.match(/(?:\(|^|\s)(\d+)\s*cuotas?(?:\)|$|\s)/i)
+            : null;
+        const inferredFromTitle = cuotasMatch
+          ? Math.max(1, Math.min(60, parseInt(cuotasMatch[1], 10)))
+          : null;
 
-        if (totalInstallments) {
+        const isInstallmentItem =
+          hasExplicitCount || hasExplicitTotal || Boolean(inferredFromTitle);
+
+        if (isInstallmentItem) {
+          if (targetYM < startYM) {
+            continue;
+          }
+          const totalInstallments = hasExplicitCount
+            ? Math.max(1, Math.round(item.installments_count!))
+            : inferredFromTitle
+              ? inferredFromTitle
+              : endYM && endYM >= startYM
+                ? Math.max(1, monthDiff(startYM, endYM) + 1)
+                : 1;
+
           const periods: string[] = [];
           for (let i = 0; i < totalInstallments; i += 1) {
             periods.push(shiftYM(startYM, i));
@@ -577,16 +590,26 @@ function buildFinancialSnapshot(dataset: UserFinancialDataset): FinancialSnapsho
             if (m <= targetYM && paidPeriods.has(m)) paidCount += 1;
           }
           const rawAmount = Math.max(0, Math.round(item.amount || 0));
-          const hasExplicitTotal =
-            typeof item.total_purchase_amount === 'number' &&
-            item.total_purchase_amount > 0;
-          const totalPurchase = hasExplicitTotal
-            ? Math.round(item.total_purchase_amount!)
-            : rawAmount;
-          const quota =
-            hasExplicitTotal && rawAmount < totalPurchase
-              ? rawAmount
-              : Math.round(totalPurchase / totalInstallments);
+          let totalPurchase = 0;
+          let quota = 0;
+          if (hasExplicitTotal) {
+            totalPurchase = Math.round(item.total_purchase_amount!);
+            if (totalInstallments === 1) {
+              quota = rawAmount > 0 ? rawAmount : totalPurchase;
+              totalPurchase = quota;
+            } else if (rawAmount > 0 && rawAmount < totalPurchase) {
+              quota = rawAmount;
+            } else {
+              quota = Math.round(totalPurchase / totalInstallments);
+            }
+          } else if (hasExplicitCount) {
+            quota = rawAmount;
+            totalPurchase = rawAmount * totalInstallments;
+          } else {
+            totalPurchase = rawAmount;
+            quota = Math.round(totalPurchase / totalInstallments);
+          }
+
           const recovered =
             paidCount >= totalInstallments
               ? totalPurchase

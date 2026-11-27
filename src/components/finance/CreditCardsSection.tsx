@@ -574,10 +574,19 @@ export function CreditCardsSection({
       setEditChargeCustomInstallments(String(count));
       setEditChargeEndDate(schedule.endPeriod);
     } else {
+      const startYM = item.start_date?.slice(0, 7) || period;
+      const endYM = item.end_date?.slice(0, 7) || '';
+      let presetMonths = 0;
+      if (endYM && /^\d{4}-\d{2}$/.test(startYM) && /^\d{4}-\d{2}$/.test(endYM)) {
+        const [sy, sm] = startYM.split('-').map(Number);
+        const [ey, em] = endYM.split('-').map(Number);
+        const span = (ey - sy) * 12 + (em - sm) + 1;
+        presetMonths = [3, 6, 12].includes(span) ? span : -1;
+      }
       setEditChargeMode('recurring');
       setEditAmountInputMode('quota');
       setEditChargeAmount(String(item.amount));
-      setEditChargeInstallments(0);
+      setEditChargeInstallments(presetMonths);
       setEditChargeCustomInstallments('3');
     }
     setEditChargeError(null);
@@ -956,6 +965,7 @@ export function CreditCardsSection({
             <Pressable
               onPress={() => {
                 cfg.onChangeChargeMode('installments');
+                cfg.onChangeAmountInputMode('total');
                 if (cfg.installmentsCount < 1) {
                   cfg.onSelectInstallmentCount(3);
                 } else {
@@ -980,6 +990,7 @@ export function CreditCardsSection({
               onPress={() => {
                 cfg.onChangeChargeMode('recurring');
                 cfg.onChangeAmountInputMode('quota');
+                cfg.onSelectRecurringPreset(0);
               }}
               style={[
                 styles.chargeModeBtn,
@@ -1246,7 +1257,7 @@ export function CreditCardsSection({
               <View style={styles.validityHelperBox}>
                 <Text style={styles.validityHelperText}>
                   {cfg.endDate.trim()
-                    ? `Cargo activo desde ${formatPeriodFull(cfg.startDate || period)} hasta ${formatPeriodFull(cfg.endDate)}`
+                    ? `Se cobrará el monto mensual completo cada mes desde ${formatPeriodFull(cfg.startDate || period)} hasta ${formatPeriodFull(cfg.endDate)} (sin dividir en cuotas).`
                     : `Cargo recurrente continuo todos los meses a partir de ${formatPeriodFull(cfg.startDate || period)}`}
                 </Text>
               </View>
@@ -2688,7 +2699,7 @@ export function CreditCardsSection({
                                     {getCategoryLabel(item.category || 'general')}
                                   </Text>
                                 </View>
-                                {progress ? (
+                                {progress && progress.currentInstallmentNumber !== null ? (
                                   <View style={styles.installmentProgressPill}>
                                     <Text style={styles.installmentProgressPillText}>
                                       Cuota {progress.currentInstallmentNumber}/

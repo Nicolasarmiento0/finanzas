@@ -277,6 +277,8 @@ export function FixedItemsSection({
 
     setSavingEdit(true);
     try {
+      const hasInstallmentMeta =
+        typeof item.installments_count === 'number' && item.installments_count >= 1;
       await onUpdateRecurringItem(item.id, {
         account_id: editAccountId || item.account_id,
         title: editTitle.trim(),
@@ -285,6 +287,12 @@ export function FixedItemsSection({
         start_date: editStartDate.trim() || item.start_date,
         end_date: editEndDate.trim() ? editEndDate.trim() : null,
         is_active: editIsActive,
+        ...(hasInstallmentMeta
+          ? {
+              installments_count: item.installments_count,
+              total_purchase_amount: numericAmount * item.installments_count!,
+            }
+          : {}),
       });
       setEditingItemId(null);
     } catch (err) {
@@ -1168,7 +1176,7 @@ export function FixedItemsSection({
                                     numberOfLines={1}
                                   >
                                     {cItem.title}
-                                    {cProg
+                                    {cProg && cProg.currentInstallmentNumber !== null
                                       ? ` (Cuota ${cProg.currentInstallmentNumber}/${cProg.totalInstallments})`
                                       : ''}
                                     : {formatCLP(cProg ? cProg.installmentAmount : cItem.amount)}
@@ -1412,7 +1420,7 @@ export function FixedItemsSection({
                             >
                               {item.title}
                             </Text>
-                            {progress ? (
+                            {progress && progress.currentInstallmentNumber !== null ? (
                               <View style={styles.installmentQuotaPill}>
                                 <Text style={styles.installmentQuotaPillText}>
                                   Cuota {progress.currentInstallmentNumber}/

@@ -304,7 +304,7 @@
 
 ## [feat-summary-category-distribution] - Distribución Semántica de Gastos por Categoría y Barra Apilada
 - **Estado:** Estable
-- **Descripción:** Agrupa todos los gastos fijos vigentes y gastos variables del período según su categoría semántica (`SHARED_EXPENSE_CATEGORIES`: `alimentacion`, `bebidas`, `transporte`, `entretenimiento`, `prestamo`, `general`, manteniendo retrocompatibilidad en `CATEGORY_LABELS`/`CATEGORY_COLORS` para claves históricas como `vivienda`, `servicios`, `suscripciones`, `educacion`, `salud`, `tecnologia`, `fijo`, `deudas`, `otros`), renderizando una barra multicolor apilada y tarjetas individuales con su peso porcentual sobre el gasto total y sobre el ingreso mensual.
+- **Descripción:** Agrupa todos los gastos fijos vigentes y gastos variables del período según su categoría semántica (`SHARED_EXPENSE_CATEGORIES`: `alimentacion`, `bebidas`, `transporte`, `entretenimiento`, `prestamo`, `general`, manteniendo retrocompatibilidad en `CATEGORY_LABELS`/`CATEGORY_COLORS` para claves históricas como `vivienda`, `servicios`, `suscripciones`, `educacion`, `salud`, `tecnologia`, `fijo`, `deudas`, `otros`), aplicando de forma transversal la paleta hegemónica **Titanium & Coral Editorial** alineada con `feat-ui-liquid-glass-design-system` y renderizando una barra multicolor apilada y tarjetas individuales con su peso porcentual sobre el gasto total y sobre el ingreso mensual.
 - **Archivos / Rutas Clave:**
   - `src/components/finance/ExecutiveSummarySection.tsx` (`categoryBreakdown`)
   - `src/lib/finance.ts` (`SHARED_EXPENSE_CATEGORIES`, `SHARED_EXPENSE_CATEGORY_IDS`, `CATEGORY_LABELS`, `CATEGORY_COLORS`, `getCategoryColor`, `getCategoryLabel`)

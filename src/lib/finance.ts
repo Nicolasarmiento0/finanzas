@@ -101,12 +101,12 @@ export interface SharedExpenseCategory {
  * Catálogo unificado de categorías para Gastos Variables del Mes y Gastos en Tarjetas de Crédito
  */
 export const SHARED_EXPENSE_CATEGORIES: SharedExpenseCategory[] = [
-  { id: 'alimentacion', label: 'Almuerzo / Comida', iconName: 'Utensils', color: '#10B981' },
-  { id: 'bebidas', label: 'Bebida / Café', iconName: 'Coffee', color: '#F59E0B' },
-  { id: 'transporte', label: 'Transporte / Uber', iconName: 'Tag', color: '#38BDF8' },
-  { id: 'entretenimiento', label: 'Ocio / Salidas', iconName: 'Sparkles', color: '#EC4899' },
-  { id: 'prestamo', label: 'Préstamo / Deuda', iconName: 'HandCoins', color: '#FB923C' },
-  { id: 'general', label: 'Compras / Varios', iconName: 'Receipt', color: '#94A3B8' },
+  { id: 'alimentacion', label: 'Almuerzo / Comida', iconName: 'Utensils', color: '#3FB984' },
+  { id: 'bebidas', label: 'Bebida / Café', iconName: 'Coffee', color: '#D4A054' },
+  { id: 'transporte', label: 'Transporte / Uber', iconName: 'Tag', color: '#5DA0A8' },
+  { id: 'entretenimiento', label: 'Ocio / Salidas', iconName: 'Sparkles', color: '#C77D98' },
+  { id: 'prestamo', label: 'Préstamo / Deuda', iconName: 'HandCoins', color: '#FA6B6B' },
+  { id: 'general', label: 'Compras / Varios', iconName: 'Receipt', color: '#8C93A0' },
 ];
 
 export const SHARED_EXPENSE_CATEGORY_IDS = new Set(
@@ -133,36 +133,39 @@ export const CATEGORY_LABELS: Record<string, string> = {
 };
 
 /**
- * Paleta semántica fija de alto contraste y diseño Apple/Tesla para categorías
+ * Paleta semántica fija "Titanium & Coral Editorial" alineada al sistema visual
+ * Titanium Monochrome + Coral Red
  */
 export const CATEGORY_COLORS: Record<string, string> = {
-  alimentacion: '#10B981',    // Verde Esmeralda
-  bebidas: '#F59E0B',         // Ámbar Dorado
-  transporte: '#38BDF8',      // Azul Eléctrico
-  entretenimiento: '#EC4899', // Rosa Fucsia
-  prestamo: '#FB923C',        // Naranja Intenso
-  general: '#94A3B8',         // Gris Plata Platino
-  educacion: '#38BDF8',
-  vivienda: '#A855F7',
-  salud: '#F43F5E',
-  suscripciones: '#818CF8',
-  tecnologia: '#38BDF8',
-  servicios: '#06B6D4',
-  fijo: '#2DD4BF',
+  alimentacion: '#3FB984',    // Esmeralda Salvia (token success)
+  bebidas: '#D4A054',         // Oro Champaña (token warning)
+  transporte: '#5DA0A8',      // Teal Pizarra
+  entretenimiento: '#C77D98', // Rosa Polvoriento
+  prestamo: '#FA6B6B',        // Rojo Coral (acento marca)
+  general: '#8C93A0',         // Titanio Neutro
+  educacion: '#7C93B0',       // Azul Acero Titanio
+  vivienda: '#D97A64',        // Terracota Coral
+  salud: '#CF6A7E',           // Frambuesa Mate
+  suscripciones: '#9F88C4',   // Lavanda Ahumada
+  tecnologia: '#7A8EC2',      // Índigo Acero
+  servicios: '#6B8E9B',       // Azul Petróleo Suave
+  fijo: '#8FA1B3',            // Plata Azulada
 };
 
 export const FALLBACK_CATEGORY_PALETTE = [
-  '#38BDF8',
-  '#A855F7',
-  '#F59E0B',
-  '#10B981',
-  '#F43F5E',
-  '#818CF8',
-  '#FB923C',
-  '#06B6D4',
-  '#EC4899',
-  '#2DD4BF',
-  '#94A3B8',
+  '#FA6B6B',
+  '#7C93B0',
+  '#3FB984',
+  '#D4A054',
+  '#9F88C4',
+  '#5DA0A8',
+  '#D97A64',
+  '#C77D98',
+  '#7A8EC2',
+  '#6B8E9B',
+  '#CF6A7E',
+  '#8FA1B3',
+  '#8C93A0',
 ];
 
 export function getCategoryLabel(categoryKey: string): string {
@@ -176,17 +179,17 @@ export function getCategoryColor(categoryKey: string, fallbackIdx = 0): string {
   if (CATEGORY_COLORS[clean]) {
     return CATEGORY_COLORS[clean];
   }
-  if (clean.includes('educ') || clean.includes('colegio') || clean.includes('univers')) return '#38BDF8';
-  if (clean.includes('viv') || clean.includes('arriend') || clean.includes('depa')) return '#A855F7';
-  if (clean.includes('bebid') || clean.includes('cafe') || clean.includes('café') || clean.includes('jugo')) return '#F59E0B';
-  if (clean.includes('transp') || clean.includes('auto') || clean.includes('vehic') || clean.includes('bencina') || clean.includes('tag') || clean.includes('uber')) return '#38BDF8';
-  if (clean.includes('alim') || clean.includes('super') || clean.includes('comida') || clean.includes('almuerz')) return '#10B981';
-  if (clean.includes('salud') || clean.includes('medic') || clean.includes('segur') || clean.includes('isapre') || clean.includes('fonasa')) return '#F43F5E';
-  if (clean.includes('suscrip') || clean.includes('app') || clean.includes('stream') || clean.includes('spotify') || clean.includes('netflix') || clean.includes('apple')) return '#818CF8';
-  if (clean.includes('prest') || clean.includes('cred') || clean.includes('cuota') || clean.includes('deuda')) return '#FB923C';
-  if (clean.includes('serv') || clean.includes('luz') || clean.includes('agua') || clean.includes('gas') || clean.includes('inter')) return '#06B6D4';
-  if (clean.includes('entret') || clean.includes('ocio') || clean.includes('cine') || clean.includes('juego')) return '#EC4899';
-  if (clean.includes('fijo')) return '#2DD4BF';
+  if (clean.includes('educ') || clean.includes('colegio') || clean.includes('univers')) return CATEGORY_COLORS.educacion;
+  if (clean.includes('viv') || clean.includes('arriend') || clean.includes('depa')) return CATEGORY_COLORS.vivienda;
+  if (clean.includes('bebid') || clean.includes('cafe') || clean.includes('café') || clean.includes('jugo')) return CATEGORY_COLORS.bebidas;
+  if (clean.includes('transp') || clean.includes('auto') || clean.includes('vehic') || clean.includes('bencina') || clean.includes('tag') || clean.includes('uber')) return CATEGORY_COLORS.transporte;
+  if (clean.includes('alim') || clean.includes('super') || clean.includes('comida') || clean.includes('almuerz')) return CATEGORY_COLORS.alimentacion;
+  if (clean.includes('salud') || clean.includes('medic') || clean.includes('segur') || clean.includes('isapre') || clean.includes('fonasa')) return CATEGORY_COLORS.salud;
+  if (clean.includes('suscrip') || clean.includes('app') || clean.includes('stream') || clean.includes('spotify') || clean.includes('netflix') || clean.includes('apple')) return CATEGORY_COLORS.suscripciones;
+  if (clean.includes('prest') || clean.includes('cred') || clean.includes('cuota') || clean.includes('deuda')) return CATEGORY_COLORS.prestamo;
+  if (clean.includes('serv') || clean.includes('luz') || clean.includes('agua') || clean.includes('gas') || clean.includes('inter')) return CATEGORY_COLORS.servicios;
+  if (clean.includes('entret') || clean.includes('ocio') || clean.includes('cine') || clean.includes('juego')) return CATEGORY_COLORS.entretenimiento;
+  if (clean.includes('fijo')) return CATEGORY_COLORS.fijo;
 
   return FALLBACK_CATEGORY_PALETTE[fallbackIdx % FALLBACK_CATEGORY_PALETTE.length];
 }
@@ -277,21 +280,12 @@ function getMonthDifference(fromPeriod: string, toPeriod: string): number {
   return (y2 - y1) * 12 + (m2 - m1);
 }
 
-const NON_INSTALLMENT_FINITE_CATEGORIES = new Set([
-  'educacion',
-  'suscripciones',
-  'servicios',
-  'prestamo',
-  'deuda',
-  'credito',
-  'arriendo',
-  'vivienda',
-]);
-
 /**
  * Obtiene el calendario de cuotas de una compra en cuotas.
  * Soporta metadatos explícitos (`installments_count` / `total_purchase_amount`) y también
- * compras heredadas en tarjetas con `"N cuotas"` en el título o plazo finito en categorías de compra.
+ * compras heredadas en tarjetas con `"N cuotas"` en el título.
+ * Un cargo recurrente con `end_date` finito pero sin metadatos de cuotas se mantiene como
+ * cobro mensual íntegro (nunca se divide su monto entre la cantidad de meses).
  */
 export function getInstallmentSchedule(
   item: RecurringItem,
@@ -306,7 +300,12 @@ export function getInstallmentSchedule(
   const endYM = toYearMonth(item.end_date);
 
   let inferredFromTitle: number | null = null;
-  if (!hasExplicitCount && !hasExplicitTotal && item.title) {
+  if (
+    options?.isCreditCard === true &&
+    !hasExplicitCount &&
+    !hasExplicitTotal &&
+    item.title
+  ) {
     const match = item.title.match(/(?:\(|^|\s)(\d+)\s*cuotas?(?:\)|$|\s)/i);
     if (match) {
       const n = Number.parseInt(match[1], 10);
@@ -316,30 +315,7 @@ export function getInstallmentSchedule(
     }
   }
 
-  let inferredFromFiniteCardTerm: number | null = null;
-  if (
-    !hasExplicitCount &&
-    !hasExplicitTotal &&
-    !inferredFromTitle &&
-    options?.isCreditCard &&
-    endYM &&
-    endYM >= startPeriod
-  ) {
-    const cat = (item.category || '').toLowerCase().trim();
-    if (!NON_INSTALLMENT_FINITE_CATEGORIES.has(cat)) {
-      const span = getMonthDifference(startPeriod, endYM) + 1;
-      if (span >= 1 && span <= 60) {
-        inferredFromFiniteCardTerm = span;
-      }
-    }
-  }
-
-  if (
-    !hasExplicitCount &&
-    !hasExplicitTotal &&
-    !inferredFromTitle &&
-    !inferredFromFiniteCardTerm
-  ) {
+  if (!hasExplicitCount && !hasExplicitTotal && !inferredFromTitle) {
     return null;
   }
 
@@ -347,20 +323,32 @@ export function getInstallmentSchedule(
     ? Math.max(1, Math.round(item.installments_count!))
     : inferredFromTitle
     ? inferredFromTitle
-    : inferredFromFiniteCardTerm
-    ? inferredFromFiniteCardTerm
     : endYM
     ? Math.max(1, getMonthDifference(startPeriod, endYM) + 1)
     : 1;
   const endPeriod = shiftPeriod(startPeriod, totalInstallments - 1);
   const rawAmount = Math.max(0, Math.round(item.amount || 0));
-  const totalPurchaseAmount = hasExplicitTotal
-    ? Math.round(item.total_purchase_amount!)
-    : rawAmount;
-  const installmentAmount =
-    hasExplicitTotal && rawAmount < totalPurchaseAmount
-      ? rawAmount
-      : Math.round(totalPurchaseAmount / totalInstallments);
+
+  let totalPurchaseAmount = 0;
+  let installmentAmount = 0;
+
+  if (hasExplicitTotal) {
+    totalPurchaseAmount = Math.round(item.total_purchase_amount!);
+    if (totalInstallments === 1) {
+      installmentAmount = rawAmount > 0 ? rawAmount : totalPurchaseAmount;
+      totalPurchaseAmount = installmentAmount;
+    } else if (rawAmount > 0 && rawAmount < totalPurchaseAmount) {
+      installmentAmount = rawAmount;
+    } else {
+      installmentAmount = Math.round(totalPurchaseAmount / totalInstallments);
+    }
+  } else if (hasExplicitCount) {
+    installmentAmount = rawAmount;
+    totalPurchaseAmount = rawAmount * totalInstallments;
+  } else {
+    totalPurchaseAmount = rawAmount;
+    installmentAmount = Math.round(totalPurchaseAmount / totalInstallments);
+  }
 
   const periods: string[] = [];
   for (let i = 0; i < totalInstallments; i++) {
@@ -379,7 +367,7 @@ export function getInstallmentSchedule(
 
 /**
  * Devuelve el monto mensual efectivo de un ítem recurrente:
- * si es una compra en cuotas (explícita o en tarjeta con plazo finito), devuelve el valor dividido de la cuota mensual (`installmentAmount`);
+ * si es una compra en cuotas (explícita o legacy en tarjeta), devuelve el valor de la cuota mensual (`installmentAmount`);
  * de lo contrario, devuelve `item.amount`.
  */
 export function getEffectiveRecurringMonthlyAmount(
@@ -405,7 +393,7 @@ export function getInstallmentProgress(
   options?: { isCreditCard?: boolean }
 ): InstallmentProgress | null {
   const schedule = getInstallmentSchedule(item, {
-    isCreditCard: options?.isCreditCard ?? Boolean(cardId || item.account_id),
+    isCreditCard: options?.isCreditCard ?? Boolean(cardId),
   });
   if (!schedule) return null;
 
@@ -495,6 +483,7 @@ export function calculateInstallmentCommittedBalance(
   period: string,
   payments?: MonthlyPayment[]
 ): InstallmentCommittedSummary {
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
   let hasInstallments = false;
   let committedTotal = 0;
   let recoveredTotal = 0;
@@ -509,7 +498,7 @@ export function calculateInstallmentCommittedBalance(
     const progress = getInstallmentProgress(item, period, payments, card.id, {
       isCreditCard: true,
     });
-    if (!progress) continue;
+    if (!progress || targetYM < progress.startPeriod) continue;
 
     hasInstallments = true;
     committedTotal += progress.committedAmount;
@@ -978,7 +967,7 @@ export function buildMonthlySurplusList(
         (sum, i) =>
           sum +
           getEffectiveRecurringMonthlyAmount(i, {
-            isCreditCard: Boolean(i.account_id),
+            isCreditCard: false,
           }),
         0
       );
@@ -1015,7 +1004,7 @@ export function getExpiringExpensesInHorizon(
       results.push({
         title: item.title,
         amount: getEffectiveRecurringMonthlyAmount(item, {
-          isCreditCard: Boolean(item.account_id),
+          isCreditCard: false,
         }),
         endPeriod: endYM,
         endLabel: formatPeriodShort(endYM),

@@ -471,11 +471,10 @@ function mergeInstallmentMeta(
   item: RecurringItem,
   metaMap: Record<string, LocalInstallmentMeta>
 ): RecurringItem {
-  const hasServerInstallments =
-    item.installments_count !== undefined && item.installments_count !== null;
-  const hasServerTotal =
-    item.total_purchase_amount !== undefined && item.total_purchase_amount !== null;
-  if (hasServerInstallments || hasServerTotal) {
+  const serverSupportsColumns =
+    item.installments_count !== undefined ||
+    item.total_purchase_amount !== undefined;
+  if (serverSupportsColumns) {
     return item;
   }
   const localMeta = metaMap[item.id];
@@ -602,6 +601,8 @@ export async function deleteRecurringItem(id: string): Promise<void> {
     const data = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(data.error || 'Error al eliminar el ítem recurrente');
   }
+
+  await saveInstallmentMetaEntry(id, null);
 }
 
 export async function addRecurringSubItem(
