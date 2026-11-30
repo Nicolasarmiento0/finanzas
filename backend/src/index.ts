@@ -116,6 +116,48 @@ export interface VariableExpenseRow {
   account_name?: string | null;
 }
 
+export interface MonthlyCheckingBalanceRow {
+  id: string;
+  user_id: string;
+  account_id: string;
+  period: string;
+  initial_balance: number;
+  created_at: string;
+  updated_at: string;
+}
+
+let monthlyCheckingBalancesEnsured = false;
+
+async function ensureMonthlyCheckingBalancesTable(db: D1Database): Promise<void> {
+  if (monthlyCheckingBalancesEnsured) return;
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS monthly_checking_balances (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        account_id TEXT NOT NULL,
+        period TEXT NOT NULL,
+        initial_balance INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+        UNIQUE(user_id, account_id, period)
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_monthly_checking_balances_user_period
+       ON monthly_checking_balances(user_id, period)`
+    )
+    .run();
+
+  monthlyCheckingBalancesEnsured = true;
+}
+
 export interface FuturePurchaseRow {
   id: string;
   user_id: string;
@@ -486,6 +528,8 @@ app.post('/accounts', async (c) => {
     name?: string;
     type?: AccountType;
     current_balance?: number;
+    initial_period?: string;
+    initial_balance?: number;
     credit_limit?: number;
     interest_rate_annual?: number;
     billing_day?: number | null;
@@ -598,6 +642,31 @@ app.post('/accounts', async (c) => {
     }
   }
 
+  if (type === 'checking') {
+    const rawInitialPeriod = body.initial_period?.trim();
+    const hasValidInitialPeriod = Boolean(rawInitialPeriod && /^\d{4}-\d{2}$/.test(rawInitialPeriod));
+    const targetInitialPeriod = hasValidInitialPeriod
+      ? rawInitialPeriod!
+      : new Date().toISOString().slice(0, 7);
+    const seedBalance =
+      body.initial_balance !== undefined
+        ? Math.round(Number(body.initial_balance))
+        : currentBalance;
+
+    if (hasValidInitialPeriod || seedBalance !== 0) {
+      await ensureMonthlyCheckingBalancesTable(c.env.DB);
+      await c.env.DB.prepare(
+        `INSERT INTO monthly_checking_balances (id, user_id, account_id, period, initial_balance)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, account_id, period) DO UPDATE SET
+           initial_balance = excluded.initial_balance,
+           updated_at = datetime('now')`
+      )
+        .bind(crypto.randomUUID(), user.id, id, targetInitialPeriod, seedBalance)
+        .run();
+    }
+  }
+
   const created = await c.env.DB.prepare(
     `SELECT a.*, u_creator.name as creator_name, u_partner.name as partner_user_name
      FROM accounts a
@@ -633,6 +702,8 @@ app.put('/accounts/:id', async (c) => {
     name?: string;
     type?: AccountType;
     current_balance?: number;
+    initial_period?: string;
+    initial_balance?: number;
     credit_limit?: number;
     interest_rate_annual?: number;
     billing_day?: number | null;
@@ -1615,6 +1686,90 @@ app.delete('/variable-expenses/:id', async (c) => {
     account_id: existing.account_id,
     restored_amount: existing.amount,
   });
+});
+
+// ============================================================================
+// SALDOS INICIALES MENSUALES DE CUENTAS CORRIENTES (/wallet/monthly-balances)
+// ============================================================================
+app.get('/wallet/monthly-balances', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureMonthlyCheckingBalancesTable(c.env.DB);
+
+  const period = c.req.query('period')?.trim();
+  let query = `SELECT * FROM monthly_checking_balances WHERE user_id = ?`;
+  const params: string[] = [user.id];
+
+  if (period) {
+    query += ` AND period = ?`;
+    params.push(period);
+  }
+
+  query += ` ORDER BY period DESC, updated_at DESC`;
+
+  const { results } = await c.env.DB.prepare(query)
+    .bind(...params)
+    .all<MonthlyCheckingBalanceRow>();
+
+  return c.json({ balances: results ?? [] });
+});
+
+app.put('/wallet/monthly-balances', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureMonthlyCheckingBalancesTable(c.env.DB);
+
+  const body = await c.req.json<{
+    account_id?: string;
+    period?: string;
+    initial_balance?: number;
+  }>();
+
+  const accountId = body.account_id?.trim();
+  const period = body.period?.trim();
+  const initialBalance = Math.round(Number(body.initial_balance ?? 0));
+
+  if (!accountId || !period || !/^\d{4}-\d{2}$/.test(period) || !Number.isFinite(initialBalance)) {
+    return c.json(
+      { error: 'account_id, period (YYYY-MM) e initial_balance válidos son obligatorios' },
+      400
+    );
+  }
+
+  const account = await c.env.DB.prepare(
+    `SELECT id, type FROM accounts WHERE id = ? AND user_id = ?`
+  )
+    .bind(accountId, user.id)
+    .first<{ id: string; type: AccountType }>();
+
+  if (!account || account.type !== 'checking') {
+    return c.json({ error: 'Cuenta corriente / vista no encontrada' }, 404);
+  }
+
+  await c.env.DB.prepare(
+    `INSERT INTO monthly_checking_balances (id, user_id, account_id, period, initial_balance)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, account_id, period) DO UPDATE SET
+       initial_balance = excluded.initial_balance,
+       updated_at = datetime('now')`
+  )
+    .bind(crypto.randomUUID(), user.id, accountId, period, initialBalance)
+    .run();
+
+  const saved = await c.env.DB.prepare(
+    `SELECT * FROM monthly_checking_balances
+     WHERE user_id = ? AND account_id = ? AND period = ?`
+  )
+    .bind(user.id, accountId, period)
+    .first<MonthlyCheckingBalanceRow>();
+
+  return c.json({ balance: saved });
 });
 
 // ============================================================================

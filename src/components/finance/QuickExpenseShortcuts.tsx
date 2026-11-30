@@ -33,6 +33,7 @@ import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { Account, CreateVariableExpenseInput } from '@/lib/api';
 import { formatCLP } from '@/lib/currency';
+import { getDefaultDateForPeriod } from '@/lib/finance';
 import { getStoredItem, saveStoredItem } from '@/lib/storage';
 import { AppTheme } from '@/theme/tokens';
 
@@ -131,10 +132,10 @@ export function QuickExpenseShortcuts({
   };
 
   const handleOpenQuickLog = (item: QuickShortcutItem) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const defaultDate = getDefaultDateForPeriod(period);
     setActiveItem(item);
     setAmountInput(String(item.defaultAmount));
-    setDateInput(todayStr);
+    setDateInput(defaultDate);
     setSelectedAccountId(checkingAccounts[0]?.id || '');
     setRememberAsDefault(false);
   };

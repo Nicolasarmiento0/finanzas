@@ -335,18 +335,18 @@
 
 ---
 
-## [feat-wallet-checking-accounts] - Gestión de Billetera y Cuentas Corrientes / Vista (CRUD y Conciliación de Saldo Base)
+## [feat-wallet-checking-accounts] - Gestión de Billetera y Cuentas Corrientes / Vista (CRUD y Saldos Base Mensuales)
 - **Estado:** Estable
-- **Descripción:** Permite crear, editar y eliminar cuentas de liquidez (`type = 'checking'`), manteniendo sincronizado el saldo base de la cuenta cuando el usuario edita el saldo disponible en pantalla para que no se desfase respecto a los gastos variables ya descontados en el período activo.
+- **Descripción:** Permite crear, editar y eliminar cuentas de liquidez (`type = 'checking'`), almacenando su **Saldo Base Inicial por mes (`YYYY-MM`)** en la tabla `monthly_checking_balances` para que cada nuevo mes comience en `$0` hasta que el usuario ingrese el saldo disponible de ese período, conservando intacto el historial de meses anteriores al navegar hacia atrás.
 - **Archivos / Rutas Clave:**
   - `src/components/finance/WalletSection.tsx` (`WalletSection`)
-  - `src/app/(main)/dashboard.tsx` (`handleCreateAccount`, `handleUpdateAccount`, `handleDeleteAccount`, `accountsForDisplay`)
-  - `src/lib/api.ts` (`fetchAccounts`, `createAccount`, `updateAccount`, `deleteAccount`)
-  - `backend/src/index.ts` (`GET /accounts`, `POST /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id`)
-  - `backend/src/db/schema.sql` (tabla `accounts`)
+  - `src/app/(main)/dashboard.tsx` (`handleCreateAccount`, `handleUpdateAccount`, `handleDeleteAccount`, `handleSaveMonthlyCheckingBalance`, `monthlyCheckingBalances`)
+  - `src/lib/api.ts` (`getAccounts`, `createAccount`, `updateAccount`, `deleteAccount`, `getMonthlyCheckingBalances`, `upsertMonthlyCheckingBalance`, `MonthlyCheckingBalance`)
+  - `backend/src/index.ts` (`GET/POST/PUT/DELETE /accounts`, `GET /wallet/monthly-balances`, `PUT /wallet/monthly-balances`, `ensureMonthlyCheckingBalancesTable`)
+  - `backend/src/db/schema.sql` (tablas `accounts`, `monthly_checking_balances`)
 - **Puntos de Contacto / Interfaces:**
-  - **Endpoints HTTP:** `GET /accounts`, `POST /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id`.
-  - **Base de Datos:** Tabla `accounts` (`type = 'checking'`).
+  - **Endpoints HTTP:** `GET /accounts`, `POST /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id`, `GET /wallet/monthly-balances`, `PUT /wallet/monthly-balances`.
+  - **Base de Datos:** Tabla `accounts` (`type = 'checking'`) y tabla `monthly_checking_balances` con `UNIQUE(user_id, account_id, period)`.
 - **Dependencias Internas:**
   - `feat-wallet-variable-expenses`
   - `feat-wallet-safe-to-spend`
@@ -355,15 +355,15 @@
 
 ## [feat-wallet-safe-to-spend] - Cálculo de Presupuesto Libre Disponible y Límite Diario "Safe-to-Spend"
 - **Estado:** Estable
-- **Descripción:** Calcula en tiempo real el **Presupuesto Libre Inicial** (`Ingresos - Gastos Fijos Vigentes`), le descuenta el total de **Gastos Variables del Mes** para obtener el **Disponible Libre Hoy**, y divide dicho remanente entre los días restantes del mes calendario para mostrar un banner ejecutivo con el monto exacto que el usuario puede gastar por día sin comprometer sus obligaciones ni generar déficit.
+- **Descripción:** Calcula en tiempo real el **Sueldo Libre Inicial** del mes seleccionado (`totalCheckingBase` desde `monthly_checking_balances`, iniciando en `$0` en todo mes sin saldo registrado), le descuenta el total de **Gastos Variables del Mes** para obtener el **Disponible restante hoy**, y divide dicho remanente entre los días restantes del mes calendario para mostrar el presupuesto diario seguro (`Safe-to-Spend`).
 - **Archivos / Rutas Clave:**
-  - `src/components/finance/WalletSection.tsx` (`initialFreeBudget`, `variableSpentTotal`, `remainingFreeBudget`, `safePerDay`, `remainingDaysInMonth`)
+  - `src/components/finance/WalletSection.tsx` (`initialFreeBudget`, `totalSpentInVariables`, `remainingFreeBudget`, `dailyBudgetSuggested`, `remainingDaysInMonth`)
 - **Puntos de Contacto / Interfaces:**
-  - **Entradas:** `period`, `recurringItems` (filtrados por `isItemActiveInMonth`), `variableExpenses`.
-  - **Salidas Visuales:** 3 tarjetas de resumen (`Presupuesto Libre Inicial`, `Gastos Variables del Mes`, `Disponible Libre Hoy`) y Banner Hero `PUEDES GASTAR HASTA $X / DÍA`.
+  - **Entradas:** `period`, `accounts`, `monthlyCheckingBalances`, `variableExpenses`.
+  - **Salidas Visuales:** Hero `Disponible restante hoy`, tarjetas Bento (`Sueldo Libre Inicial` y `Gastado en Variables`) y sección `Presupuesto Diario Seguro (Safe-to-Spend)`.
 - **Dependencias Internas:**
   - `feat-wallet-variable-expenses`
-  - `feat-fixed-temporal-validity`
+  - `feat-wallet-checking-accounts`
 
 ---
 

@@ -49,6 +49,22 @@ export function getCurrentPeriod(): string {
 }
 
 /**
+ * Devuelve una fecha YYYY-MM-DD por defecto coherente con el periodo seleccionado
+ * (hoy en hora local si es el mes vigente, o el primer día del mes si es pasado/futuro).
+ */
+export function getDefaultDateForPeriod(period: string): string {
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
+  const now = new Date();
+  if (targetYM === getCurrentPeriod()) {
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return `${targetYM}-01`;
+}
+
+/**
  * Normaliza una fecha ISO (YYYY-MM-DD o YYYY-MM) a formato YYYY-MM
  */
 export function toYearMonth(dateStr: string | null | undefined): string | null {

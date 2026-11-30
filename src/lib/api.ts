@@ -76,6 +76,8 @@ export interface CreateAccountInput {
   name: string;
   type: AccountType;
   current_balance?: number;
+  initial_period?: string;
+  initial_balance?: number;
   credit_limit?: number;
   interest_rate_annual?: number;
   billing_day?: number | null;
@@ -88,6 +90,16 @@ export interface CreateAccountInput {
   partner_monthly_contribution?: number;
   target_amount?: number;
   partner_user_id?: string | null;
+}
+
+export interface MonthlyCheckingBalance {
+  id: string;
+  user_id: string;
+  account_id: string;
+  period: string;
+  initial_balance: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export type UpdateAccountInput = Partial<CreateAccountInput>;
@@ -471,10 +483,10 @@ function mergeInstallmentMeta(
   item: RecurringItem,
   metaMap: Record<string, LocalInstallmentMeta>
 ): RecurringItem {
-  const serverSupportsColumns =
-    item.installments_count !== undefined ||
-    item.total_purchase_amount !== undefined;
-  if (serverSupportsColumns) {
+  const hasServerMeta =
+    (typeof item.installments_count === 'number' && item.installments_count >= 1) ||
+    (typeof item.total_purchase_amount === 'number' && item.total_purchase_amount > 0);
+  if (hasServerMeta) {
     return item;
   }
   const localMeta = metaMap[item.id];
@@ -484,6 +496,28 @@ function mergeInstallmentMeta(
     installments_count: localMeta.installments_count,
     total_purchase_amount: localMeta.total_purchase_amount,
   };
+}
+
+async function reconcileInstallmentMetaResponse(
+  item: RecurringItem,
+  meta: LocalInstallmentMeta
+): Promise<RecurringItem> {
+  const serverDroppedMeta =
+    (meta.installments_count != null && item.installments_count == null) ||
+    (meta.total_purchase_amount != null && item.total_purchase_amount == null);
+
+  if (serverDroppedMeta) {
+    await saveInstallmentMetaEntry(item.id, meta);
+    return {
+      ...item,
+      installments_count: item.installments_count ?? meta.installments_count,
+      total_purchase_amount:
+        item.total_purchase_amount ?? meta.total_purchase_amount,
+    };
+  }
+
+  await saveInstallmentMetaEntry(item.id, null);
+  return item;
 }
 
 export async function getRecurringItems(filters?: {
@@ -526,26 +560,15 @@ export async function createRecurringItem(
     throw new Error(data.error || 'Error al crear el ítem recurrente');
   }
 
-  let created = data.recurring_item;
+  const created = data.recurring_item;
   if (
     input.installments_count !== undefined ||
     input.total_purchase_amount !== undefined
   ) {
-    const meta: LocalInstallmentMeta = {
+    return reconcileInstallmentMetaResponse(created, {
       installments_count: input.installments_count ?? null,
       total_purchase_amount: input.total_purchase_amount ?? null,
-    };
-    await saveInstallmentMetaEntry(created.id, meta);
-    if (
-      created.installments_count === undefined &&
-      created.total_purchase_amount === undefined
-    ) {
-      created = {
-        ...created,
-        installments_count: meta.installments_count,
-        total_purchase_amount: meta.total_purchase_amount,
-      };
-    }
+    });
   }
   return created;
 }
@@ -566,26 +589,15 @@ export async function updateRecurringItem(
     throw new Error(data.error || 'Error al actualizar el ítem recurrente');
   }
 
-  let updated = data.recurring_item;
+  const updated = data.recurring_item;
   if (
     input.installments_count !== undefined ||
     input.total_purchase_amount !== undefined
   ) {
-    const meta: LocalInstallmentMeta = {
+    return reconcileInstallmentMetaResponse(updated, {
       installments_count: input.installments_count ?? null,
       total_purchase_amount: input.total_purchase_amount ?? null,
-    };
-    await saveInstallmentMetaEntry(id, meta);
-    if (
-      updated.installments_count === undefined &&
-      updated.total_purchase_amount === undefined
-    ) {
-      updated = {
-        ...updated,
-        installments_count: meta.installments_count,
-        total_purchase_amount: meta.total_purchase_amount,
-      };
-    }
+    });
   }
   return updated;
 }
@@ -806,6 +818,46 @@ export async function deleteVariableExpense(
     'Error al eliminar gasto variable'
   );
   return data || { success: true };
+}
+
+// ============================================================================
+// SALDOS INICIALES MENSUALES DE CUENTAS CORRIENTES (/wallet/monthly-balances)
+// ============================================================================
+
+export async function getMonthlyCheckingBalances(
+  period?: string
+): Promise<MonthlyCheckingBalance[]> {
+  const headers = await getAuthHeaders();
+  const url = period
+    ? `${API_BASE_URL}/wallet/monthly-balances?period=${encodeURIComponent(period)}`
+    : `${API_BASE_URL}/wallet/monthly-balances`;
+  const response = await fetch(url, { method: 'GET', headers });
+  const data = await parseJsonSafe<{
+    balances?: MonthlyCheckingBalance[];
+    error?: string;
+  }>(response, 'Error al obtener saldos iniciales mensuales');
+  return data.balances ?? [];
+}
+
+export async function upsertMonthlyCheckingBalance(input: {
+  account_id: string;
+  period: string;
+  initial_balance: number;
+}): Promise<MonthlyCheckingBalance> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_BASE_URL}/wallet/monthly-balances`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = await parseJsonSafe<{
+    balance?: MonthlyCheckingBalance;
+    error?: string;
+  }>(response, 'Error al guardar el saldo inicial del mes');
+  if (!data.balance) {
+    throw new Error(data.error || 'Error al guardar el saldo inicial del mes');
+  }
+  return data.balance;
 }
 
 // ============================================================================

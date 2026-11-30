@@ -61,9 +61,11 @@ import {
   getAccounts,
   getCurrentUser,
   getFuturePurchases,
+  getMonthlyCheckingBalances,
   getMonthlyPayments,
   getRecurringItems,
   getVariableExpenses,
+  MonthlyCheckingBalance,
   MonthlyPayment,
   RecurringItem,
   removeRecurringSubItem,
@@ -76,6 +78,7 @@ import {
   UpdateRecurringItemInput,
   updateVariableExpense,
   UpdateVariableExpenseInput,
+  upsertMonthlyCheckingBalance,
   User,
   VariableExpense,
 } from '@/lib/api';
@@ -159,6 +162,9 @@ export default function DashboardScreen() {
   const [payments, setPayments] = useState<MonthlyPayment[]>([]);
   const [variableExpenses, setVariableExpenses] = useState<VariableExpense[]>([]);
   const [futurePurchases, setFuturePurchases] = useState<FuturePurchase[]>([]);
+  const [monthlyCheckingBalances, setMonthlyCheckingBalances] = useState<
+    MonthlyCheckingBalance[]
+  >([]);
 
   const mainScrollRef = useRef<ScrollView>(null);
   const futurePurchasesTopYRef = useRef<number>(0);
@@ -174,18 +180,21 @@ export default function DashboardScreen() {
   }, []);
 
   const loadAllData = useCallback(async () => {
-    const [accList, recList, payList, varList, fpList] = await Promise.all([
-      getAccounts(),
-      getRecurringItems(),
-      getMonthlyPayments(),
-      getVariableExpenses(),
-      getFuturePurchases(),
-    ]);
+    const [accList, recList, payList, varList, fpList, checkingBalList] =
+      await Promise.all([
+        getAccounts(),
+        getRecurringItems(),
+        getMonthlyPayments(),
+        getVariableExpenses(),
+        getFuturePurchases(),
+        getMonthlyCheckingBalances().catch(() => []),
+      ]);
     setAccounts(accList);
     setRecurringItems(recList);
     setPayments(payList);
     setVariableExpenses(varList);
     setFuturePurchases(fpList);
+    setMonthlyCheckingBalances(checkingBalList);
   }, []);
 
   useEffect(() => {
@@ -402,6 +411,25 @@ export default function DashboardScreen() {
 
   const handleDeleteAccount = async (id: string) => {
     await deleteAccount(id);
+    await loadAllData();
+  };
+
+  const handleSaveMonthlyCheckingBalance = async (
+    accountId: string,
+    targetPeriod: string,
+    initialBalance: number
+  ) => {
+    const saved = await upsertMonthlyCheckingBalance({
+      account_id: accountId,
+      period: targetPeriod,
+      initial_balance: initialBalance,
+    });
+    setMonthlyCheckingBalances((prev) => {
+      const filtered = prev.filter(
+        (b) => !(b.account_id === accountId && b.period === targetPeriod)
+      );
+      return [saved, ...filtered];
+    });
     await loadAllData();
   };
 
@@ -1013,6 +1041,8 @@ export default function DashboardScreen() {
             accounts={accounts}
             recurringItems={recurringItems}
             variableExpenses={variableExpenses}
+            monthlyCheckingBalances={monthlyCheckingBalances}
+            onSaveMonthlyCheckingBalance={handleSaveMonthlyCheckingBalance}
             onCreateAccount={handleCreateAccount}
             onUpdateAccount={handleUpdateAccount}
             onDeleteAccount={handleDeleteAccount}

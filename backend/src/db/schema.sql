@@ -158,5 +158,21 @@ CREATE TABLE IF NOT EXISTS finanzai_messages (
 
 CREATE INDEX IF NOT EXISTS idx_finanzai_messages_user_created ON finanzai_messages(user_id, created_at);
 
+-- Tabla de saldos iniciales mensuales por cuenta corriente/vista (Cuentas & Variables)
+CREATE TABLE IF NOT EXISTS monthly_checking_balances (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  period TEXT NOT NULL,
+  initial_balance INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+  UNIQUE(user_id, account_id, period)
+);
+
+CREATE INDEX IF NOT EXISTS idx_monthly_checking_balances_user_period
+  ON monthly_checking_balances(user_id, period);
 
 

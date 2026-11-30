@@ -38,6 +38,7 @@ import {
   Account,
   CreateAccountInput,
   CreateVariableExpenseInput,
+  MonthlyCheckingBalance,
   RecurringItem,
   UpdateAccountInput,
   UpdateVariableExpenseInput,
@@ -47,7 +48,8 @@ import { formatCLP } from '@/lib/currency';
 import {
   formatPeriodFull,
   getCategoryColor,
-  isItemActiveInMonth,
+  getCurrentPeriod,
+  getDefaultDateForPeriod,
   SHARED_EXPENSE_CATEGORIES,
   SharedExpenseCategoryIcon,
   shiftPeriod,
@@ -83,6 +85,12 @@ interface WalletSectionProps {
   accounts: Account[];
   recurringItems: RecurringItem[];
   variableExpenses: VariableExpense[];
+  monthlyCheckingBalances?: MonthlyCheckingBalance[];
+  onSaveMonthlyCheckingBalance?: (
+    accountId: string,
+    targetPeriod: string,
+    initialBalance: number
+  ) => Promise<void>;
   onCreateAccount: (input: CreateAccountInput) => Promise<void>;
   onUpdateAccount: (id: string, input: UpdateAccountInput) => Promise<void>;
   onDeleteAccount: (id: string) => Promise<void>;
@@ -95,8 +103,9 @@ export function WalletSection({
   period,
   onChangePeriod,
   accounts,
-  recurringItems,
   variableExpenses,
+  monthlyCheckingBalances,
+  onSaveMonthlyCheckingBalance,
   onCreateAccount,
   onUpdateAccount,
   onDeleteAccount,
@@ -146,10 +155,16 @@ export function WalletSection({
     () => accounts.filter((a) => a.type === 'checking'),
     [accounts]
   );
-  const totalCheckingBase = useMemo(
-    () => checkingAccounts.reduce((sum, a) => sum + (a.current_balance || 0), 0),
-    [checkingAccounts]
-  );
+
+  const periodBalanceByAccount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of monthlyCheckingBalances || []) {
+      if (entry.period === period) {
+        map.set(entry.account_id, entry.initial_balance || 0);
+      }
+    }
+    return map;
+  }, [monthlyCheckingBalances, period]);
 
   const periodExpenses = useMemo(
     () =>
@@ -180,7 +195,10 @@ export function WalletSection({
     }
 
     return checkingAccounts.map((acc) => {
-      const baseBalance = acc.current_balance || 0;
+      const baseBalance =
+        monthlyCheckingBalances !== undefined
+          ? (periodBalanceByAccount.get(acc.id) ?? 0)
+          : (acc.current_balance || 0);
       const spentInPeriod = spentByAcc.get(acc.id) || 0;
       const availableBalance = baseBalance - spentInPeriod;
       return {
@@ -190,7 +208,17 @@ export function WalletSection({
         availableBalance,
       };
     });
-  }, [checkingAccounts, periodExpenses]);
+  }, [
+    checkingAccounts,
+    periodExpenses,
+    monthlyCheckingBalances,
+    periodBalanceByAccount,
+  ]);
+
+  const totalCheckingBase = useMemo(
+    () => checkingAccountBalances.reduce((sum, a) => sum + a.baseBalance, 0),
+    [checkingAccountBalances]
+  );
 
   const totalCheckingAvailable = useMemo(
     () =>
@@ -207,60 +235,7 @@ export function WalletSection({
     [checkingAccountBalances]
   );
 
-  const activeItems = useMemo(
-    () => recurringItems.filter((i) => isItemActiveInMonth(i, period)),
-    [recurringItems, period]
-  );
-  const monthlyIncome = useMemo(
-    () =>
-      activeItems
-        .filter((i) => i.type === 'income')
-        .reduce((sum, i) => sum + i.amount, 0),
-    [activeItems]
-  );
-  const monthlyFixedExpenses = useMemo(
-    () =>
-      activeItems
-        .filter((i) => i.type === 'expense')
-        .reduce((sum, i) => sum + i.amount, 0),
-    [activeItems]
-  );
-
-  const creditCards = useMemo(
-    () => accounts.filter((a) => a.type === 'credit_card'),
-    [accounts]
-  );
-  const totalCardDebt = useMemo(
-    () => creditCards.reduce((sum, c) => sum + (c.current_balance || 0), 0),
-    [creditCards]
-  );
-
-  const savingsAccounts = useMemo(
-    () => accounts.filter((a) => a.type === 'savings'),
-    [accounts]
-  );
-  const monthlySavings = useMemo(
-    () =>
-      savingsAccounts.reduce((sum, a) => sum + (a.fixed_contribution || 0), 0),
-    [savingsAccounts]
-  );
-
-  const initialFreeBudget = useMemo(() => {
-    if (checkingAccounts.length > 0) {
-      return totalCheckingBase;
-    }
-    return Math.max(
-      0,
-      monthlyIncome - monthlyFixedExpenses - totalCardDebt - monthlySavings
-    );
-  }, [
-    checkingAccounts.length,
-    totalCheckingBase,
-    monthlyIncome,
-    monthlyFixedExpenses,
-    totalCardDebt,
-    monthlySavings,
-  ]);
+  const initialFreeBudget = totalCheckingBase;
 
   const remainingFreeBudget = initialFreeBudget - totalSpentInVariables;
   const spentRatio =
@@ -292,10 +267,11 @@ export function WalletSection({
     setShowCheckingForm(true);
   };
 
-  const openEditChecking = (acc: Account) => {
+  const openEditChecking = (acc: Account & { baseBalance?: number }) => {
+    const periodBalance = acc.baseBalance ?? 0;
     setEditingCheckingId(acc.id);
     setCheckingName(acc.name);
-    setCheckingBalance(String(acc.current_balance));
+    setCheckingBalance(periodBalance !== 0 ? String(periodBalance) : '');
     setShowCheckingForm(true);
   };
 
@@ -307,15 +283,29 @@ export function WalletSection({
         Number(checkingBalance.replace(/[^0-9-]/g, '') || 0)
       );
       if (editingCheckingId) {
-        await onUpdateAccount(editingCheckingId, {
-          name: checkingName.trim(),
-          current_balance: balance,
-        });
+        const trimmedName = checkingName.trim();
+        const existingAcc = checkingAccounts.find(
+          (a) => a.id === editingCheckingId
+        );
+        if (onSaveMonthlyCheckingBalance) {
+          if (existingAcc && existingAcc.name !== trimmedName) {
+            await onUpdateAccount(editingCheckingId, { name: trimmedName });
+          }
+          await onSaveMonthlyCheckingBalance(editingCheckingId, period, balance);
+        } else {
+          await onUpdateAccount(editingCheckingId, {
+            name: trimmedName,
+            current_balance: balance,
+          });
+        }
       } else {
+        const isCurrentMonth = period === getCurrentPeriod();
         await onCreateAccount({
           name: checkingName.trim(),
           type: 'checking',
-          current_balance: balance,
+          current_balance: isCurrentMonth ? balance : 0,
+          initial_period: period,
+          initial_balance: balance,
         });
       }
       setShowCheckingForm(false);
@@ -347,6 +337,7 @@ export function WalletSection({
         amount: amountNum,
         category: varCategory,
         period,
+        date: getDefaultDateForPeriod(period),
         account_id: targetAccId,
         deduct_from_balance: deductFromBalance,
       });
@@ -397,12 +388,18 @@ export function WalletSection({
 
     setSavingEditExpense(true);
     try {
+      const trimmedDate = editExpenseDate.trim();
+      const nextPeriod =
+        trimmedDate && /^\d{4}-\d{2}/.test(trimmedDate)
+          ? trimmedDate.slice(0, 7)
+          : period;
       if (onUpdateVariableExpense) {
         await onUpdateVariableExpense(editingExpenseId, {
           title: editExpenseTitle.trim(),
           amount: amountNum,
           category: editExpenseCategory,
-          date: editExpenseDate.trim() || undefined,
+          period: nextPeriod,
+          date: trimmedDate || undefined,
           account_id: editExpenseAccountId || null,
         });
       }
@@ -478,10 +475,10 @@ export function WalletSection({
             <Text style={[styles.bentoTrendBadgeText, styles.bentoTrendGood]}>
               {checkingAccounts.length > 0
                 ? `${checkingAccounts.length} cuenta(s) vista/corriente`
-                : 'Post compromisos fijos'}
+                : 'Sin cuentas registradas'}
             </Text>
             <Text style={styles.bentoTrendSubtext}>
-              Base disponible del mes
+              Base ingresada en {formatPeriodFull(period)}
             </Text>
           </View>
         </View>
@@ -651,7 +648,7 @@ export function WalletSection({
           <View style={styles.sectionHeaderTextCol}>
             <Text style={styles.sectionEyebrow}>CUENTAS BANCARIAS VISTA / CORRIENTE</Text>
             <Text style={styles.sectionTitle}>
-              Saldos Base Registrados en Cuentas (Hoy)
+              Saldos Base del Mes ({formatPeriodFull(period)})
             </Text>
             <Text style={styles.sectionSubtitle}>
               Total disponible en bancos: {formatCLP(totalCheckingAvailable)}
@@ -745,8 +742,8 @@ export function WalletSection({
           <View style={styles.inlineFormBox}>
             <Text style={styles.inlineFormTitle}>
               {editingCheckingId
-                ? 'Editar Saldo Base de Cuenta Corriente / Vista'
-                : 'Nueva Cuenta Corriente / Vista'}
+                ? `Editar Saldo Base (${formatPeriodFull(period)})`
+                : `Nueva Cuenta Corriente / Vista (${formatPeriodFull(period)})`}
             </Text>
             <View style={[styles.formGrid, isMobile && styles.formGridMobile]}>
               <View style={styles.formCol}>
@@ -759,7 +756,7 @@ export function WalletSection({
               </View>
               <View style={styles.formCol}>
                 <GlassInput
-                  label="Saldo Base Registrado (CLP)"
+                  label={`Saldo Base de ${formatPeriodFull(period)} (CLP)`}
                   placeholder="Ej: 150000"
                   keyboardType="numeric"
                   value={checkingBalance}
