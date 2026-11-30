@@ -18,7 +18,7 @@ export interface UpdateProfileInput {
 }
 
 export type AccountType = 'checking' | 'credit_card' | 'savings' | 'loan';
-export type CardBrand = 'santander' | 'falabella' | 'other';
+export type CardBrand = 'santander' | 'falabella' | 'mercadopago' | 'other';
 export type RecurringItemType = 'income' | 'expense';
 
 export interface Account {

@@ -90,6 +90,7 @@ const SUGGESTED_NAMES = new Set([
   '',
   'Tarjeta Santander',
   'CMR Falabella',
+  'Tarjeta Mercado Pago',
   'Tarjeta de Crédito',
 ]);
 
@@ -148,6 +149,15 @@ function getWalletStripPalette(brand: CardBrand, index: number): {
       gradEnd: '#1E3A8A',
       borderGlow: 'rgba(96, 165, 250, 0.5)',
       tagLabel: 'Santander',
+    };
+  }
+  if (brand === 'mercadopago') {
+    return {
+      gradStart: '#009EE3',
+      gradMid: '#0077B6',
+      gradEnd: '#0A3D62',
+      borderGlow: 'rgba(56, 189, 248, 0.5)',
+      tagLabel: 'Mercado Pago',
     };
   }
   const fallbackPalettes = [
@@ -1550,7 +1560,7 @@ export function CreditCardsSection({
                   Tu tarjetero 3D está vacío
                 </Text>
                 <Text style={styles.emptyWalletSub}>
-                  Toca aquí o en "+ Nueva" para agregar tu tarjeta Santander, CMR Falabella u otra.
+                  Toca aquí o en "+ Nueva" para agregar tu tarjeta Santander, CMR Falabella, Mercado Pago u otra.
                 </Text>
               </Pressable>
             ) : (
@@ -2013,7 +2023,7 @@ export function CreditCardsSection({
               </Pressable>
             </View>
 
-            {/* Selector Visual de Diseño de Plástico (Santander | CMR Falabella | Otra) */}
+            {/* Selector Visual de Diseño de Plástico (Santander | CMR Falabella | Mercado Pago | Otra) */}
             {accountType === 'credit_card' ? (
               <View style={styles.brandSelectorSection}>
                 <Text style={styles.brandSelectorTitle}>
@@ -2105,7 +2115,7 @@ export function CreditCardsSection({
 
             <GlassInput
               label="Nombre del Plástico o Cuenta"
-              placeholder="Ej. Tarjeta Santander, CMR Falabella..."
+              placeholder="Ej. Tarjeta Santander, CMR Falabella, Mercado Pago..."
               value={cardName}
               onChangeText={setCardName}
             />
@@ -2209,7 +2219,7 @@ export function CreditCardsSection({
       {creditCards.length === 0 ? (
         <GlassCard>
           <Text style={styles.emptyText}>
-            No tienes tarjetas de crédito registradas aún. Toca "Nueva Tarjeta / Cuenta" arriba para elegir entre Santander, CMR Falabella u Otra.
+            No tienes tarjetas de crédito registradas aún. Toca "Nueva Tarjeta / Cuenta" arriba para elegir entre Santander, CMR Falabella, Mercado Pago u Otra.
           </Text>
         </GlassCard>
       ) : (
@@ -2497,7 +2507,9 @@ export function CreditCardsSection({
                                   ? colors.success
                                   : brand === 'santander'
                                     ? colors.accent
-                                    : colors.voltBg,
+                                    : brand === 'mercadopago'
+                                      ? '#009EE3'
+                                      : colors.voltBg,
                             },
                           ]}
                         />
@@ -3614,14 +3626,17 @@ const createStyles = (theme: AppTheme) => ({
   },
   brandCardsGrid: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   brandCardsGridMobile: {
     flexDirection: 'column' as const,
+    flexWrap: 'nowrap' as const,
     gap: 8,
   },
   brandOptionCard: {
     flex: 1,
+    minWidth: 165,
     padding: 10,
     borderRadius: theme.radius.md,
     borderWidth: 1,

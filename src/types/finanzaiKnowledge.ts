@@ -50,7 +50,7 @@ export interface FinanzAIKnowledge {
   intents: Partial<Record<QueryIntent, IntentKnowledgeRule>>;
   entities: {
     categories: Record<string, CategoryKnowledgeRule>;
-    cardBrands: Record<'santander' | 'falabella' | 'other', string[]>;
+    cardBrands: Record<'santander' | 'falabella' | 'mercadopago' | 'other', string[]>;
     paymentModes: {
       cash: string[];
       installments: string[];

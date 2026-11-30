@@ -1175,33 +1175,6 @@ export function SavingsForecastSection({
                       % anual
                     </Text>
                   )}
-
-                  {selectedAccount.isShared ? (
-                    <Text style={styles.formulaBreakdownText}>
-                      Cálculo a {monthsAhead} {monthsAhead === 1 ? 'mes' : 'meses'}:{' '}
-                      {formatCLP(selectedAccount.balance)} (S₀ conjunto: {formatCLP(selectedAccount.myInitialBalance || 0)} tú + {formatCLP(selectedAccount.partnerInitialBalance || 0)} {selectedAccount.partnerName}) +{' '}
-                      {formatCLP(activeForecast.totalDeposited - selectedAccount.balance)}{' '}
-                      ({monthsAhead}m aportes: {formatCLP(activeForecast.myTotalDeposited - (selectedAccount.myInitialBalance || 0))} tú + {formatCLP(activeForecast.partnerTotalDeposited - (selectedAccount.partnerInitialBalance || 0))} {selectedAccount.partnerName})
-                      {selectedAccount.annualRate > 0
-                        ? ` + ${formatCLP(activeForecast.totalInterest)} (intereses)`
-                        : ''}{' '}
-                      = {formatCLP(activeForecast.finalBalance)}
-                    </Text>
-                  ) : (
-                    <Text style={styles.formulaBreakdownText}>
-                      Cálculo a {monthsAhead} {monthsAhead === 1 ? 'mes' : 'meses'}:{' '}
-                      {formatCLP(selectedAccount.balance)} (inicial) +{' '}
-                      {formatCLP(
-                        activeForecast.totalDeposited - selectedAccount.balance
-                      )}{' '}
-                      ({monthsAhead} meses de aportes)
-                      {selectedAccount.annualRate > 0
-                        ? ` + ${formatCLP(activeForecast.totalInterest)} (intereses)`
-                        : ''}{' '}
-                      = {formatCLP(activeForecast.finalBalance)}
-                    </Text>
-                  )}
-
                   {selectedAccount.isShared && activeForecast.totalDeposited > 0 ? (
                     <View style={styles.participationBox}>
                       <View style={styles.participationLabels}>
@@ -2210,19 +2183,6 @@ const createStyles = (theme: AppTheme) => ({
     color: theme.colors.textSecondary,
     fontSize: 11,
     ...theme.typography.caption,
-  },
-  formulaBreakdownText: {
-    color: theme.colors.textPrimary,
-    fontSize: 12,
-    ...theme.typography.bodySemiBold,
-    ...theme.typography.tabular,
-    marginTop: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.surfaceTonal,
   },
   activeAccountActions: {
     flexDirection: 'row' as const,

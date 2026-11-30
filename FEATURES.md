@@ -186,11 +186,12 @@
 
 ## [feat-ui-liquid-glass-design-system] - Sistema de Diseño "Titanium Monochrome + Coral Red" y Componentes Atómicos
 - **Estado:** Estable
-- **Descripción:** Biblioteca centralizada de tokens visuales dual-tema (**Oscuro `#0A0B0D` por defecto** y **Claro `#F5F5F7`**) estilo Apple Pro / Tesla UI, con superficies monocromáticas grafito/titanio, desenfoque sutil (`expo-blur` + bordes hairline translúcidos + línea especular superior de `1px`), acento hegemónico único en Rojo Coral (`#FA6B6B`, contraste `#DF4F4F` en links en modo claro), botón contraste neutro Volt (`#F5F7FA` / `#111318`), tipografía dual Google Fonts (`Plus Jakarta Sans` 500/600/700 para display/títulos/KPIs/eyebrows con `tabular-nums`, e `Inter` 400/500/600/700 para cuerpo/UI/inputs sin faux-bold), geometría estandarizada (`radius`: `8/12/16/22/28/9999`, iconos de trazo `1.75px` y badges squircle `38×38px`), componente de marca `BrandLogo` (activos transparentes e iconos en `assets/logo-finanzas.png`, `assets/favicon.png`, `assets/icon.png` y `assets/adaptive-icon.png` enlazados en `app.json`) y eliminación del `outline` azul nativo en `:focus`/`:focus-visible` web.
+- **Descripción:** Biblioteca centralizada de tokens visuales dual-tema (**Oscuro `#0A0B0D` por defecto** y **Claro `#F5F5F7`**) estilo Apple Pro / Tesla UI, con superficies monocromáticas grafito/titanio, desenfoque sutil (`expo-blur` + bordes hairline translúcidos + línea especular superior de `1px`), acento hegemónico único en Rojo Coral (`#FA6B6B`, contraste `#DF4F4F` en links en modo claro), botón contraste neutro Volt (`#F5F7FA` / `#111318`), tipografía dual Google Fonts (`Plus Jakarta Sans` 500/600/700 para display/títulos/KPIs/eyebrows con `tabular-nums`, e `Inter` 400/500/600/700 para cuerpo/UI/inputs sin faux-bold), geometría estandarizada (`radius`: `8/12/16/22/28/9999`, iconos de trazo `1.75px` y badges squircle `38×38px`), componente de marca `BrandLogo` (activos transparentes e iconos en `assets/logo-finanzas.png`, `assets/favicon.png`, `assets/icon.png` y `assets/adaptive-icon.png` enlazados en `app.json`, junto con los recursos web y de pantalla de inicio iOS en `public/index.html`, `public/apple-touch-icon.png`, `public/favicon-32x32.png`, `public/favicon-192x192.png`, `public/icon-512.png` y `public/manifest.json`) y eliminación del `outline` azul nativo en `:focus`/`:focus-visible` web.
 - **Archivos / Rutas Clave:**
   - `src/theme/tokens.ts` (`darkColors`, `lightColors`, `spacing`, `radius`, `iconTokens`, `shadows`, `fonts`, `typography`, `getTheme`, `themes`, `AppTheme`, `ThemeMode`)
   - `src/components/ui/BrandLogo.tsx` (`BrandLogo`)
   - `assets/logo-finanzas.png`, `assets/favicon.png`, `assets/icon.png`, `assets/adaptive-icon.png`, `app.json`
+  - `public/index.html`, `public/manifest.json`, `public/apple-touch-icon.png`, `public/favicon-32x32.png`, `public/favicon-192x192.png`, `public/icon-512.png`
   - `src/components/ui/GlassCard.tsx` (`GlassCard`)
   - `src/components/ui/GlassInput.tsx` (`GlassInput`)
   - `src/components/ui/TeslaButton.tsx` (`TeslaButton`)
@@ -460,13 +461,14 @@
 
 ---
 
-## [feat-cards-visual-plastics] - Renderizado Visual Realista de Plásticos Bancarios (Santander, CMR y Obsidian Titanium)
+## [feat-cards-visual-plastics] - Renderizado Visual Realista de Plásticos Bancarios (Santander, CMR, Mercado Pago y Obsidian Titanium)
 - **Estado:** Estable
-- **Descripción:** Componente visual de proporción ISO/IEC 7810 ID-1 (`1.586`) que detecta automáticamente la marca de la tarjeta por su nombre (`resolveCardBrand`) para renderizar la imagen oficial de **Santander WorldMember Limited** (`assets/images/cards/santander-worldmember.png`), **CMR Falabella** (`assets/images/cards/cmr-falabella.png`) o una tarjeta vectorial SVG **Obsidian Titanium** con chip EMV dorado, antena NFC y superposición de estado (`AL DÍA`, `POR VENCER`, `SOBREGIRO`) y barra inferior de utilización.
+- **Descripción:** Componente visual de proporción ISO/IEC 7810 ID-1 (`1.586`) que detecta automáticamente la marca de la tarjeta por su campo `card_brand` o por su nombre (`resolveCardBrand`) para renderizar la imagen oficial de **Santander WorldMember Limited** (`assets/cards/santander-worldmember.jpg`), **CMR Falabella** (`assets/cards/cmr-falabella.png`), **Mercado Pago Mastercard** (`assets/cards/mercadopago.png`) o una tarjeta vectorial SVG **Obsidian Titanium** con chip EMV, antena NFC y superposición de nombre.
 - **Archivos / Rutas Clave:**
-  - `src/components/finance/CreditCardVisual.tsx` (`CreditCardVisual`, `resolveCardBrand`)
-  - `assets/images/cards/santander-worldmember.png`
-  - `assets/images/cards/cmr-falabella.png`
+  - `src/components/finance/CreditCardVisual.tsx` (`CreditCardVisual`, `resolveCardBrand`, `CARD_DESIGN_OPTIONS`)
+  - `assets/cards/santander-worldmember.jpg`
+  - `assets/cards/cmr-falabella.png`
+  - `assets/cards/mercadopago.png`
   - `src/components/finance/CreditCardsSection.tsx`
 - **Puntos de Contacto / Interfaces:**
   - **Props de `CreditCardVisual`:** `{ name, totalUsed, creditLimit, availableCredit, usagePercent, billingDay, isAlertActive, daysRemaining }`.

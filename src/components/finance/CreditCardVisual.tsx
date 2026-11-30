@@ -17,6 +17,7 @@ import { AppTheme } from '@/theme/tokens';
 // Imágenes oficiales de tarjetas subidas por el usuario
 const SANTANDER_CARD_IMAGE = require('../../../assets/cards/santander-worldmember.jpg');
 const CMR_FALABELLA_IMAGE = require('../../../assets/cards/cmr-falabella.png');
+const MERCADOPAGO_CARD_IMAGE = require('../../../assets/cards/mercadopago.png');
 
 export interface CardDesignOption {
   id: CardBrand;
@@ -42,6 +43,13 @@ export const CARD_DESIGN_OPTIONS: CardDesignOption[] = [
     accentColor: '#3FB984',
   },
   {
+    id: 'mercadopago',
+    label: 'Mercado Pago',
+    subtitle: 'Mastercard Mercado Pago',
+    suggestedName: 'Tarjeta Mercado Pago',
+    accentColor: '#009EE3',
+  },
+  {
     id: 'other',
     label: 'Otra Tarjeta',
     subtitle: 'Diseño Titanium Minimalista',
@@ -53,7 +61,7 @@ export const CARD_DESIGN_OPTIONS: CardDesignOption[] = [
 /**
  * Detecta el diseño de la tarjeta:
  * 1. Si tiene `card_brand` guardado en la base de datos, usa ese valor.
- * 2. Si no lo tiene (tarjetas ya creadas antes), lo infiere por el nombre ("Santander", "CMR", "Falabella").
+ * 2. Si no lo tiene (tarjetas ya creadas antes), lo infiere por el nombre ("Santander", "CMR", "Falabella", "Mercado Pago").
  */
 export function resolveCardBrand(card: {
   name?: string;
@@ -62,6 +70,7 @@ export function resolveCardBrand(card: {
   if (
     card.card_brand === 'santander' ||
     card.card_brand === 'falabella' ||
+    card.card_brand === 'mercadopago' ||
     card.card_brand === 'other'
   ) {
     return card.card_brand;
@@ -77,6 +86,13 @@ export function resolveCardBrand(card: {
   }
   if (lower.includes('falabella') || lower.includes('cmr')) {
     return 'falabella';
+  }
+  if (
+    lower.includes('mercado pago') ||
+    lower.includes('mercadopago') ||
+    /\bmp\b/.test(lower)
+  ) {
+    return 'mercadopago';
   }
   return 'other';
 }
@@ -132,6 +148,32 @@ export function CreditCardVisual({
       >
         <Image
           source={CMR_FALABELLA_IMAGE}
+          style={[styles.cardImage, { borderRadius }]}
+          resizeMode="cover"
+        />
+        {!compact && cardName ? (
+          <View style={styles.santanderBadgeWrap}>
+            <Text numberOfLines={1} style={styles.santanderBadgeText}>
+              {cardName}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
+  if (brand === 'mercadopago') {
+    return (
+      <View
+        style={[
+          styles.cardFrame,
+          styles.mpCardFrame,
+          { borderRadius },
+          compact && styles.cardFrameCompact,
+        ]}
+      >
+        <Image
+          source={MERCADOPAGO_CARD_IMAGE}
           style={[styles.cardImage, { borderRadius }]}
           resizeMode="cover"
         />
@@ -295,6 +337,9 @@ const createStyles = (theme: AppTheme) => ({
   },
   cmrCardFrame: {
     backgroundColor: '#3DAE2B',
+  },
+  mpCardFrame: {
+    backgroundColor: '#1B1E24',
   },
   cardFrameDefaultBorder: {
     borderWidth: 1,

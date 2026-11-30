@@ -165,7 +165,7 @@
         "dia de facturacion",
         "cuando factura la tarjeta"
       ],
-      "keywords": ["cupo santander", "cupo falabella", "cupo cmr", "cupo de mis tarjetas", "cupo"]
+      "keywords": ["cupo santander", "cupo falabella", "cupo cmr", "cupo mercado pago", "cupo de mis tarjetas", "cupo"]
     },
     "total_debt_audit": {
       "priority": 82,
@@ -385,7 +385,8 @@
     "cardBrands": {
       "santander": ["santander", "worldmember", "world member", "latam pass", "santander latam"],
       "falabella": ["cmr", "falabella", "cmr falabella", "elite cmr"],
-      "other": ["lider bci", "banco de chile", "bci", "scotiabank", "itau", "tenpo", "mach", "mercado pago", "cencosud"]
+      "mercadopago": ["mercado pago", "mercadopago", "tarjeta mercado pago", "mp"],
+      "other": ["lider bci", "banco de chile", "bci", "scotiabank", "itau", "tenpo", "mach", "cencosud"]
     },
     "paymentModes": {
       "cash": ["contado", "al contado", "debito", "efectivo", "transferencia", "al tiro", "de una"],
@@ -410,7 +411,7 @@
       "inheritIntentIfMissing": ["what_if_spend", "wishlist_evaluation"]
     },
     {
-      "pattern": "\\b(?:y\\s+)?(?:si\\s+(?:pago|uso|es)\\s+)?(?:con\\s+(?:la\\s+)?)?(santander|cmr|falabella)\\b",
+      "pattern": "\\b(?:y\\s+)?(?:si\\s+(?:pago|uso|es)\\s+)?(?:con\\s+(?:la\\s+)?)?(santander|cmr|falabella|mercado\\s*pago|mercadopago|mp)\\b",
       "updates": {
         "cardBrand": "$1"
       },

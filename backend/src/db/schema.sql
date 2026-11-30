@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   credit_limit INTEGER NOT NULL DEFAULT 0,
   interest_rate_annual REAL NOT NULL DEFAULT 0,
   billing_day INTEGER,
-  card_brand TEXT CHECK (card_brand IN ('santander', 'falabella', 'other') OR card_brand IS NULL),
+  card_brand TEXT CHECK (card_brand IN ('santander', 'falabella', 'mercadopago', 'other') OR card_brand IS NULL),
   savings_mode TEXT CHECK (savings_mode IN ('fixed', 'surplus') OR savings_mode IS NULL),
   fixed_contribution INTEGER NOT NULL DEFAULT 0,
   is_shared INTEGER NOT NULL DEFAULT 0,

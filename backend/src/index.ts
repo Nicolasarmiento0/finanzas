@@ -15,8 +15,25 @@ export type Bindings = {
 };
 
 export type AccountType = 'checking' | 'credit_card' | 'savings' | 'loan';
-export type CardBrand = 'santander' | 'falabella' | 'other';
+export type CardBrand = 'santander' | 'falabella' | 'mercadopago' | 'other';
 export type RecurringItemType = 'income' | 'expense';
+
+function parseCardBrand(value: unknown): CardBrand | null {
+  if (
+    value === 'santander' ||
+    value === 'falabella' ||
+    value === 'mercadopago' ||
+    value === 'other'
+  ) {
+    return value;
+  }
+  return null;
+}
+
+function isCheckConstraintError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return msg.toLowerCase().includes('check constraint');
+}
 
 export interface AuthUser {
   id: string;
@@ -501,12 +518,7 @@ app.post('/accounts', async (c) => {
   const creditLimit = Math.round(Number(body.credit_limit ?? 0));
   const interestRateAnnual = Number(body.interest_rate_annual ?? 0);
   const billingDay = body.billing_day != null ? Number(body.billing_day) : null;
-  const cardBrand =
-    body.card_brand === 'santander' ||
-    body.card_brand === 'falabella' ||
-    body.card_brand === 'other'
-      ? body.card_brand
-      : null;
+  const cardBrand = parseCardBrand(body.card_brand);
   const savingsMode =
     body.savings_mode === 'fixed' || body.savings_mode === 'surplus' ? body.savings_mode : null;
   const fixedContribution = Math.round(Number(body.fixed_contribution ?? 0));
@@ -547,33 +559,44 @@ app.post('/accounts', async (c) => {
     }
   }
 
-  await c.env.DB.prepare(
-    `INSERT INTO accounts (
-      id, user_id, name, type, current_balance, credit_limit, interest_rate_annual,
-      billing_day, card_brand, savings_mode, fixed_contribution,
-      is_shared, partner_name, partner_initial_balance, partner_monthly_contribution, target_amount, partner_user_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      id,
-      user.id,
-      name,
-      type,
-      currentBalance,
-      creditLimit,
-      interestRateAnnual,
-      billingDay,
-      cardBrand,
-      savingsMode,
-      fixedContribution,
-      isShared,
-      partnerName,
-      partnerInitialBalance,
-      partnerMonthlyContribution,
-      targetAmount,
-      resolvedPartnerUserId
+  const insertAccount = (brandValue: CardBrand | null) =>
+    c.env.DB.prepare(
+      `INSERT INTO accounts (
+        id, user_id, name, type, current_balance, credit_limit, interest_rate_annual,
+        billing_day, card_brand, savings_mode, fixed_contribution,
+        is_shared, partner_name, partner_initial_balance, partner_monthly_contribution, target_amount, partner_user_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run();
+      .bind(
+        id,
+        user.id,
+        name,
+        type,
+        currentBalance,
+        creditLimit,
+        interestRateAnnual,
+        billingDay,
+        brandValue,
+        savingsMode,
+        fixedContribution,
+        isShared,
+        partnerName,
+        partnerInitialBalance,
+        partnerMonthlyContribution,
+        targetAmount,
+        resolvedPartnerUserId
+      )
+      .run();
+
+  try {
+    await insertAccount(cardBrand);
+  } catch (err) {
+    if (cardBrand === 'mercadopago' && isCheckConstraintError(err)) {
+      await insertAccount(null);
+    } else {
+      throw err;
+    }
+  }
 
   const created = await c.env.DB.prepare(
     `SELECT a.*, u_creator.name as creator_name, u_partner.name as partner_user_name
@@ -655,11 +678,7 @@ app.put('/accounts/:id', async (c) => {
       : existing.billing_day;
   const cardBrand =
     body.card_brand !== undefined
-      ? body.card_brand === 'santander' ||
-        body.card_brand === 'falabella' ||
-        body.card_brand === 'other'
-        ? body.card_brand
-        : null
+      ? parseCardBrand(body.card_brand)
       : existing.card_brand;
   const savingsMode =
     body.savings_mode !== undefined ? body.savings_mode : existing.savings_mode;
@@ -719,47 +738,58 @@ app.put('/accounts/:id', async (c) => {
     }
   }
 
-  await c.env.DB.prepare(
-    `UPDATE accounts
-     SET name = ?,
-         type = ?,
-         current_balance = ?,
-         credit_limit = ?,
-         interest_rate_annual = ?,
-         billing_day = ?,
-         card_brand = ?,
-         savings_mode = ?,
-         fixed_contribution = ?,
-         is_shared = ?,
-         partner_name = ?,
-         partner_initial_balance = ?,
-         partner_monthly_contribution = ?,
-         target_amount = ?,
-         partner_user_id = ?,
-         updated_at = datetime('now')
-     WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
-  )
-    .bind(
-      name,
-      type,
-      currentBalance,
-      creditLimit,
-      interestRateAnnual,
-      billingDay,
-      cardBrand,
-      savingsMode,
-      fixedContribution,
-      isShared,
-      partnerName,
-      partnerInitialBalance,
-      partnerMonthlyContribution,
-      targetAmount,
-      resolvedPartnerUserId,
-      accountId,
-      user.id,
-      user.id
+  const updateAccountRow = (brandValue: CardBrand | null) =>
+    c.env.DB.prepare(
+      `UPDATE accounts
+       SET name = ?,
+           type = ?,
+           current_balance = ?,
+           credit_limit = ?,
+           interest_rate_annual = ?,
+           billing_day = ?,
+           card_brand = ?,
+           savings_mode = ?,
+           fixed_contribution = ?,
+           is_shared = ?,
+           partner_name = ?,
+           partner_initial_balance = ?,
+           partner_monthly_contribution = ?,
+           target_amount = ?,
+           partner_user_id = ?,
+           updated_at = datetime('now')
+       WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
     )
-    .run();
+      .bind(
+        name,
+        type,
+        currentBalance,
+        creditLimit,
+        interestRateAnnual,
+        billingDay,
+        brandValue,
+        savingsMode,
+        fixedContribution,
+        isShared,
+        partnerName,
+        partnerInitialBalance,
+        partnerMonthlyContribution,
+        targetAmount,
+        resolvedPartnerUserId,
+        accountId,
+        user.id,
+        user.id
+      )
+      .run();
+
+  try {
+    await updateAccountRow(cardBrand);
+  } catch (err) {
+    if (cardBrand === 'mercadopago' && isCheckConstraintError(err)) {
+      await updateAccountRow(null);
+    } else {
+      throw err;
+    }
+  }
 
   const updated = await c.env.DB.prepare(
     `SELECT a.*, u_creator.name as creator_name, u_partner.name as partner_user_name

@@ -1071,15 +1071,20 @@ export function FixedItemsSection({
               const brand = resolveCardBrand(card);
               const isSantander = brand === 'santander';
               const isFalabella = brand === 'falabella';
+              const isMercadoPago = brand === 'mercadopago';
               const brandColor = isSantander
                 ? theme.colors.accentLink
                 : isFalabella
                 ? theme.colors.success
+                : isMercadoPago
+                ? '#009EE3'
                 : theme.colors.textSecondary;
               const brandLabel = isSantander
                 ? 'Santander LATAM Pass'
                 : isFalabella
                 ? 'CMR Banco Falabella'
+                : isMercadoPago
+                ? 'Mercado Pago Mastercard'
                 : 'Tarjeta de Crédito';
 
               const cardData = cardMetricsMap.get(card.id);

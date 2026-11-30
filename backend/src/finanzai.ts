@@ -78,7 +78,7 @@ interface AccountRecord {
   credit_limit: number;
   interest_rate_annual: number;
   billing_day: number | null;
-  card_brand: 'santander' | 'falabella' | 'other' | null;
+  card_brand: 'santander' | 'falabella' | 'mercadopago' | 'other' | null;
   savings_mode: 'fixed' | 'surplus' | null;
   fixed_contribution: number;
   is_shared: number;
@@ -1195,7 +1195,7 @@ const FINANZAI_TOOLS = [
           category: { type: 'string', description: 'Categoría (ej: alimentacion, tecnologia, transporte, entretenimiento, general)' },
           payment_mode: { type: 'string', enum: ['cash', 'installments'] },
           installments_count: { type: 'number', description: 'Número de cuotas si payment_mode es installments' },
-          card_brand_or_name: { type: 'string', description: 'Nombre o marca de tarjeta (ej: santander, cmr, falabella)' },
+          card_brand_or_name: { type: 'string', description: 'Nombre o marca de tarjeta (ej: santander, cmr, falabella, mercadopago)' },
         },
         required: ['amount'],
       },

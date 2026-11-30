@@ -1,5 +1,6 @@
 import {
   Account,
+  CardBrand,
   FuturePurchase,
   MonthlyPayment,
   RecurringItem,
@@ -98,7 +99,7 @@ export interface ExtractedQueryEntities {
   category: string | null;
   paymentMode: 'cash' | 'installments' | null;
   installmentsCount: number | null;
-  cardBrand: 'santander' | 'falabella' | 'other' | null;
+  cardBrand: CardBrand | null;
   matchedCardId: string | null;
   matchedCardName: string | null;
   matchedFuturePurchase: FuturePurchase | null;
@@ -111,7 +112,7 @@ export interface ConversationSlots {
   lastHorizon?: TargetHorizon | null;
   lastItemName?: string | null;
   lastCardId?: string | null;
-  lastCardBrand?: 'santander' | 'falabella' | 'other' | null;
+  lastCardBrand?: CardBrand | null;
   lastPaymentMode?: 'cash' | 'installments' | null;
   lastInstallments?: number | null;
   lastCategory?: string | null;
@@ -493,7 +494,7 @@ export function extractQueryEntities(
   }
 
   // 2. Marca y cuenta de tarjeta de crédito
-  let cardBrand: 'santander' | 'falabella' | 'other' | null = null;
+  let cardBrand: CardBrand | null = null;
   let matchedCardId: string | null = null;
   let matchedCardName: string | null = null;
 
@@ -512,7 +513,7 @@ export function extractQueryEntities(
   }
 
   for (const [brand, aliases] of Object.entries(FINANZAI_KNOWLEDGE.entities.cardBrands) as [
-    'santander' | 'falabella' | 'other',
+    CardBrand,
     string[]
   ][]) {
     if (aliases.some((alias) => scoreTermMatch(normalized, tokens, alias) > 0)) {
@@ -1039,7 +1040,7 @@ export function solveCreditCardDetails(
       verdict: 'No tienes tarjetas de crédito registradas',
       verdictTone: 'blue',
       recommendation:
-        'No registras tarjetas de crédito en FinanzApp. Puedes agregar tu tarjeta Santander o CMR Falabella desde la sección de tarjetas.',
+        'No registras tarjetas de crédito en FinanzApp. Puedes agregar tu tarjeta Santander, CMR Falabella o Mercado Pago desde la sección de tarjetas.',
       detailedBreakdown: [],
       proposedActions: [
         {
@@ -2296,7 +2297,7 @@ export function solveFallback(): QueryEngineResult {
 }
 
 function resolveCardFromBrand(
-  brand: 'santander' | 'falabella' | 'other',
+  brand: CardBrand,
   accounts: Account[]
 ): { id: string | null; name: string | null } {
   const creditCards = accounts.filter((a) => a.type === 'credit_card');
@@ -2370,11 +2371,13 @@ function applyFollowUpWithSlots(
         typeof updates.cardBrand === 'string' && updates.cardBrand.startsWith('$')
           ? (match[parseInt(updates.cardBrand.slice(1), 10)] || '').toLowerCase()
           : String(updates.cardBrand).toLowerCase();
-      const mappedBrand: 'santander' | 'falabella' | 'other' =
+      const mappedBrand: CardBrand =
         rawBrand === 'cmr' || rawBrand === 'falabella'
           ? 'falabella'
           : rawBrand === 'santander'
           ? 'santander'
+          : rawBrand === 'mercadopago' || rawBrand === 'mercado pago' || rawBrand === 'mp'
+          ? 'mercadopago'
           : 'other';
       nextEntities.cardBrand = mappedBrand;
       const resolvedCard = resolveCardFromBrand(mappedBrand, context.accounts || []);

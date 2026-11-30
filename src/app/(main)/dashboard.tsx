@@ -95,6 +95,45 @@ import { AppTheme } from '@/theme/tokens';
 
 type DashboardTab = 'summary' | 'wallet' | 'fixed' | 'cards' | 'savings' | 'future_purchases';
 
+const DASHBOARD_TABS = [
+  {
+    id: 'summary',
+    icon: LayoutGrid,
+    labelDesktop: 'Resumen Ejecutivo',
+    labelMobile: 'Resumen',
+  },
+  {
+    id: 'wallet',
+    icon: Wallet,
+    labelDesktop: 'Cuentas & Variables',
+    labelMobile: 'Billetera',
+  },
+  {
+    id: 'fixed',
+    icon: CheckSquare,
+    labelDesktop: 'Gastos e Ingresos Fijos',
+    labelMobile: 'Gastos Fijos',
+  },
+  {
+    id: 'cards',
+    icon: CreditCard,
+    labelDesktop: 'Tarjetas y Cupos',
+    labelMobile: 'Tarjetas',
+  },
+  {
+    id: 'savings',
+    icon: PiggyBank,
+    labelDesktop: 'Ahorro y Pronóstico',
+    labelMobile: 'Ahorro',
+  },
+  {
+    id: 'future_purchases',
+    icon: ShoppingBag,
+    labelDesktop: 'Compras Futuras',
+    labelMobile: 'Compras Futuras',
+  },
+] as const;
+
 export default function DashboardScreen() {
   const router = useRouter();
   const { isDesktop } = useResponsive();
@@ -869,82 +908,90 @@ export default function DashboardScreen() {
           }
         />
 
-        {/* Navegación Interna Horizontal de Módulos */}
-        <View style={styles.moduleTabsBarShell}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.moduleTabsScrollContent}
-          >
-            {(
-              [
-                {
-                  id: 'summary',
-                  icon: LayoutGrid,
-                  labelDesktop: 'Resumen Ejecutivo',
-                  labelMobile: 'Resumen',
-                },
-                {
-                  id: 'wallet',
-                  icon: Wallet,
-                  labelDesktop: 'Cuentas & Variables',
-                  labelMobile: 'Billetera',
-                },
-                {
-                  id: 'fixed',
-                  icon: CheckSquare,
-                  labelDesktop: 'Gastos e Ingresos Fijos',
-                  labelMobile: 'Gastos Fijos',
-                },
-                {
-                  id: 'cards',
-                  icon: CreditCard,
-                  labelDesktop: 'Tarjetas y Cupos',
-                  labelMobile: 'Tarjetas',
-                },
-                {
-                  id: 'savings',
-                  icon: PiggyBank,
-                  labelDesktop: 'Ahorro y Pronóstico',
-                  labelMobile: 'Ahorro',
-                },
-                {
-                  id: 'future_purchases',
-                  icon: ShoppingBag,
-                  labelDesktop: 'Compras Futuras',
-                  labelMobile: 'Compras Futuras',
-                },
-              ] as const
-            ).map((tab) => {
-              const isActive = activeTab === tab.id;
-              const TabIcon = tab.icon;
-              return (
-                <Pressable
-                  key={tab.id}
-                  onPress={() => setActiveTab(tab.id)}
-                  style={[styles.moduleTab, isActive && styles.moduleTabActive]}
-                >
-                  <TabIcon
-                    size={15}
-                    color={
-                      isActive ? theme.colors.voltText : theme.colors.textSecondary
-                    }
-                    strokeWidth={theme.icons.strokeWidth}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.moduleTabText,
-                      isActive && styles.moduleTabTextActive,
-                    ]}
+        {/* Navegación Interna de Módulos (Horizontal en Desktop, Grilla Bento 3x2 en Móvil) */}
+        {isDesktop ? (
+          <View style={styles.moduleTabsBarShell}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.moduleTabsScrollContent}
+            >
+              {DASHBOARD_TABS.map((tab) => {
+                const isActive = activeTab === tab.id;
+                const TabIcon = tab.icon;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setActiveTab(tab.id)}
+                    style={[styles.moduleTab, isActive && styles.moduleTabActive]}
                   >
-                    {isDesktop ? tab.labelDesktop : tab.labelMobile}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+                    <TabIcon
+                      size={15}
+                      color={
+                        isActive ? theme.colors.voltText : theme.colors.textSecondary
+                      }
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.moduleTabText,
+                        isActive && styles.moduleTabTextActive,
+                      ]}
+                    >
+                      {tab.labelDesktop}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : (
+          <View style={styles.moduleTabsGridShell}>
+            {[DASHBOARD_TABS.slice(0, 3), DASHBOARD_TABS.slice(3, 6)].map(
+              (row, rowIdx) => (
+                <View key={rowIdx} style={styles.moduleTabsGridRow}>
+                  {row.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    const TabIcon = tab.icon;
+                    return (
+                      <Pressable
+                        key={tab.id}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: isActive }}
+                        onPress={() => setActiveTab(tab.id)}
+                        style={({ pressed }) => [
+                          styles.moduleGridTile,
+                          isActive && styles.moduleGridTileActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <TabIcon
+                          size={20}
+                          color={
+                            isActive
+                              ? theme.colors.voltText
+                              : theme.colors.textSecondary
+                          }
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text
+                          numberOfLines={2}
+                          style={[
+                            styles.moduleGridTileText,
+                            isActive && styles.moduleGridTileTextActive,
+                          ]}
+                        >
+                          {tab.labelMobile}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )
+            )}
+          </View>
+        )}
 
         {/* Contenido del Módulo Seleccionado */}
         {activeTab === 'summary' ? (
@@ -1191,6 +1238,48 @@ const createStyles = (theme: AppTheme) => ({
     ...theme.typography.bodySemiBold,
   },
   moduleTabTextActive: {
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
+  },
+  moduleTabsGridShell: {
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.shell,
+    padding: 8,
+    gap: 8,
+    ...theme.shadows.card,
+  },
+  moduleTabsGridRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'stretch' as const,
+    gap: 8,
+  },
+  moduleGridTile: {
+    flex: 1,
+    minHeight: 68,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+  },
+  moduleGridTileActive: {
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
+  },
+  moduleGridTileText: {
+    color: theme.colors.textSecondary,
+    fontSize: 11.5,
+    lineHeight: 14,
+    textAlign: 'center' as const,
+    ...theme.typography.bodySemiBold,
+  },
+  moduleGridTileTextActive: {
     color: theme.colors.voltText,
     ...theme.typography.bodyBold,
   },
