@@ -294,7 +294,7 @@ export function FinancialTipsSection({
   return (
     <View style={styles.container}>
       <AmbientHeroCard
-        capsuleLabel={`FinanzAI Diagnóstico · ${formatPeriodFull(period)}`}
+        capsuleLabel={`Diagnóstico Financiero · ${formatPeriodFull(period)}`}
         capsuleIcon={
           <Sparkles
             size={12}
@@ -358,7 +358,7 @@ export function FinancialTipsSection({
                   color={theme.colors.accentLink}
                   strokeWidth={theme.icons.strokeWidth}
                 />
-                <Text style={styles.sparkleBadgeText}>FINANZAI INTELLIGENCE ENGINE</Text>
+                <Text style={styles.sparkleBadgeText}>MOTOR DE ANÁLISIS FINANZAPP</Text>
               </View>
             </View>
             <Text style={styles.title}>Diagnóstico Cuantitativo Personalizado</Text>

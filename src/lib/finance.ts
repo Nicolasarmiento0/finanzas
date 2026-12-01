@@ -2262,3 +2262,420 @@ export function evaluateFuturePurchasesCart(
   };
 }
 
+// ============================================================================
+// FASE 6: MÓDULO DE PROYECTOS & VACACIONES (CUOTAS CON/SIN INTERÉS MULTICUENTA)
+// ============================================================================
+
+export interface ChileCreditCardRatePreset {
+  id: 'none' | 'card_avg' | 'card_tmc_mid' | 'card_tmc_short';
+  label: string;
+  shortLabel: string;
+  monthlyRatePercent: number;
+  description: string;
+}
+
+/**
+ * Tasas referenciales de tarjetas de crédito en Chile (CMF Chile · Certificado Nov 2026)
+ * Siempre editables por el usuario según su estado de cuenta o simulador bancario.
+ */
+export const CHILE_CREDIT_CARD_INTEREST_PRESETS: ChileCreditCardRatePreset[] = [
+  {
+    id: 'none',
+    label: 'Sin Interés (0%)',
+    shortLabel: '0% Contado',
+    monthlyRatePercent: 0,
+    description: 'Cuotas precio contado sin recargo financiero',
+  },
+  {
+    id: 'card_avg',
+    label: 'Promedio TC Chile (~2,1%/mes)',
+    shortLabel: '2,1%/mes',
+    monthlyRatePercent: 2.1,
+    description: 'Referencia promedio bancario/retail (~25,2% anual lineal)',
+  },
+  {
+    id: 'card_tmc_mid',
+    label: 'Tope Ref. CMF ≤ 50 UF (~2,9%/mes)',
+    shortLabel: '2,9%/mes',
+    monthlyRatePercent: 2.9,
+    description: 'Referencial bajo TMC CMF Nov 2026 (41,12% anual ≥ 90 días)',
+  },
+  {
+    id: 'card_tmc_short',
+    label: 'Corto Plazo < 90d CMF (~3,5%/mes)',
+    shortLabel: '3,5%/mes',
+    monthlyRatePercent: 3.5,
+    description: 'Referencial operaciones < 90 días (TMC 46,89% anual)',
+  },
+];
+
+export interface ProjectAmortizationRow {
+  installmentNumber: number;
+  period: string;
+  periodLabel: string;
+  quota: number;
+  principalPart: number;
+  interestPart: number;
+  remainingBalance: number;
+}
+
+export interface ProjectInstallmentPlan {
+  principalAmount: number;
+  iteTaxAmount: number;
+  financedPrincipal: number;
+  installmentsCount: number;
+  interestMode: 'none' | 'card_reference' | 'savings_yield' | 'custom' | 'bank_quota';
+  monthlyInterestRatePercent: number;
+  annualLinearRatePercent: number;
+  caeEquivalentPercent: number;
+  monthlyInstallment: number;
+  totalWithInterest: number;
+  totalInterestPaid: number;
+  zeroInterestMonthlyQuota: number;
+  extraMonthlyVsNoInterest: number;
+  extraTotalVsNoInterest: number;
+  startPeriod: string;
+  endPeriod: string;
+  schedule: ProjectAmortizationRow[];
+}
+
+function solveImpliedMonthlyRate(
+  principal: number,
+  installments: number,
+  targetQuota: number
+): number {
+  if (principal <= 0 || installments <= 1 || targetQuota * installments <= principal) {
+    return 0;
+  }
+  let low = 0;
+  let high = 0.25;
+  for (let iter = 0; iter < 40; iter++) {
+    const mid = (low + high) / 2;
+    const est = (principal * mid) / (1 - Math.pow(1 + mid, -installments));
+    if (est < targetQuota) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return (low + high) / 2;
+}
+
+/**
+ * Calcula el plan de cuotas y tabla de amortización francesa (con o sin interés)
+ * para un tramo de Proyecto / Vacaciones en CLP.
+ */
+export function calculateProjectInstallmentPlan(params: {
+  principalAmount: number;
+  installmentsCount: number;
+  interestMode: 'none' | 'card_reference' | 'savings_yield' | 'custom' | 'bank_quota';
+  monthlyInterestRatePercent?: number;
+  startPeriod?: string;
+  includeIte?: boolean;
+  explicitBankQuota?: number;
+}): ProjectInstallmentPlan {
+  const principalAmount = Math.max(0, Math.round(params.principalAmount || 0));
+  const installmentsCount = Math.max(
+    1,
+    Math.min(60, Math.round(params.installmentsCount || 1))
+  );
+  const startPeriod = toYearMonth(params.startPeriod) || getCurrentPeriod();
+  const endPeriod =
+    installmentsCount === 1
+      ? startPeriod
+      : shiftPeriod(startPeriod, installmentsCount - 1);
+
+  const includeIte = Boolean(params.includeIte);
+  const iteRate = includeIte ? Math.min(0.008, installmentsCount * 0.00066) : 0;
+  const iteTaxAmount = Math.round(principalAmount * iteRate);
+  const financedPrincipal = principalAmount + iteTaxAmount;
+
+  const zeroInterestMonthlyQuota =
+    installmentsCount > 0
+      ? Math.round(principalAmount / installmentsCount)
+      : principalAmount;
+
+  let monthlyRateDecimal = 0;
+  let explicitQuota: number | null = null;
+
+  if (params.interestMode === 'bank_quota' && (params.explicitBankQuota || 0) > 0) {
+    explicitQuota = Math.round(params.explicitBankQuota!);
+    monthlyRateDecimal = solveImpliedMonthlyRate(
+      financedPrincipal,
+      installmentsCount,
+      explicitQuota
+    );
+  } else if (params.interestMode !== 'none') {
+    monthlyRateDecimal =
+      Math.max(0, Number(params.monthlyInterestRatePercent || 0)) / 100;
+  }
+
+  const schedule: ProjectAmortizationRow[] = [];
+  let remaining = financedPrincipal;
+  let monthlyInstallment = 0;
+
+  if (monthlyRateDecimal <= 0 || financedPrincipal <= 0) {
+    const baseQuota =
+      explicitQuota !== null
+        ? explicitQuota
+        : installmentsCount > 0
+          ? Math.round(financedPrincipal / installmentsCount)
+          : financedPrincipal;
+    monthlyInstallment = baseQuota;
+
+    for (let k = 1; k <= installmentsCount; k++) {
+      const pPeriod = shiftPeriod(startPeriod, k - 1);
+      const principalPart =
+        k === installmentsCount
+          ? remaining
+          : Math.min(remaining, baseQuota);
+      const quota =
+        explicitQuota !== null && k < installmentsCount
+          ? explicitQuota
+          : principalPart;
+      remaining = Math.max(0, remaining - principalPart);
+      schedule.push({
+        installmentNumber: k,
+        period: pPeriod,
+        periodLabel: formatPeriodShort(pPeriod),
+        quota,
+        principalPart,
+        interestPart: Math.max(0, quota - principalPart),
+        remainingBalance: remaining,
+      });
+    }
+  } else {
+    const rawQuota =
+      explicitQuota !== null
+        ? explicitQuota
+        : (financedPrincipal * monthlyRateDecimal) /
+          (1 - Math.pow(1 + monthlyRateDecimal, -installmentsCount));
+    monthlyInstallment = Math.round(rawQuota);
+
+    for (let k = 1; k <= installmentsCount; k++) {
+      const pPeriod = shiftPeriod(startPeriod, k - 1);
+      const interestPart = Math.round(remaining * monthlyRateDecimal);
+      let principalPart = 0;
+      let quota = monthlyInstallment;
+
+      if (k === installmentsCount) {
+        principalPart = remaining;
+        quota =
+          explicitQuota !== null
+            ? Math.max(principalPart, explicitQuota)
+            : principalPart + interestPart;
+        remaining = 0;
+      } else {
+        principalPart = Math.max(
+          0,
+          Math.min(remaining, monthlyInstallment - interestPart)
+        );
+        quota = principalPart + interestPart;
+        remaining = Math.max(0, remaining - principalPart);
+      }
+
+      schedule.push({
+        installmentNumber: k,
+        period: pPeriod,
+        periodLabel: formatPeriodShort(pPeriod),
+        quota,
+        principalPart,
+        interestPart: Math.max(0, quota - principalPart),
+        remainingBalance: remaining,
+      });
+    }
+  }
+
+  const totalWithInterest = schedule.reduce((sum, r) => sum + r.quota, 0);
+  const totalInterestPaid = Math.max(
+    0,
+    totalWithInterest - principalAmount - iteTaxAmount
+  );
+  const monthlyInterestRatePercent = Number((monthlyRateDecimal * 100).toFixed(2));
+  const annualLinearRatePercent = Number(
+    (monthlyInterestRatePercent * 12).toFixed(1)
+  );
+  const caeEquivalentPercent = Number(
+    ((Math.pow(1 + monthlyRateDecimal, 12) - 1) * 100).toFixed(1)
+  );
+
+  return {
+    principalAmount,
+    iteTaxAmount,
+    financedPrincipal,
+    installmentsCount,
+    interestMode: params.interestMode,
+    monthlyInterestRatePercent,
+    annualLinearRatePercent,
+    caeEquivalentPercent,
+    monthlyInstallment,
+    totalWithInterest,
+    totalInterestPaid,
+    zeroInterestMonthlyQuota,
+    extraMonthlyVsNoInterest: Math.max(
+      0,
+      monthlyInstallment - zeroInterestMonthlyQuota
+    ),
+    extraTotalVsNoInterest: Math.max(0, totalWithInterest - principalAmount),
+    startPeriod,
+    endPeriod,
+    schedule,
+  };
+}
+
+export interface ProjectTrancheAccountImpact {
+  accountId: string;
+  accountName: string;
+  accountType: 'checking' | 'credit_card' | 'savings';
+  currentAvailable: number;
+  currentLimitOrBalance: number;
+  currentUsagePercent: number;
+  projectedUsagePercent: number;
+  fitsLimit: boolean;
+  fitsComfortably: boolean;
+  isSharedSavings: boolean;
+  savingsAnnualRatePercent: number;
+  billingDay: number | null;
+  statusMessage: string;
+}
+
+/**
+ * Evalúa el impacto real de un tramo de proyecto sobre la cuenta origen seleccionada
+ * (cupo disponible de tarjeta, saldo disponible de cuenta de ahorro o liquidez mensual en vista/corriente).
+ */
+export function evaluateProjectTrancheAccountImpact(params: {
+  account: Account;
+  principalAmount: number;
+  totalWithInterest: number;
+  period: string;
+  recurringItems: RecurringItem[];
+  payments?: MonthlyPayment[];
+  variableExpenses?: VariableExpense[];
+  monthlyCheckingBalance?: number | null;
+}): ProjectTrancheAccountImpact {
+  const {
+    account,
+    principalAmount,
+    totalWithInterest,
+    period,
+    recurringItems,
+    payments,
+    variableExpenses = [],
+    monthlyCheckingBalance,
+  } = params;
+  const cleanPrincipal = Math.max(0, Math.round(principalAmount || 0));
+  const cleanTotal = Math.max(cleanPrincipal, Math.round(totalWithInterest || 0));
+
+  if (account.type === 'credit_card') {
+    const cardExpenses = recurringItems.filter(
+      (r) => r.account_id === account.id && r.type === 'expense'
+    );
+    const metrics = calculateCreditCardMetrics(account, cardExpenses, period, payments);
+    const newUsed = metrics.usedAmount + cleanTotal;
+    const projectedUsagePercent =
+      metrics.creditLimit > 0
+        ? Math.min(100, Math.round((newUsed / metrics.creditLimit) * 100))
+        : 100;
+    const fitsLimit = cleanTotal <= metrics.availableCredit;
+    const fitsComfortably = fitsLimit && projectedUsagePercent <= 65;
+
+    let statusMessage = '';
+    if (!fitsLimit) {
+      statusMessage = `El total comprometido (${formatCLP(cleanTotal)}) supera tu cupo disponible actual (${formatCLP(metrics.availableCredit)}).`;
+    } else if (!fitsComfortably) {
+      statusMessage = `Cabe en tu cupo (${formatCLP(metrics.availableCredit)}), pero elevaría el uso al ${projectedUsagePercent}%.`;
+    } else {
+      statusMessage = `Cupo suficiente: quedarían ${formatCLP(Math.max(0, metrics.availableCredit - cleanTotal))} libres (${projectedUsagePercent}% uso).`;
+    }
+
+    return {
+      accountId: account.id,
+      accountName: account.name,
+      accountType: 'credit_card',
+      currentAvailable: metrics.availableCredit,
+      currentLimitOrBalance: metrics.creditLimit,
+      currentUsagePercent: metrics.usagePercent,
+      projectedUsagePercent,
+      fitsLimit,
+      fitsComfortably,
+      isSharedSavings: false,
+      savingsAnnualRatePercent: 0,
+      billingDay: account.billing_day,
+      statusMessage,
+    };
+  }
+
+  if (account.type === 'savings') {
+    const currentBal = Math.max(0, account.current_balance || 0);
+    const fitsLimit = cleanPrincipal <= currentBal;
+    const remaining = Math.max(0, currentBal - cleanPrincipal);
+    const pctUsed =
+      currentBal > 0 ? Math.min(100, Math.round((cleanPrincipal / currentBal) * 100)) : 100;
+    const isShared = Boolean(account.is_shared);
+
+    let statusMessage = '';
+    if (!fitsLimit) {
+      statusMessage = `Supera el saldo actual de ${account.name} (${formatCLP(currentBal)}).`;
+    } else if (isShared) {
+      statusMessage = `Cuenta compartida en pareja: quedarían ${formatCLP(remaining)}. Considera si corresponde reponer cuotas solo desde tu parte.`;
+    } else {
+      statusMessage = `Saldo suficiente: quedarían ${formatCLP(remaining)} en ${account.name} (${pctUsed}% utilizado).`;
+    }
+
+    return {
+      accountId: account.id,
+      accountName: account.name,
+      accountType: 'savings',
+      currentAvailable: currentBal,
+      currentLimitOrBalance: currentBal,
+      currentUsagePercent: 0,
+      projectedUsagePercent: pctUsed,
+      fitsLimit,
+      fitsComfortably: fitsLimit && pctUsed <= 80,
+      isSharedSavings: isShared,
+      savingsAnnualRatePercent: Number(account.interest_rate_annual || 0),
+      billingDay: null,
+      statusMessage,
+    };
+  }
+
+  // Cuenta Vista / Corriente
+  const baseInMonth =
+    monthlyCheckingBalance !== undefined && monthlyCheckingBalance !== null
+      ? monthlyCheckingBalance
+      : account.current_balance || 0;
+  const spentInMonth = variableExpenses
+    .filter(
+      (e) =>
+        (e.period || e.date?.slice(0, 7)) === period &&
+        e.account_id === account.id
+    )
+    .reduce((sum, e) => sum + e.amount, 0);
+  const currentAvailable = Math.max(0, baseInMonth - spentInMonth);
+  const fitsLimit = cleanPrincipal <= currentAvailable;
+  const remaining = Math.max(0, currentAvailable - cleanPrincipal);
+  const pctUsed =
+    currentAvailable > 0
+      ? Math.min(100, Math.round((cleanPrincipal / currentAvailable) * 100))
+      : 100;
+
+  return {
+    accountId: account.id,
+    accountName: account.name,
+    accountType: 'checking',
+    currentAvailable,
+    currentLimitOrBalance: baseInMonth,
+    currentUsagePercent: 0,
+    projectedUsagePercent: pctUsed,
+    fitsLimit,
+    fitsComfortably: fitsLimit && pctUsed <= 85,
+    isSharedSavings: false,
+    savingsAnnualRatePercent: 0,
+    billingDay: null,
+    statusMessage: fitsLimit
+      ? `Disponible en ${formatPeriodShort(period)}: quedarían ${formatCLP(remaining)} libres en esta cuenta.`
+      : `El monto (${formatCLP(cleanPrincipal)}) excede el disponible de ${formatPeriodShort(period)} (${formatCLP(currentAvailable)}).`,
+  };
+}
+
+

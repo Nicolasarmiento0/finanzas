@@ -11,9 +11,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useResponsive } from '@/hooks/useResponsive';
-import { FinanzAIAssistantModal } from '@/components/finance/FinanzAIAssistantModal';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -133,9 +131,6 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     </Pressable>
                   );
                 })}
-
-                {/* Acceso Directo al Asistente Cuantitativo */}
-                <FinanzAITriggerButton variant="sidebar" />
               </View>
 
               {/* Pie del Sidebar: Tema, Modo Privado y Cerrar sesión */}
@@ -167,9 +162,6 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
 
         {/* Área de Contenido Principal */}
         <View style={styles.desktopContent}>{children}</View>
-
-        {/* Modal Universal Asistente Rápido FinanzAI */}
-        <FinanzAIAssistantModal />
       </View>
     );
   }
@@ -178,12 +170,6 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   return (
     <View style={styles.mobileRoot}>
       <View style={styles.mobileContent}>{children}</View>
-
-      {/* Botón Flotante Global Asistente FinanzAI */}
-      <FinanzAITriggerButton variant="fab" />
-
-      {/* Modal Universal Asistente Rápido FinanzAI */}
-      <FinanzAIAssistantModal />
 
       <View
         style={[

@@ -142,22 +142,6 @@ CREATE TABLE IF NOT EXISTS future_purchases (
 CREATE INDEX IF NOT EXISTS idx_future_purchases_user_id ON future_purchases(user_id);
 CREATE INDEX IF NOT EXISTS idx_future_purchases_status ON future_purchases(user_id, status);
 
--- Tabla de historial conversacional de FinanzAI (Fase 3: Persistencia multi-dispositivo en D1)
-CREATE TABLE IF NOT EXISTS finanzai_messages (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-  content TEXT NOT NULL,
-  source TEXT NOT NULL DEFAULT 'local',
-  structured_json TEXT,
-  slots_json TEXT,
-  period TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS idx_finanzai_messages_user_created ON finanzai_messages(user_id, created_at);
-
 -- Tabla de saldos iniciales mensuales por cuenta corriente/vista (Cuentas & Variables)
 CREATE TABLE IF NOT EXISTS monthly_checking_balances (
   id TEXT PRIMARY KEY,
@@ -174,5 +158,52 @@ CREATE TABLE IF NOT EXISTS monthly_checking_balances (
 
 CREATE INDEX IF NOT EXISTS idx_monthly_checking_balances_user_period
   ON monthly_checking_balances(user_id, period);
+
+-- Tabla de Proyectos y Vacaciones (financiamiento en cuotas con o sin interés por cuenta origen)
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'vacaciones' CHECK (category IN ('vacaciones', 'remodelacion', 'evento', 'vehiculo', 'salud', 'educacion', 'otros')),
+  total_amount INTEGER NOT NULL DEFAULT 0,
+  start_period TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'planning' CHECK (status IN ('planning', 'active', 'completed')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);
+
+CREATE TABLE IF NOT EXISTS project_tranches (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  account_id TEXT,
+  account_type_snapshot TEXT NOT NULL CHECK (account_type_snapshot IN ('checking', 'credit_card', 'savings')),
+  principal_amount INTEGER NOT NULL DEFAULT 0,
+  installments_count INTEGER NOT NULL DEFAULT 1,
+  interest_mode TEXT NOT NULL DEFAULT 'none' CHECK (interest_mode IN ('none', 'card_reference', 'savings_yield', 'custom', 'bank_quota')),
+  monthly_interest_rate REAL NOT NULL DEFAULT 0,
+  include_ite INTEGER NOT NULL DEFAULT 0,
+  monthly_installment INTEGER NOT NULL DEFAULT 0,
+  total_with_interest INTEGER NOT NULL DEFAULT 0,
+  start_period TEXT NOT NULL,
+  paid_installments INTEGER NOT NULL DEFAULT 0,
+  apply_to_finances INTEGER NOT NULL DEFAULT 0,
+  linked_recurring_item_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL,
+  FOREIGN KEY (linked_recurring_item_id) REFERENCES recurring_items(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_tranches_project_id ON project_tranches(project_id);
+CREATE INDEX IF NOT EXISTS idx_project_tranches_user_id ON project_tranches(user_id);
+
 
 

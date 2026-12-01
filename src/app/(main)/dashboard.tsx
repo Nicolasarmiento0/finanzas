@@ -9,8 +9,10 @@ import {
 import { useRouter } from 'expo-router';
 import {
   CheckSquare,
+  ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   CreditCard,
   Landmark,
   LayoutGrid,
@@ -24,6 +26,7 @@ import { CreditCardsSection } from '@/components/finance/CreditCardsSection';
 import { ExecutiveSummarySection } from '@/components/finance/ExecutiveSummarySection';
 import { FixedItemsSection } from '@/components/finance/FixedItemsSection';
 import { FuturePurchasesSection } from '@/components/finance/FuturePurchasesSection';
+import { ProjectsSection } from '@/components/finance/ProjectsSection';
 import { SavingsForecastSection } from '@/components/finance/SavingsForecastSection';
 import { WalletSection } from '@/components/finance/WalletSection';
 import {
@@ -34,11 +37,9 @@ import {
   FintechProfileIcon,
 } from '@/components/ui/AmbientHeroCard';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import { FinanzAITriggerButton } from '@/components/ui/FinanzAITriggerButton';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
-import { useFinanzAI } from '@/context/FinanzAIContext';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -49,12 +50,18 @@ import {
   CreateAccountInput,
   createFuturePurchase,
   CreateFuturePurchaseInput,
+  createProject,
+  CreateProjectInput,
+  createProjectTranche,
+  CreateProjectTrancheInput,
   createRecurringItem,
   CreateRecurringItemInput,
   createVariableExpense,
   CreateVariableExpenseInput,
   deleteAccount,
   deleteFuturePurchase,
+  deleteProject,
+  deleteProjectTranche,
   deleteRecurringItem,
   deleteVariableExpense,
   FuturePurchase,
@@ -63,10 +70,12 @@ import {
   getFuturePurchases,
   getMonthlyCheckingBalances,
   getMonthlyPayments,
+  getProjects,
   getRecurringItems,
   getVariableExpenses,
   MonthlyCheckingBalance,
   MonthlyPayment,
+  Project,
   RecurringItem,
   removeRecurringSubItem,
   toggleMonthlyPayment,
@@ -74,6 +83,10 @@ import {
   UpdateAccountInput,
   updateFuturePurchase,
   UpdateFuturePurchaseInput,
+  updateProject,
+  UpdateProjectInput,
+  updateProjectTranche,
+  UpdateProjectTrancheInput,
   updateRecurringItem,
   UpdateRecurringItemInput,
   updateVariableExpense,
@@ -96,44 +109,50 @@ import {
 import { generateFinancialIntelligence } from '@/lib/intelligence';
 import { AppTheme } from '@/theme/tokens';
 
-type DashboardTab = 'summary' | 'wallet' | 'fixed' | 'cards' | 'savings' | 'future_purchases';
+type DashboardTab =
+  | 'summary'
+  | 'wallet'
+  | 'fixed'
+  | 'cards'
+  | 'savings'
+  | 'future_purchases'
+  | 'projects';
 
 const DASHBOARD_TABS = [
   {
     id: 'summary',
     icon: LayoutGrid,
-    labelDesktop: 'Resumen Ejecutivo',
-    labelMobile: 'Resumen',
+    label: 'Resumen',
   },
   {
     id: 'wallet',
     icon: Wallet,
-    labelDesktop: 'Cuentas & Variables',
-    labelMobile: 'Billetera',
+    label: 'Cuentas & Variables',
   },
   {
     id: 'fixed',
     icon: CheckSquare,
-    labelDesktop: 'Gastos e Ingresos Fijos',
-    labelMobile: 'Gastos Fijos',
+    label: 'Gastos Fijos',
   },
   {
     id: 'cards',
     icon: CreditCard,
-    labelDesktop: 'Tarjetas y Cupos',
-    labelMobile: 'Tarjetas',
+    label: 'Tarjetas',
   },
   {
     id: 'savings',
     icon: PiggyBank,
-    labelDesktop: 'Ahorro y Pronóstico',
-    labelMobile: 'Ahorro',
+    label: 'Ahorro',
   },
   {
     id: 'future_purchases',
     icon: ShoppingBag,
-    labelDesktop: 'Compras Futuras',
-    labelMobile: 'Compras Futuras',
+    label: 'Compras Futuras',
+  },
+  {
+    id: 'projects',
+    icon: Compass,
+    label: 'Proyectos',
   },
 ] as const;
 
@@ -143,12 +162,6 @@ export default function DashboardScreen() {
   const { isPrivacyEnabled } = usePrivacy();
   const { theme } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const {
-    syncFinancialData,
-    mutationVersion,
-    requestedTab,
-    clearRequestedTab,
-  } = useFinanzAI();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -162,13 +175,73 @@ export default function DashboardScreen() {
   const [payments, setPayments] = useState<MonthlyPayment[]>([]);
   const [variableExpenses, setVariableExpenses] = useState<VariableExpense[]>([]);
   const [futurePurchases, setFuturePurchases] = useState<FuturePurchase[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [monthlyCheckingBalances, setMonthlyCheckingBalances] = useState<
     MonthlyCheckingBalance[]
   >([]);
 
   const mainScrollRef = useRef<ScrollView>(null);
   const futurePurchasesTopYRef = useRef<number>(0);
-  const lastMutationVersionRef = useRef<number>(0);
+  const topNavScrollRef = useRef<ScrollView>(null);
+  const topNavViewportWidthRef = useRef<number>(0);
+  const topNavContentWidthRef = useRef<number>(0);
+  const topNavScrollXRef = useRef<number>(0);
+  const topNavTabLayoutsRef = useRef<Record<string, { x: number; width: number }>>({});
+  const [topNavScrollState, setTopNavScrollState] = useState({
+    overflowing: false,
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
+
+  const updateTopNavScrollState = useCallback(() => {
+    const viewportW = topNavViewportWidthRef.current;
+    const contentW = topNavContentWidthRef.current;
+    const scrollX = topNavScrollXRef.current;
+    if (viewportW <= 0 || contentW <= 0) return;
+
+    const overflowing = contentW > viewportW + 4;
+    const canScrollLeft = overflowing && scrollX > 6;
+    const canScrollRight = overflowing && scrollX + viewportW < contentW - 6;
+
+    setTopNavScrollState((prev) =>
+      prev.overflowing === overflowing &&
+      prev.canScrollLeft === canScrollLeft &&
+      prev.canScrollRight === canScrollRight
+        ? prev
+        : { overflowing, canScrollLeft, canScrollRight }
+    );
+  }, []);
+
+  const nudgeTopNavScroll = useCallback((direction: -1 | 1) => {
+    const step = Math.max(150, topNavViewportWidthRef.current * 0.65);
+    const maxOffset = Math.max(
+      0,
+      topNavContentWidthRef.current - topNavViewportWidthRef.current
+    );
+    const nextX = Math.min(
+      maxOffset,
+      Math.max(0, topNavScrollXRef.current + direction * step)
+    );
+    topNavScrollRef.current?.scrollTo({ x: nextX, animated: true });
+  }, []);
+
+  const handleSelectTab = useCallback((tab: DashboardTab) => {
+    setActiveTab(tab);
+    mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, []);
+
+  useEffect(() => {
+    const layout = topNavTabLayoutsRef.current[activeTab];
+    const viewportW = topNavViewportWidthRef.current;
+    const contentW = topNavContentWidthRef.current;
+    if (!layout || viewportW <= 0 || contentW <= viewportW + 4) return;
+    const maxOffset = Math.max(0, contentW - viewportW);
+    const centeredX = Math.min(
+      maxOffset,
+      Math.max(0, layout.x - (viewportW - layout.width) / 2)
+    );
+    topNavScrollRef.current?.scrollTo({ x: centeredX, animated: true });
+  }, [activeTab]);
 
   const handleScrollToCardsEdit = useCallback(() => {
     mainScrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -180,21 +253,30 @@ export default function DashboardScreen() {
   }, []);
 
   const loadAllData = useCallback(async () => {
-    const [accList, recList, payList, varList, fpList, checkingBalList] =
-      await Promise.all([
-        getAccounts(),
-        getRecurringItems(),
-        getMonthlyPayments(),
-        getVariableExpenses(),
-        getFuturePurchases(),
-        getMonthlyCheckingBalances().catch(() => []),
-      ]);
+    const [
+      accList,
+      recList,
+      payList,
+      varList,
+      fpList,
+      checkingBalList,
+      projectsList,
+    ] = await Promise.all([
+      getAccounts(),
+      getRecurringItems(),
+      getMonthlyPayments(),
+      getVariableExpenses(),
+      getFuturePurchases(),
+      getMonthlyCheckingBalances().catch(() => []),
+      getProjects().catch(() => []),
+    ]);
     setAccounts(accList);
     setRecurringItems(recList);
     setPayments(payList);
     setVariableExpenses(varList);
     setFuturePurchases(fpList);
     setMonthlyCheckingBalances(checkingBalList);
+    setProjects(projectsList);
   }, []);
 
   useEffect(() => {
@@ -218,34 +300,6 @@ export default function DashboardScreen() {
       active = false;
     };
   }, [router, loadAllData]);
-
-  // Sincronizar datos financieros en tiempo real con el Asistente FinanzAI
-  useEffect(() => {
-    syncFinancialData({
-      accounts,
-      recurringItems,
-      payments,
-      variableExpenses,
-      futurePurchases,
-      period,
-    });
-  }, [accounts, recurringItems, payments, variableExpenses, futurePurchases, period, syncFinancialData]);
-
-  // Recargar datos del Dashboard cuando FinanzAI ejecuta una Action Card (gasto, wishlist, pago)
-  useEffect(() => {
-    if (mutationVersion > lastMutationVersionRef.current) {
-      lastMutationVersionRef.current = mutationVersion;
-      loadAllData();
-    }
-  }, [mutationVersion, loadAllData]);
-
-  // Cambiar a la pestaña solicitada desde una Action Card de navegación de FinanzAI
-  useEffect(() => {
-    if (requestedTab) {
-      setActiveTab(requestedTab);
-      clearRequestedTab();
-    }
-  }, [requestedTab, clearRequestedTab]);
 
   // Cargar plantilla inicial basada en el Excel y el Motor de Ahorro Dual
   const handleSeedExcelTemplate = async () => {
@@ -544,6 +598,50 @@ export default function DashboardScreen() {
     await loadAllData();
   };
 
+  const handleCreateProject = async (input: CreateProjectInput) => {
+    await createProject(input);
+    await loadAllData();
+  };
+
+  const handleUpdateProject = async (id: string, input: UpdateProjectInput) => {
+    await updateProject(id, input);
+    await loadAllData();
+  };
+
+  const handleDeleteProject = async (
+    id: string,
+    options?: { deleteLinked?: boolean }
+  ) => {
+    await deleteProject(id, options);
+    await loadAllData();
+  };
+
+  const handleCreateProjectTranche = async (
+    projectId: string,
+    input: CreateProjectTrancheInput
+  ) => {
+    await createProjectTranche(projectId, input);
+    await loadAllData();
+  };
+
+  const handleUpdateProjectTranche = async (
+    projectId: string,
+    trancheId: string,
+    input: UpdateProjectTrancheInput
+  ) => {
+    await updateProjectTranche(projectId, trancheId, input);
+    await loadAllData();
+  };
+
+  const handleDeleteProjectTranche = async (
+    projectId: string,
+    trancheId: string,
+    options?: { deleteLinked?: boolean }
+  ) => {
+    await deleteProjectTranche(projectId, trancheId, options);
+    await loadAllData();
+  };
+
   const currentBasePeriod = getCurrentPeriod();
   const isCurrentPeriod = period === currentBasePeriod;
 
@@ -673,8 +771,129 @@ export default function DashboardScreen() {
     );
   }
 
+  const unifiedTopNavBar = (
+    <View
+      style={[
+        styles.topNavWrapper,
+        isDesktop ? styles.topNavWrapperDesktop : styles.topNavWrapperMobile,
+      ]}
+    >
+      <View style={styles.topNavInner}>
+        <View style={styles.topNavRail}>
+          {topNavScrollState.overflowing && topNavScrollState.canScrollLeft ? (
+            <Pressable
+              onPress={() => nudgeTopNavScroll(-1)}
+              hitSlop={8}
+              accessibilityLabel="Desplazar pestañas a la izquierda"
+              style={({ pressed }) => [
+                styles.topNavArrowBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronLeft
+                size={15}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
+            </Pressable>
+          ) : null}
+
+          <ScrollView
+            ref={topNavScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onLayout={(e) => {
+              topNavViewportWidthRef.current = e.nativeEvent.layout.width;
+              updateTopNavScrollState();
+            }}
+            onContentSizeChange={(contentWidth) => {
+              topNavContentWidthRef.current = contentWidth;
+              updateTopNavScrollState();
+            }}
+            onScroll={(e) => {
+              topNavScrollXRef.current = e.nativeEvent.contentOffset.x;
+              updateTopNavScrollState();
+            }}
+            contentContainerStyle={[
+              styles.topNavScrollContent,
+              !topNavScrollState.overflowing && styles.topNavScrollCentered,
+            ]}
+          >
+            {DASHBOARD_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              const TabIcon = tab.icon;
+              return (
+                <Pressable
+                  key={tab.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isActive }}
+                  onLayout={(e) => {
+                    topNavTabLayoutsRef.current[tab.id] = {
+                      x: e.nativeEvent.layout.x,
+                      width: e.nativeEvent.layout.width,
+                    };
+                  }}
+                  onPress={() => handleSelectTab(tab.id)}
+                  style={({ pressed }) => [
+                    styles.topNavItem,
+                    !topNavScrollState.overflowing && styles.topNavItemExpand,
+                    isActive && styles.topNavItemActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <TabIcon
+                    size={14}
+                    color={
+                      isActive
+                        ? theme.colors.voltText
+                        : theme.colors.textSecondary
+                    }
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.topNavItemText,
+                      isActive && styles.topNavItemTextActive,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {topNavScrollState.overflowing && topNavScrollState.canScrollRight ? (
+            <Pressable
+              onPress={() => nudgeTopNavScroll(1)}
+              hitSlop={8}
+              accessibilityLabel="Desplazar pestañas a la derecha"
+              style={({ pressed }) => [
+                styles.topNavArrowBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronRight
+                size={15}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+
   return (
-    <ScreenContainer scrollRef={mainScrollRef} centered={false} maxWidth={740}>
+    <ScreenContainer
+      scrollRef={mainScrollRef}
+      stickyHeader={unifiedTopNavBar}
+      centered={false}
+      maxWidth={740}
+    >
       <View style={styles.pageStack}>
         {/* Tarjeta Superior Ambiental de Cabecera y Resumen Ejecutivo */}
         <AmbientHeroCard
@@ -721,7 +940,7 @@ export default function DashboardScreen() {
               id: 'goals',
               label: 'Metas',
               icon: <FintechGoalsIcon active={activeTab === 'future_purchases'} />,
-              onPress: () => setActiveTab('future_purchases'),
+              onPress: () => handleSelectTab('future_purchases'),
               active: activeTab === 'future_purchases',
             },
             {
@@ -766,9 +985,6 @@ export default function DashboardScreen() {
 
                 {/* Modo Privado / Ocultar Montos */}
                 <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
-
-                {/* Asistente FinanzAI */}
-                <FinanzAITriggerButton variant="inline" label="FinanzAI" />
               </ScrollView>
 
               {/* Composición Consolidada de Deudas del Periodo */}
@@ -858,7 +1074,7 @@ export default function DashboardScreen() {
                 </View>
               ) : null}
 
-              {/* FinanzAI Intelligence Engine Executive Banner */}
+              {/* Diagnóstico Financiero Executive Banner */}
               {topInsight ? (
                 <Pressable
                   onPress={() =>
@@ -897,7 +1113,7 @@ export default function DashboardScreen() {
                     <View style={styles.intelligenceTextCol}>
                       <View style={styles.intelligenceMetaRow}>
                         <Text style={styles.intelligenceEyebrow}>
-                          FINANZAI DIAGNÓSTICO
+                          DIAGNÓSTICO FINANCIERO
                         </Text>
                         <View style={styles.intelligenceScorePill}>
                           <Text style={styles.intelligenceScorePillText}>
@@ -936,91 +1152,6 @@ export default function DashboardScreen() {
           }
         />
 
-        {/* Navegación Interna de Módulos (Horizontal en Desktop, Grilla Bento 3x2 en Móvil) */}
-        {isDesktop ? (
-          <View style={styles.moduleTabsBarShell}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.moduleTabsScrollContent}
-            >
-              {DASHBOARD_TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-                const TabIcon = tab.icon;
-                return (
-                  <Pressable
-                    key={tab.id}
-                    onPress={() => setActiveTab(tab.id)}
-                    style={[styles.moduleTab, isActive && styles.moduleTabActive]}
-                  >
-                    <TabIcon
-                      size={15}
-                      color={
-                        isActive ? theme.colors.voltText : theme.colors.textSecondary
-                      }
-                      strokeWidth={theme.icons.strokeWidth}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.moduleTabText,
-                        isActive && styles.moduleTabTextActive,
-                      ]}
-                    >
-                      {tab.labelDesktop}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : (
-          <View style={styles.moduleTabsGridShell}>
-            {[DASHBOARD_TABS.slice(0, 3), DASHBOARD_TABS.slice(3, 6)].map(
-              (row, rowIdx) => (
-                <View key={rowIdx} style={styles.moduleTabsGridRow}>
-                  {row.map((tab) => {
-                    const isActive = activeTab === tab.id;
-                    const TabIcon = tab.icon;
-                    return (
-                      <Pressable
-                        key={tab.id}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: isActive }}
-                        onPress={() => setActiveTab(tab.id)}
-                        style={({ pressed }) => [
-                          styles.moduleGridTile,
-                          isActive && styles.moduleGridTileActive,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <TabIcon
-                          size={20}
-                          color={
-                            isActive
-                              ? theme.colors.voltText
-                              : theme.colors.textSecondary
-                          }
-                          strokeWidth={theme.icons.strokeWidth}
-                        />
-                        <Text
-                          numberOfLines={2}
-                          style={[
-                            styles.moduleGridTileText,
-                            isActive && styles.moduleGridTileTextActive,
-                          ]}
-                        >
-                          {tab.labelMobile}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )
-            )}
-          </View>
-        )}
-
         {/* Contenido del Módulo Seleccionado */}
         {activeTab === 'summary' ? (
           <ExecutiveSummarySection
@@ -1030,7 +1161,7 @@ export default function DashboardScreen() {
             recurringItems={recurringItems}
             paidItemIdsInPeriod={paidItemIdsInPeriod}
             variableExpenses={variableExpenses}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={handleSelectTab}
           />
         ) : null}
 
@@ -1124,6 +1255,24 @@ export default function DashboardScreen() {
               onCreateRecurringItem={handleCreateRecurringItem}
             />
           </View>
+        ) : null}
+
+        {activeTab === 'projects' ? (
+          <ProjectsSection
+            period={period}
+            accounts={accounts}
+            recurringItems={recurringItems}
+            variableExpenses={variableExpenses}
+            payments={payments}
+            monthlyCheckingBalances={monthlyCheckingBalances}
+            projects={projects}
+            onCreateProject={handleCreateProject}
+            onUpdateProject={handleUpdateProject}
+            onDeleteProject={handleDeleteProject}
+            onCreateProjectTranche={handleCreateProjectTranche}
+            onUpdateProjectTranche={handleUpdateProjectTranche}
+            onDeleteProjectTranche={handleDeleteProjectTranche}
+          />
         ) : null}
       </View>
     </ScreenContainer>
@@ -1233,83 +1382,79 @@ const createStyles = (theme: AppTheme) => ({
     lineHeight: 17,
     ...theme.typography.body,
   },
-  moduleTabsBarShell: {
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
+  topNavWrapper: {
+    width: '100%' as const,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
     backgroundColor: theme.colors.shell,
-    padding: 5,
-    overflow: 'hidden' as const,
-    ...theme.shadows.card,
   },
-  moduleTabsScrollContent: {
+  topNavWrapperDesktop: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  topNavWrapperMobile: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  topNavInner: {
+    width: '100%' as const,
+    maxWidth: 1120,
+    alignSelf: 'center' as const,
+  },
+  topNavRail: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
-    flexGrow: 1,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    padding: 4,
+    gap: 2,
+    ...theme.shadows.card,
   },
-  moduleTab: {
+  topNavArrowBtn: {
+    width: 28,
+    height: 32,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: theme.colors.pillBg,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+  },
+  topNavScrollContent: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+  },
+  topNavScrollCentered: {
     flexGrow: 1,
+    justifyContent: 'center' as const,
+  },
+  topNavItem: {
     flexShrink: 0,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.md,
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 11,
+    borderRadius: theme.radius.pill,
   },
-  moduleTabActive: {
+  topNavItemExpand: {
+    flexGrow: 1,
+  },
+  topNavItemActive: {
     backgroundColor: theme.colors.voltBg,
   },
-  moduleTabText: {
+  topNavItemText: {
     color: theme.colors.textSecondary,
     fontSize: 12,
     ...theme.typography.bodySemiBold,
   },
-  moduleTabTextActive: {
-    color: theme.colors.voltText,
-    ...theme.typography.bodyBold,
-  },
-  moduleTabsGridShell: {
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.shell,
-    padding: 8,
-    gap: 8,
-    ...theme.shadows.card,
-  },
-  moduleTabsGridRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'stretch' as const,
-    gap: 8,
-  },
-  moduleGridTile: {
-    flex: 1,
-    minHeight: 68,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.surfaceTonal,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 6,
-  },
-  moduleGridTileActive: {
-    backgroundColor: theme.colors.voltBg,
-    borderColor: theme.colors.voltBg,
-  },
-  moduleGridTileText: {
-    color: theme.colors.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 14,
-    textAlign: 'center' as const,
-    ...theme.typography.bodySemiBold,
-  },
-  moduleGridTileTextActive: {
+  topNavItemTextActive: {
     color: theme.colors.voltText,
     ...theme.typography.bodyBold,
   },

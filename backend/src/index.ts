@@ -1,17 +1,9 @@
 import { Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { generateSessionToken, hashPassword, hashToken, verifyPassword } from './auth';
-import {
-  BackendConversationSlots,
-  clearFinanzAIHistory,
-  loadFinanzAIHistory,
-  runWorkersAIChatTurn,
-} from './finanzai';
 
 export type Bindings = {
   DB: D1Database;
-  AI?: Ai;
-  FINANZAI_MODEL?: string;
 };
 
 export type AccountType = 'checking' | 'credit_card' | 'savings' | 'loan';
@@ -156,6 +148,131 @@ async function ensureMonthlyCheckingBalancesTable(db: D1Database): Promise<void>
     .run();
 
   monthlyCheckingBalancesEnsured = true;
+}
+
+export type ProjectCategory =
+  | 'vacaciones'
+  | 'remodelacion'
+  | 'evento'
+  | 'vehiculo'
+  | 'salud'
+  | 'educacion'
+  | 'otros';
+export type ProjectStatus = 'planning' | 'active' | 'completed';
+export type ProjectInterestMode =
+  | 'none'
+  | 'card_reference'
+  | 'savings_yield'
+  | 'custom'
+  | 'bank_quota';
+export type ProjectAccountType = 'checking' | 'credit_card' | 'savings';
+
+export interface ProjectRow {
+  id: string;
+  user_id: string;
+  title: string;
+  category: ProjectCategory;
+  total_amount: number;
+  start_period: string;
+  status: ProjectStatus;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectTrancheRow {
+  id: string;
+  project_id: string;
+  user_id: string;
+  title: string;
+  account_id: string | null;
+  account_name?: string | null;
+  account_type_snapshot: ProjectAccountType;
+  principal_amount: number;
+  installments_count: number;
+  interest_mode: ProjectInterestMode;
+  monthly_interest_rate: number;
+  include_ite: number;
+  monthly_installment: number;
+  total_with_interest: number;
+  start_period: string;
+  paid_installments: number;
+  apply_to_finances: number;
+  linked_recurring_item_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+let projectsTablesEnsured = false;
+
+async function ensureProjectsTables(db: D1Database): Promise<void> {
+  if (projectsTablesEnsured) return;
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'vacaciones' CHECK (category IN ('vacaciones', 'remodelacion', 'evento', 'vehiculo', 'salud', 'educacion', 'otros')),
+        total_amount INTEGER NOT NULL DEFAULT 0,
+        start_period TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'planning' CHECK (status IN ('planning', 'active', 'completed')),
+        notes TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id)`)
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS project_tranches (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        account_id TEXT,
+        account_type_snapshot TEXT NOT NULL CHECK (account_type_snapshot IN ('checking', 'credit_card', 'savings')),
+        principal_amount INTEGER NOT NULL DEFAULT 0,
+        installments_count INTEGER NOT NULL DEFAULT 1,
+        interest_mode TEXT NOT NULL DEFAULT 'none' CHECK (interest_mode IN ('none', 'card_reference', 'savings_yield', 'custom', 'bank_quota')),
+        monthly_interest_rate REAL NOT NULL DEFAULT 0,
+        include_ite INTEGER NOT NULL DEFAULT 0,
+        monthly_installment INTEGER NOT NULL DEFAULT 0,
+        total_with_interest INTEGER NOT NULL DEFAULT 0,
+        start_period TEXT NOT NULL,
+        paid_installments INTEGER NOT NULL DEFAULT 0,
+        apply_to_finances INTEGER NOT NULL DEFAULT 0,
+        linked_recurring_item_id TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL,
+        FOREIGN KEY (linked_recurring_item_id) REFERENCES recurring_items(id) ON DELETE SET NULL
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_project_tranches_project_id ON project_tranches(project_id)`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_project_tranches_user_id ON project_tranches(user_id)`
+    )
+    .run();
+
+  projectsTablesEnsured = true;
 }
 
 export interface FuturePurchaseRow {
@@ -2089,73 +2206,864 @@ app.delete('/future-purchases/:id', async (c) => {
 });
 
 // ============================================================================
-// FINANZAI CHAT CONVERSACIONAL (Workers AI + Herramientas Deterministas + D1)
+// MÓDULO DE PROYECTOS Y VACACIONES (/projects & /projects/:id/tranches)
 // ============================================================================
 
-app.get('/finanzai/history', async (c) => {
+const VALID_PROJECT_CATEGORIES: ProjectCategory[] = [
+  'vacaciones',
+  'remodelacion',
+  'evento',
+  'vehiculo',
+  'salud',
+  'educacion',
+  'otros',
+];
+const VALID_PROJECT_STATUSES: ProjectStatus[] = ['planning', 'active', 'completed'];
+const VALID_PROJECT_INTEREST_MODES: ProjectInterestMode[] = [
+  'none',
+  'card_reference',
+  'savings_yield',
+  'custom',
+  'bank_quota',
+];
+const VALID_PROJECT_ACCOUNT_TYPES: ProjectAccountType[] = [
+  'checking',
+  'credit_card',
+  'savings',
+];
+
+interface ProjectTranchePayload {
+  title?: string;
+  account_id?: string | null;
+  account_type_snapshot?: ProjectAccountType;
+  principal_amount?: number;
+  installments_count?: number;
+  interest_mode?: ProjectInterestMode;
+  monthly_interest_rate?: number;
+  include_ite?: boolean | number;
+  monthly_installment?: number;
+  total_with_interest?: number;
+  start_period?: string;
+  paid_installments?: number;
+  apply_to_finances?: boolean | number;
+  deduct_source_balance?: boolean;
+  create_repayment_recurring?: boolean;
+}
+
+function shiftProjectPeriodYM(period: string, deltaMonths: number): string {
+  const [y, m] = period.split('-').map(Number);
+  if (!y || !m) return period;
+  const totalMonths = y * 12 + (m - 1) + deltaMonths;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
+}
+
+function mapProjectCategoryToExpenseCategory(category: string): string {
+  if (category === 'vacaciones' || category === 'evento') return 'entretenimiento';
+  if (category === 'vehiculo') return 'transporte';
+  if (category === 'educacion') return 'educacion';
+  return 'general';
+}
+
+function calculateBackendTrancheMetrics(params: {
+  principalAmount: number;
+  installmentsCount: number;
+  interestMode: ProjectInterestMode;
+  monthlyInterestRate: number;
+  includeIte: boolean;
+  explicitMonthlyInstallment?: number;
+}): { monthlyInstallment: number; totalWithInterest: number } {
+  const P = Math.max(0, Math.round(params.principalAmount));
+  const N = Math.max(1, Math.min(60, Math.round(params.installmentsCount)));
+  const iteRate = params.includeIte ? Math.min(0.008, N * 0.00066) : 0;
+  const principalWithIte = Math.round(P * (1 + iteRate));
+
+  if (
+    params.interestMode === 'bank_quota' &&
+    params.explicitMonthlyInstallment &&
+    params.explicitMonthlyInstallment > 0
+  ) {
+    const quota = Math.round(params.explicitMonthlyInstallment);
+    return {
+      monthlyInstallment: quota,
+      totalWithInterest: Math.max(P, quota * N),
+    };
+  }
+
+  const r =
+    params.interestMode === 'none'
+      ? 0
+      : Math.max(0, Number(params.monthlyInterestRate || 0)) / 100;
+
+  if (r <= 0 || principalWithIte <= 0) {
+    const quota = N > 0 ? Math.round(principalWithIte / N) : principalWithIte;
+    return {
+      monthlyInstallment: quota,
+      totalWithInterest: principalWithIte,
+    };
+  }
+
+  const factor = Math.pow(1 + r, -N);
+  const rawQuota = (principalWithIte * r) / (1 - factor);
+  const monthlyInstallment = Math.round(rawQuota);
+  let remaining = principalWithIte;
+  let totalWithInterest = 0;
+
+  for (let k = 1; k <= N; k++) {
+    const interestPart = Math.round(remaining * r);
+    if (k === N) {
+      totalWithInterest += remaining + interestPart;
+      remaining = 0;
+    } else {
+      const principalPart = Math.max(0, Math.min(remaining, monthlyInstallment - interestPart));
+      totalWithInterest += principalPart + interestPart;
+      remaining = Math.max(0, remaining - principalPart);
+    }
+  }
+
+  return {
+    monthlyInstallment,
+    totalWithInterest: Math.max(principalWithIte, totalWithInterest),
+  };
+}
+
+async function createAndMaybeApplyProjectTranche(
+  db: D1Database,
+  userId: string,
+  projectId: string,
+  projectTitle: string,
+  projectCategory: string,
+  defaultStartPeriod: string,
+  payload: ProjectTranchePayload
+): Promise<ProjectTrancheRow> {
+  const trancheId = crypto.randomUUID();
+  const title = payload.title?.trim() || projectTitle;
+  const rawAccountId = payload.account_id?.trim() || null;
+
+  let resolvedAccount: {
+    id: string;
+    name: string;
+    type: AccountType;
+    current_balance: number;
+  } | null = null;
+
+  if (rawAccountId) {
+    resolvedAccount = await db
+      .prepare(
+        `SELECT id, name, type, current_balance
+         FROM accounts
+         WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
+      )
+      .bind(rawAccountId, userId, userId)
+      .first<{
+        id: string;
+        name: string;
+        type: AccountType;
+        current_balance: number;
+      }>();
+  }
+
+  let accountTypeSnapshot: ProjectAccountType = 'checking';
+  if (
+    resolvedAccount &&
+    VALID_PROJECT_ACCOUNT_TYPES.includes(resolvedAccount.type as ProjectAccountType)
+  ) {
+    accountTypeSnapshot = resolvedAccount.type as ProjectAccountType;
+  } else if (
+    payload.account_type_snapshot &&
+    VALID_PROJECT_ACCOUNT_TYPES.includes(payload.account_type_snapshot)
+  ) {
+    accountTypeSnapshot = payload.account_type_snapshot;
+  }
+
+  const principalAmount = Math.max(0, Math.round(Number(payload.principal_amount || 0)));
+  const installmentsCount = Math.max(
+    1,
+    Math.min(60, Math.round(Number(payload.installments_count || 1)))
+  );
+  const interestMode: ProjectInterestMode =
+    payload.interest_mode && VALID_PROJECT_INTEREST_MODES.includes(payload.interest_mode)
+      ? payload.interest_mode
+      : 'none';
+  const monthlyInterestRate =
+    interestMode === 'none'
+      ? 0
+      : Math.max(0, Number(payload.monthly_interest_rate || 0));
+  const includeIte = Boolean(payload.include_ite);
+  const startPeriod =
+    payload.start_period && /^\d{4}-\d{2}$/.test(payload.start_period.trim())
+      ? payload.start_period.trim()
+      : defaultStartPeriod;
+
+  const computed = calculateBackendTrancheMetrics({
+    principalAmount,
+    installmentsCount,
+    interestMode,
+    monthlyInterestRate,
+    includeIte,
+    explicitMonthlyInstallment: payload.monthly_installment,
+  });
+
+  const monthlyInstallment =
+    payload.monthly_installment && payload.monthly_installment > 0 && interestMode === 'bank_quota'
+      ? Math.round(payload.monthly_installment)
+      : computed.monthlyInstallment;
+  const totalWithInterest =
+    payload.total_with_interest && payload.total_with_interest > 0 && interestMode === 'bank_quota'
+      ? Math.round(payload.total_with_interest)
+      : computed.totalWithInterest;
+
+  const paidInstallments = Math.max(
+    0,
+    Math.min(installmentsCount, Math.round(Number(payload.paid_installments || 0)))
+  );
+  const applyToFinances = Boolean(payload.apply_to_finances) && Boolean(resolvedAccount);
+  let linkedRecurringItemId: string | null = null;
+
+  if (applyToFinances && resolvedAccount && principalAmount > 0) {
+    const expenseCat = mapProjectCategoryToExpenseCategory(projectCategory);
+    const endPeriod =
+      installmentsCount <= 1
+        ? startPeriod
+        : shiftProjectPeriodYM(startPeriod, installmentsCount - 1);
+
+    if (accountTypeSnapshot === 'credit_card') {
+      await ensureRecurringInstallmentColumns(db);
+      const recId = crypto.randomUUID();
+      const recTitle =
+        title.toLowerCase() === projectTitle.toLowerCase()
+          ? projectTitle
+          : `${projectTitle} · ${title}`;
+      await db
+        .prepare(
+          `INSERT INTO recurring_items (
+            id, user_id, account_id, title, amount, type, category,
+            start_date, end_date, installments_count, total_purchase_amount, is_active
+          ) VALUES (?, ?, ?, ?, ?, 'expense', ?, ?, ?, ?, ?, 1)`
+        )
+        .bind(
+          recId,
+          userId,
+          resolvedAccount.id,
+          recTitle,
+          monthlyInstallment,
+          expenseCat,
+          startPeriod,
+          endPeriod,
+          installmentsCount,
+          totalWithInterest
+        )
+        .run();
+      linkedRecurringItemId = recId;
+    } else if (accountTypeSnapshot === 'savings') {
+      if (payload.deduct_source_balance !== false) {
+        await db
+          .prepare(
+            `UPDATE accounts
+             SET current_balance = MAX(0, current_balance - ?),
+                 updated_at = datetime('now')
+             WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
+          )
+          .bind(principalAmount, resolvedAccount.id, userId, userId)
+          .run();
+      }
+      if (payload.create_repayment_recurring) {
+        await ensureRecurringInstallmentColumns(db);
+        const recId = crypto.randomUUID();
+        const recTitle = `Reposición ${projectTitle}${title !== projectTitle ? ` · ${title}` : ''}`;
+        await db
+          .prepare(
+            `INSERT INTO recurring_items (
+              id, user_id, account_id, title, amount, type, category,
+              start_date, end_date, installments_count, total_purchase_amount, is_active
+            ) VALUES (?, ?, ?, ?, ?, 'expense', 'general', ?, ?, ?, ?, 1)`
+          )
+          .bind(
+            recId,
+            userId,
+            resolvedAccount.id,
+            recTitle,
+            monthlyInstallment,
+            startPeriod,
+            endPeriod,
+            installmentsCount,
+            totalWithInterest
+          )
+          .run();
+        linkedRecurringItemId = recId;
+      }
+    } else if (accountTypeSnapshot === 'checking') {
+      if (payload.deduct_source_balance !== false) {
+        const varId = crypto.randomUUID();
+        const varTitle = `Proyecto: ${projectTitle}${title !== projectTitle ? ` · ${title}` : ''}`;
+        await db
+          .prepare(
+            `INSERT INTO variable_expenses (id, user_id, account_id, title, amount, category, period, date, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            varId,
+            userId,
+            resolvedAccount.id,
+            varTitle,
+            principalAmount,
+            expenseCat,
+            startPeriod,
+            `${startPeriod}-01`,
+            `Financiamiento de proyecto dividido en ${installmentsCount} cuota(s)`
+          )
+          .run();
+      }
+      if (payload.create_repayment_recurring) {
+        await ensureRecurringInstallmentColumns(db);
+        const recId = crypto.randomUUID();
+        const recTitle = `Cuota Proyecto: ${projectTitle}${title !== projectTitle ? ` · ${title}` : ''}`;
+        await db
+          .prepare(
+            `INSERT INTO recurring_items (
+              id, user_id, account_id, title, amount, type, category,
+              start_date, end_date, installments_count, total_purchase_amount, is_active
+            ) VALUES (?, ?, ?, ?, ?, 'expense', ?, ?, ?, ?, ?, 1)`
+          )
+          .bind(
+            recId,
+            userId,
+            resolvedAccount.id,
+            recTitle,
+            monthlyInstallment,
+            expenseCat,
+            startPeriod,
+            endPeriod,
+            installmentsCount,
+            totalWithInterest
+          )
+          .run();
+        linkedRecurringItemId = recId;
+      }
+    }
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO project_tranches (
+        id, project_id, user_id, title, account_id, account_type_snapshot,
+        principal_amount, installments_count, interest_mode, monthly_interest_rate,
+        include_ite, monthly_installment, total_with_interest, start_period,
+        paid_installments, apply_to_finances, linked_recurring_item_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      trancheId,
+      projectId,
+      userId,
+      title,
+      resolvedAccount?.id ?? null,
+      accountTypeSnapshot,
+      principalAmount,
+      installmentsCount,
+      interestMode,
+      monthlyInterestRate,
+      includeIte ? 1 : 0,
+      monthlyInstallment,
+      totalWithInterest,
+      startPeriod,
+      paidInstallments,
+      applyToFinances ? 1 : 0,
+      linkedRecurringItemId
+    )
+    .run();
+
+  const created = await db
+    .prepare(
+      `SELECT pt.*, a.name AS account_name
+       FROM project_tranches pt
+       LEFT JOIN accounts a ON a.id = pt.account_id
+       WHERE pt.id = ?`
+    )
+    .bind(trancheId)
+    .first<ProjectTrancheRow>();
+
+  if (!created) {
+    throw new Error('No se pudo crear el tramo del proyecto');
+  }
+
+  return created;
+}
+
+function serializeProjectTranche(row: ProjectTrancheRow) {
+  return {
+    ...row,
+    include_ite: Boolean(row.include_ite),
+    apply_to_finances: Boolean(row.apply_to_finances),
+  };
+}
+
+async function fetchProjectWithTranches(
+  db: D1Database,
+  projectId: string,
+  userId: string
+) {
+  const project = await db
+    .prepare(`SELECT * FROM projects WHERE id = ? AND user_id = ?`)
+    .bind(projectId, userId)
+    .first<ProjectRow>();
+  if (!project) return null;
+
+  const { results: trancheRows } = await db
+    .prepare(
+      `SELECT pt.*, a.name AS account_name
+       FROM project_tranches pt
+       LEFT JOIN accounts a ON a.id = pt.account_id
+       WHERE pt.project_id = ? AND pt.user_id = ?
+       ORDER BY pt.created_at ASC`
+    )
+    .bind(projectId, userId)
+    .all<ProjectTrancheRow>();
+
+  return {
+    ...project,
+    tranches: (trancheRows ?? []).map(serializeProjectTranche),
+  };
+}
+
+app.get('/projects', async (c) => {
   const user = await getAuthenticatedUser(c);
   if (!user) {
     return c.json({ error: 'No autorizado' }, 401);
   }
 
-  const data = await loadFinanzAIHistory(c.env.DB, user.id);
-  return c.json(data);
+  await ensureProjectsTables(c.env.DB);
+
+  const { results: projectRows } = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC`
+  )
+    .bind(user.id)
+    .all<ProjectRow>();
+
+  const list = projectRows ?? [];
+  if (list.length === 0) {
+    return c.json({ projects: [] });
+  }
+
+  const { results: trancheRows } = await c.env.DB.prepare(
+    `SELECT pt.*, a.name AS account_name
+     FROM project_tranches pt
+     LEFT JOIN accounts a ON a.id = pt.account_id
+     WHERE pt.user_id = ?
+     ORDER BY pt.created_at ASC`
+  )
+    .bind(user.id)
+    .all<ProjectTrancheRow>();
+
+  const byProject = new Map<string, ReturnType<typeof serializeProjectTranche>[]>();
+  for (const row of trancheRows ?? []) {
+    const arr = byProject.get(row.project_id) ?? [];
+    arr.push(serializeProjectTranche(row));
+    byProject.set(row.project_id, arr);
+  }
+
+  const enriched = list.map((proj) => ({
+    ...proj,
+    tranches: byProject.get(proj.id) ?? [],
+  }));
+
+  return c.json({ projects: enriched });
 });
 
-app.delete('/finanzai/history', async (c) => {
+app.post('/projects', async (c) => {
   const user = await getAuthenticatedUser(c);
   if (!user) {
     return c.json({ error: 'No autorizado' }, 401);
   }
 
-  await clearFinanzAIHistory(c.env.DB, user.id);
+  await ensureProjectsTables(c.env.DB);
+
+  const body = await c.req.json<{
+    title?: string;
+    category?: ProjectCategory;
+    total_amount?: number;
+    start_period?: string;
+    status?: ProjectStatus;
+    notes?: string | null;
+    tranches?: ProjectTranchePayload[];
+  }>();
+
+  const title = body.title?.trim();
+  if (!title) {
+    return c.json({ error: 'El nombre del proyecto es obligatorio' }, 400);
+  }
+
+  const category: ProjectCategory =
+    body.category && VALID_PROJECT_CATEGORIES.includes(body.category)
+      ? body.category
+      : 'vacaciones';
+  const startPeriod =
+    body.start_period && /^\d{4}-\d{2}$/.test(body.start_period.trim())
+      ? body.start_period.trim()
+      : new Date().toISOString().slice(0, 7);
+  const status: ProjectStatus =
+    body.status && VALID_PROJECT_STATUSES.includes(body.status)
+      ? body.status
+      : 'planning';
+  const notes = body.notes?.trim() || null;
+
+  const trancheInputs = Array.isArray(body.tranches) ? body.tranches : [];
+  const tranchesSum = trancheInputs.reduce(
+    (sum, t) => sum + Math.max(0, Math.round(Number(t.principal_amount || 0))),
+    0
+  );
+  const totalAmount =
+    body.total_amount && body.total_amount > 0
+      ? Math.round(Number(body.total_amount))
+      : tranchesSum;
+
+  if (totalAmount <= 0 && trancheInputs.length === 0) {
+    return c.json({ error: 'El monto del proyecto debe ser mayor a 0' }, 400);
+  }
+
+  const projectId = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO projects (id, user_id, title, category, total_amount, start_period, status, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(projectId, user.id, title, category, totalAmount, startPeriod, status, notes)
+    .run();
+
+  for (const tranche of trancheInputs) {
+    if (Number(tranche.principal_amount || 0) <= 0) continue;
+    await createAndMaybeApplyProjectTranche(
+      c.env.DB,
+      user.id,
+      projectId,
+      title,
+      category,
+      startPeriod,
+      tranche
+    );
+  }
+
+  const created = await fetchProjectWithTranches(c.env.DB, projectId, user.id);
+  return c.json({ project: created }, 201);
+});
+
+app.put('/projects/:id', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureProjectsTables(c.env.DB);
+
+  const projectId = c.req.param('id');
+  const existing = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .first<ProjectRow>();
+
+  if (!existing) {
+    return c.json({ error: 'Proyecto no encontrado' }, 404);
+  }
+
+  const body = await c.req.json<{
+    title?: string;
+    category?: ProjectCategory;
+    total_amount?: number;
+    start_period?: string;
+    status?: ProjectStatus;
+    notes?: string | null;
+  }>();
+
+  const title = body.title !== undefined ? body.title.trim() : existing.title;
+  if (!title) {
+    return c.json({ error: 'El nombre del proyecto no puede estar vacío' }, 400);
+  }
+
+  const category: ProjectCategory =
+    body.category && VALID_PROJECT_CATEGORIES.includes(body.category)
+      ? body.category
+      : existing.category;
+  const totalAmount =
+    body.total_amount !== undefined
+      ? Math.max(0, Math.round(Number(body.total_amount)))
+      : existing.total_amount;
+  const startPeriod =
+    body.start_period && /^\d{4}-\d{2}$/.test(body.start_period.trim())
+      ? body.start_period.trim()
+      : existing.start_period;
+  const status: ProjectStatus =
+    body.status && VALID_PROJECT_STATUSES.includes(body.status)
+      ? body.status
+      : existing.status;
+  const notes =
+    body.notes !== undefined ? (body.notes ? body.notes.trim() : null) : existing.notes;
+
+  await c.env.DB.prepare(
+    `UPDATE projects
+     SET title = ?, category = ?, total_amount = ?, start_period = ?, status = ?, notes = ?,
+         updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`
+  )
+    .bind(title, category, totalAmount, startPeriod, status, notes, projectId, user.id)
+    .run();
+
+  const updated = await fetchProjectWithTranches(c.env.DB, projectId, user.id);
+  return c.json({ project: updated });
+});
+
+app.delete('/projects/:id', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureProjectsTables(c.env.DB);
+
+  const projectId = c.req.param('id');
+  const existing = await c.env.DB.prepare(
+    `SELECT id FROM projects WHERE id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .first();
+
+  if (!existing) {
+    return c.json({ error: 'Proyecto no encontrado' }, 404);
+  }
+
+  const deleteLinked = c.req.query('delete_linked') === '1';
+  if (deleteLinked) {
+    const { results: tranches } = await c.env.DB.prepare(
+      `SELECT linked_recurring_item_id FROM project_tranches
+       WHERE project_id = ? AND user_id = ? AND linked_recurring_item_id IS NOT NULL`
+    )
+      .bind(projectId, user.id)
+      .all<{ linked_recurring_item_id: string }>();
+
+    for (const tr of tranches ?? []) {
+      await c.env.DB.prepare(
+        `DELETE FROM recurring_items WHERE id = ? AND user_id = ?`
+      )
+        .bind(tr.linked_recurring_item_id, user.id)
+        .run();
+    }
+  }
+
+  await c.env.DB.prepare(`DELETE FROM projects WHERE id = ? AND user_id = ?`)
+    .bind(projectId, user.id)
+    .run();
+
   return c.json({ success: true });
 });
 
-app.post('/finanzai/chat', async (c) => {
+app.post('/projects/:id/tranches', async (c) => {
   const user = await getAuthenticatedUser(c);
   if (!user) {
     return c.json({ error: 'No autorizado' }, 401);
   }
 
-  let body: {
-    message?: string;
-    period?: string;
-    slots?: BackendConversationSlots;
-    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
-  } = {};
+  await ensureProjectsTables(c.env.DB);
 
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: 'Cuerpo JSON inválido' }, 400);
+  const projectId = c.req.param('id');
+  const project = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .first<ProjectRow>();
+
+  if (!project) {
+    return c.json({ error: 'Proyecto no encontrado' }, 404);
   }
 
-  const message = typeof body.message === 'string' ? body.message.trim() : '';
-  if (!message) {
-    return c.json({ error: 'El mensaje es obligatorio' }, 400);
+  const body = await c.req.json<ProjectTranchePayload>();
+  if (!body.principal_amount || Number(body.principal_amount) <= 0) {
+    return c.json({ error: 'El monto del tramo debe ser mayor a 0' }, 400);
   }
 
-  const outcome = await runWorkersAIChatTurn({
-    ai: c.env.AI,
-    db: c.env.DB,
-    model: c.env.FINANZAI_MODEL,
-    userId: user.id,
-    message,
-    period: typeof body.period === 'string' ? body.period : undefined,
-    slots: body.slots,
-    history: Array.isArray(body.history) ? body.history : undefined,
+  const created = await createAndMaybeApplyProjectTranche(
+    c.env.DB,
+    user.id,
+    projectId,
+    project.title,
+    project.category,
+    project.start_period,
+    body
+  );
+
+  // Recalcular total del proyecto si los tramos superan el total inicial
+  const sumRow = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(principal_amount), 0) AS total FROM project_tranches WHERE project_id = ?`
+  )
+    .bind(projectId)
+    .first<{ total: number }>();
+  if (sumRow && sumRow.total > 0) {
+    await c.env.DB.prepare(
+      `UPDATE projects SET total_amount = ?, updated_at = datetime('now') WHERE id = ?`
+    )
+      .bind(sumRow.total, projectId)
+      .run();
+  }
+
+  return c.json({ tranche: serializeProjectTranche(created) }, 201);
+});
+
+app.put('/projects/:id/tranches/:trancheId', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureProjectsTables(c.env.DB);
+
+  const projectId = c.req.param('id');
+  const trancheId = c.req.param('trancheId');
+
+  const existing = await c.env.DB.prepare(
+    `SELECT * FROM project_tranches WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(trancheId, projectId, user.id)
+    .first<ProjectTrancheRow>();
+
+  if (!existing) {
+    return c.json({ error: 'Tramo de proyecto no encontrado' }, 404);
+  }
+
+  const body = await c.req.json<ProjectTranchePayload>();
+
+  const title = body.title !== undefined ? body.title.trim() || existing.title : existing.title;
+  const principalAmount =
+    body.principal_amount !== undefined
+      ? Math.max(0, Math.round(Number(body.principal_amount)))
+      : existing.principal_amount;
+  const installmentsCount =
+    body.installments_count !== undefined
+      ? Math.max(1, Math.min(60, Math.round(Number(body.installments_count))))
+      : existing.installments_count;
+  const interestMode: ProjectInterestMode =
+    body.interest_mode && VALID_PROJECT_INTEREST_MODES.includes(body.interest_mode)
+      ? body.interest_mode
+      : existing.interest_mode;
+  const monthlyInterestRate =
+    interestMode === 'none'
+      ? 0
+      : body.monthly_interest_rate !== undefined
+        ? Math.max(0, Number(body.monthly_interest_rate))
+        : existing.monthly_interest_rate;
+  const includeIte =
+    body.include_ite !== undefined ? Boolean(body.include_ite) : Boolean(existing.include_ite);
+  const startPeriod =
+    body.start_period && /^\d{4}-\d{2}$/.test(body.start_period.trim())
+      ? body.start_period.trim()
+      : existing.start_period;
+
+  const computed = calculateBackendTrancheMetrics({
+    principalAmount,
+    installmentsCount,
+    interestMode,
+    monthlyInterestRate,
+    includeIte,
+    explicitMonthlyInstallment: body.monthly_installment,
   });
 
-  if (!outcome.ok) {
-    return c.json({
-      ok: false,
-      fallback: true,
-      reason: outcome.reason,
-    });
+  const monthlyInstallment =
+    interestMode === 'bank_quota' && body.monthly_installment && body.monthly_installment > 0
+      ? Math.round(body.monthly_installment)
+      : body.principal_amount !== undefined ||
+          body.installments_count !== undefined ||
+          body.interest_mode !== undefined ||
+          body.monthly_interest_rate !== undefined ||
+          body.include_ite !== undefined
+        ? computed.monthlyInstallment
+        : existing.monthly_installment;
+
+  const totalWithInterest =
+    interestMode === 'bank_quota' && body.total_with_interest && body.total_with_interest > 0
+      ? Math.round(body.total_with_interest)
+      : body.principal_amount !== undefined ||
+          body.installments_count !== undefined ||
+          body.interest_mode !== undefined ||
+          body.monthly_interest_rate !== undefined ||
+          body.include_ite !== undefined
+        ? computed.totalWithInterest
+        : existing.total_with_interest;
+
+  const paidInstallments =
+    body.paid_installments !== undefined
+      ? Math.max(0, Math.min(installmentsCount, Math.round(Number(body.paid_installments))))
+      : Math.min(installmentsCount, existing.paid_installments);
+
+  await c.env.DB.prepare(
+    `UPDATE project_tranches
+     SET title = ?, principal_amount = ?, installments_count = ?, interest_mode = ?,
+         monthly_interest_rate = ?, include_ite = ?, monthly_installment = ?,
+         total_with_interest = ?, start_period = ?, paid_installments = ?,
+         updated_at = datetime('now')
+     WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(
+      title,
+      principalAmount,
+      installmentsCount,
+      interestMode,
+      monthlyInterestRate,
+      includeIte ? 1 : 0,
+      monthlyInstallment,
+      totalWithInterest,
+      startPeriod,
+      paidInstallments,
+      trancheId,
+      projectId,
+      user.id
+    )
+    .run();
+
+  const updated = await c.env.DB.prepare(
+    `SELECT pt.*, a.name AS account_name
+     FROM project_tranches pt
+     LEFT JOIN accounts a ON a.id = pt.account_id
+     WHERE pt.id = ?`
+  )
+    .bind(trancheId)
+    .first<ProjectTrancheRow>();
+
+  return c.json({ tranche: updated ? serializeProjectTranche(updated) : null });
+});
+
+app.delete('/projects/:id/tranches/:trancheId', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
   }
 
-  return c.json(outcome);
+  await ensureProjectsTables(c.env.DB);
+
+  const projectId = c.req.param('id');
+  const trancheId = c.req.param('trancheId');
+
+  const existing = await c.env.DB.prepare(
+    `SELECT id, linked_recurring_item_id FROM project_tranches
+     WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(trancheId, projectId, user.id)
+    .first<{ id: string; linked_recurring_item_id: string | null }>();
+
+  if (!existing) {
+    return c.json({ error: 'Tramo de proyecto no encontrado' }, 404);
+  }
+
+  if (c.req.query('delete_linked') === '1' && existing.linked_recurring_item_id) {
+    await c.env.DB.prepare(`DELETE FROM recurring_items WHERE id = ? AND user_id = ?`)
+      .bind(existing.linked_recurring_item_id, user.id)
+      .run();
+  }
+
+  await c.env.DB.prepare(
+    `DELETE FROM project_tranches WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(trancheId, projectId, user.id)
+    .run();
+
+  return c.json({ success: true });
 });
 
 export default app;

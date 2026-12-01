@@ -149,7 +149,6 @@
   - `src/lib/currency.ts` (`formatCLP`, `setGlobalPrivacyMode`, `getGlobalPrivacyMode`, `subscribePrivacyMode`)
   - `src/context/PrivacyContext.tsx` (`PrivacyProvider`, `usePrivacy`)
   - `src/components/ui/PrivacyToggleButton.tsx` (`PrivacyToggleButton` en variantes `pill` e `icon`)
-  - `src/components/finance/FinanzAIAssistantModal.tsx` (`maskSensitiveText` para enmascaramiento reactivo de montos `$...` en el hilo conversacional)
   - `src/app/_layout.tsx`
 - **Puntos de Contacto / Interfaces:**
   - **Funciones / Hooks:** `formatCLP(amount, options?)`, `usePrivacy() -> { isPrivacyEnabled, togglePrivacy, setPrivacyEnabled }`.
@@ -159,13 +158,12 @@
   - `feat-auth-session-persistence`
   - `feat-dashboard-console`
   - `feat-tips-console-and-custom-rules`
-  - `feat-finanzai-assistant-modal`
 
 ---
 
 ## [feat-layout-adaptive-navigation] - Navegación Adaptativa Multiplataforma (Sidebar Desktop y Floating Bottom Pill Mobile)
 - **Estado:** Estable
-- **Descripción:** Estructura de navegación responsiva que detecta el ancho de ventana (`DESKTOP_BREAKPOINT = 768px`) para renderizar una barra lateral izquierda fija de vidrio esmerilado (`260px`) en Web/Desktop (con anclaje superior de marca vía `BrandLogo`) o una barra flotante inferior estilo píldora con botón de acción rápida (FAB) en iOS/Android, incluyendo el disparador global de FinanzAI y el botón de modo privado.
+- **Descripción:** Estructura de navegación responsiva que detecta el ancho de ventana (`DESKTOP_BREAKPOINT = 768px`) para renderizar una barra lateral izquierda fija de vidrio esmerilado (`260px`) en Web/Desktop (con anclaje superior de marca vía `BrandLogo`) o una barra flotante inferior estilo píldora con botón de acción rápida (FAB) en iOS/Android, incluyendo el botón de modo privado.
 - **Archivos / Rutas Clave:**
   - `src/hooks/useResponsive.ts` (`useResponsive`, `DESKTOP_BREAKPOINT`)
   - `src/components/layout/AdaptiveNavigation.tsx` (`AdaptiveNavigation`)
@@ -174,12 +172,11 @@
   - `src/app/_layout.tsx`
 - **Puntos de Contacto / Interfaces:**
   - **Hook `useResponsive`:** Retorna `{ width, height, isDesktop, isMobile, isWeb }`.
-  - **Props de `ScreenContainer`:** `{ children, scrollable?: boolean, contentContainerStyle?: ViewStyle }`.
-  - **Rutas Gestionadas:** `/(main)/dashboard`, `/(main)/tips`, `/(main)/profile` y modal global `<FinanzAIAssistantModal />`.
+  - **Props de `ScreenContainer`:** `{ children, centered?: boolean, maxWidth?: number, contentStyle?: ViewStyle, scrollRef?: React.RefObject<ScrollView>, stickyHeader?: React.ReactNode }`.
+  - **Rutas Gestionadas:** `/(main)/dashboard`, `/(main)/tips` y `/(main)/profile`.
 - **Dependencias Internas:**
   - `feat-ui-liquid-glass-design-system`
   - `feat-privacy-camouflage-mode`
-  - `feat-finanzai-assistant-modal`
   - `feat-auth-logout`
 
 ---
@@ -231,15 +228,14 @@
 
 ## [feat-dashboard-console] - Consola Financiera Principal y Cabecera Dual de Patrimonio Neto
 - **Estado:** Estable
-- **Descripción:** Pantalla central de la aplicación que orquesta la carga concurrente de cuentas, ítems recurrentes, estados de pago mensuales, gastos variables y futuras compras posibles, presentando la cabecera ejecutiva con **Patrimonio Neto Con Ahorro** (`monthlyIncome + savingsTotal - totalDebt`), **Patrimonio Sin Ahorro / Margen Operativo** (`monthlyIncome - totalDebt`), chips de composición de deuda, Flujo Libre Mensual, banner superior de inteligencia proactiva y navegación interna por 6 pestañas (`Resumen`, `Billetera`, `Gastos Fijos`, `Tarjetas`, `Ahorro`, `Compras Futuras`).
+- **Descripción:** Pantalla central de la aplicación que orquesta la carga concurrente de cuentas, ítems recurrentes, estados de pago mensuales, gastos variables, futuras compras posibles, saldos mensuales de billetera y proyectos/vacaciones, presentando una **barra superior *sticky* unificada** para Desktop y Móvil (7 módulos sin recortes en desktop ancho y scroll lateral auto-centrado en pantallas estrechas/móvil), cabecera ejecutiva con **Patrimonio Neto Con Ahorro** (`monthlyIncome + savingsTotal - totalDebt`), **Patrimonio Sin Ahorro / Margen Operativo** (`monthlyIncome - totalDebt`), chips de composición de deuda, Flujo Libre Mensual y banner superior de diagnóstico cuantitativo (`Resumen`, `Cuentas & Variables`, `Gastos Fijos`, `Tarjetas`, `Ahorro`, `Compras Futuras`, `Proyectos`).
 - **Archivos / Rutas Clave:**
   - `src/app/(main)/dashboard.tsx` (`DashboardScreen`)
   - `src/lib/finance.ts` (`calculateProjectedPosition`)
   - `src/lib/intelligence.ts` (`generateFinancialIntelligence`)
-  - `src/context/FinanzAIContext.tsx` (`syncFinancialData`, `mutationVersion`, `requestedTab`, `clearRequestedTab`)
 - **Puntos de Contacto / Interfaces:**
-  - **Llamadas API concurrentes (`loadAllData`):** `getAccounts()`, `getRecurringItems()`, `getMonthlyPayments()`, `getVariableExpenses()`, `getFuturePurchases()`.
-  - **Tabs de Módulo (`DashboardTab`):** `'summary' | 'wallet' | 'fixed' | 'cards' | 'savings' | 'future_purchases'`.
+  - **Llamadas API concurrentes (`loadAllData`):** `getAccounts()`, `getRecurringItems()`, `getMonthlyPayments()`, `getVariableExpenses()`, `getFuturePurchases()`, `getMonthlyCheckingBalances()`, `getProjects()`.
+  - **Tabs de Módulo (`DashboardTab`):** `'summary' | 'wallet' | 'fixed' | 'cards' | 'savings' | 'future_purchases' | 'projects'`.
 - **Dependencias Internas:**
   - `feat-dashboard-period-navigation`
   - `feat-summary-cashflow-overview`
@@ -248,8 +244,8 @@
   - `feat-cards-quota-and-billing-alerts`
   - `feat-savings-compound-forecast-engine`
   - `feat-future-purchases-viability`
+  - `feat-projects-vacations-financing`
   - `feat-intelligence-diagnostic-engine`
-  - `feat-finanzai-assistant-modal`
 
 ---
 
@@ -648,89 +644,6 @@
 
 ---
 
-## [feat-finanzai-knowledge-base] - Base de Conocimiento Declarativa de Vocabulario y Contexto para FinanzAI
-- **Estado:** Estable
-- **Descripción:** Archivo JSON declarativo y tipado estrictamente (`FinanzAIKnowledge`) que centraliza el vocabulario chileno (`palos`, `lucas`, `gambas`, `k`, `mil`), modismos financieros (`quedar pato`, `descalzar`, `gustito`, `carrete`, `pie`, `al tiro`), reglas ponderadas de intención, alias de categorías/comercios/bancos, disparadores anafóricos de seguimiento y glosario de dominio de FinanzApp (`Safe-to-Spend`, `Patrimonio Con/Sin Ahorro`, `Ahorro en Pareja`, `Regla +10%`) para alimentar tanto al motor local como a futuros orquestadores conversacionales.
-- **Archivos / Rutas Clave:**
-  - `src/data/finanzaiKnowledge.json`
-  - `src/types/finanzaiKnowledge.ts` (`FinanzAIKnowledge`, `SlangMultiplierRule`, `SlangIdiomRule`, `IntentKnowledgeRule`, `CategoryKnowledgeRule`, `FollowUpPatternRule`)
-- **Puntos de Contacto / Interfaces:**
-  - **Acceso tipado:** `getFinanzAIKnowledge()` desde `src/lib/queryEngine.ts`.
-- **Dependencias Internas:**
-  - `feat-finanzai-query-engine`
-
----
-
-## [feat-finanzai-query-engine] - Motor Determinista NLP y Asistente Cuantitativo Conversacional (FinanzAI)
-- **Estado:** Estable
-- **Descripción:** Motor de procesamiento de lenguaje natural en español y solucionador matemático determinista (`queryFinanzAI`) alimentado por la base de conocimiento declarativa (`finanzaiKnowledge.json`) con scoring ponderado, tolerancia a errores tipográficos leves (distancia de Levenshtein), extractor multi-entidad (`extractQueryEntities`: monto, horizonte, tarjeta, categoría, modalidad contado/cuotas e ítem específico de `futurePurchases`), memoria conversacional de slots multi-turno (`ConversationSlots` + `followUpPatterns` anafóricos), aclaración inteligente ante consultas ambiguas y generación de acciones confirmables (`proposedActions`), resolviendo **19 intenciones financieras** (`future_savings_projection`, `goal_target_reach`, `income_cashflow`, `invest_recommendation`, `card_vs_savings`, `safe_to_save`, `what_if_spend`, `survival_health`, `pending_commitments`, `category_audit`, `credit_card_details`, `total_debt_audit`, `subscriptions_audit`, `shared_savings_partner`, `windfall_bonus`, `wishlist_evaluation`, `amount_only`, `greeting_help`, `fallback`).
-- **Archivos / Rutas Clave:**
-  - `src/lib/queryEngine.ts` (`queryFinanzAI`, `classifyQueryIntent`, `extractAmountFromQuery`, `extractQueryEntities`, `getFinanzAIKnowledge`, `solveGreetingHelp`, `solveWishlistEvaluation`, `solveClarification`, `QueryContextData`, `QueryEngineResult`, `QueryIntent`, `ExtractedQueryEntities`, `ConversationSlots`, `ProposedChatAction`)
-  - `src/data/finanzaiKnowledge.json`
-  - `src/types/finanzaiKnowledge.ts`
-- **Puntos de Contacto / Interfaces:**
-  - **Firma:** `queryFinanzAI(query: string, context: QueryContextData, slots?: ConversationSlots): QueryEngineResult`.
-  - **Entrada (`QueryContextData`):** `{ accounts, recurringItems, variableExpenses, payments?, futurePurchases?, period?, report? }`.
-  - **Salida (`QueryEngineResult`):** `{ intent, title, verdict, verdictTone, recommendation, detailedBreakdown, metrics?, suggestedFollowUps?, actionLabel?, actionType?, proposedActions?, extractedEntities?, updatedSlots? }`.
-- **Dependencias Internas:**
-  - `feat-finanzai-knowledge-base`
-  - `feat-finanzai-assistant-modal`
-  - `feat-future-purchases-viability`
-  - `feat-savings-compound-forecast-engine`
-  - `feat-cards-quota-and-billing-alerts`
-  - `feat-privacy-camouflage-mode`
-
----
-
-## [feat-finanzai-assistant-modal] - Chatbot Multi-Turno, Action Cards Confirmables y Botón Flotante Global (FinanzAI)
-- **Estado:** Estable
-- **Descripción:** Contexto global (`FinanzAIContext`), botón disparador con gradiente esmeralda (`FinanzAITriggerButton`), y modal de chat multi-turno (`FinanzAIAssistantModal`) con procesamiento híbrido (consulta remota a `POST /finanzai/chat` vía Workers AI con degradación automática instantánea al motor determinista local cuando falta red, sesión o cuota), hilo persistente de burbujas usuario/asistente (`messages: ChatMessage[]` con indicador de origen `✨ Workers AI` / `⚡ Motor Local`) sincronizado localmente (`finanzapp_finanzai_history_v1`) y en Cloudflare D1, memoria de slots entre turnos (`slots: ConversationSlots`), botón `Nueva` (`clearConversation`) para reiniciar en cliente y servidor, auto-scroll e indicador de carga (`loadingData || isSending`), composer anclado inferior, 13 píldoras de consulta rápida, chips de entidades detectadas, acordeón colapsable (`AccordionToggle`) para `Desglose Matemático Transparente`, sugerencias encadenadas, **Action Cards confirmables** en línea y enmascaramiento reactivo de montos `$...` cuando el Modo Privado (`isPrivacyEnabled`) está activo.
-- **Archivos / Rutas Clave:**
-  - `src/context/FinanzAIContext.tsx` (`FinanzAIProvider`, `useFinanzAI`, `FinanzAIDashboardTab`, `ChatMessage`)
-  - `src/components/ui/FinanzAITriggerButton.tsx` (`FinanzAITriggerButton`)
-  - `src/components/finance/FinanzAIAssistantModal.tsx` (`FinanzAIAssistantModal`, `QUICK_PILLS`, `maskSensitiveText`)
-  - `src/components/ui/AccordionToggle.tsx` (`AccordionToggle`)
-  - `src/components/layout/AdaptiveNavigation.tsx`
-  - `src/app/(main)/dashboard.tsx` (`mutationVersion`, `requestedTab`)
-- **Puntos de Contacto / Interfaces:**
-  - **Hook `useFinanzAI`:** `{ isOpen, openFinanzAI, closeFinanzAI, currentQuery, setCurrentQuery, executeFinanzAIQuery, activeResult, messages, slots, clearConversation, loadingData, isSending, refreshFinancialData, executeProposedAction, mutationVersion, requestedTab, requestDashboardTab, clearRequestedTab, syncFinancialData }`.
-  - **Almacenamiento Local:** Clave `finanzapp_finanzai_history_v1` vía `src/lib/storage.ts` (compactación automática para límite de `SecureStore` en nativo).
-  - **Props de `FinanzAITriggerButton`:** `{ variant?: 'sidebar' | 'mobile-fab' | 'header-pill', onPress? }`.
-- **Dependencias Internas:**
-  - `feat-finanzai-query-engine`
-  - `feat-finanzai-hybrid-llm-backend`
-  - `feat-privacy-camouflage-mode`
-  - `feat-wallet-variable-expenses`
-  - `feat-future-purchases-viability`
-  - `feat-fixed-monthly-checklist`
-  - `feat-layout-adaptive-navigation`
-  - `feat-dashboard-console`
-
----
-
-## [feat-finanzai-hybrid-llm-backend] - Orquestador Conversacional Híbrido con Cloudflare Workers AI y Tool-Calling Determinista
-- **Estado:** Estable
-- **Descripción:** Endpoints conversacionales autenticados en Cloudflare Workers (`POST /finanzai/chat`, `GET /finanzai/history`, `DELETE /finanzai/history`) respaldados por el binding nativo de **Cloudflare Workers AI** (`env.AI`, modelo por defecto `@cf/meta/llama-3.3-70b-instruct-fp8-fast`), persistencia multi-dispositivo en Cloudflare D1 (tabla `finanzai_messages`), inyección compacta del glosario y reglas desde `finanzaiKnowledge.json`, cálculo de snapshot financiero en servidor (incluyendo cuentas de ahorro compartidas y cupo de tarjetas consciente de compras en cuotas y pagos registrados en `monthly_payments`) y loop de **tool-calling determinista** (`get_financial_snapshot`, `simulate_spend`, `simulate_purchase_installments`, `project_savings_horizon`, `evaluate_future_purchases`, `propose_action`) para garantizar cero alucinaciones numéricas y respuesta con `fallback: true` ante falta de binding o cuota agotada.
-- **Archivos / Rutas Clave:**
-  - `backend/src/finanzai.ts` (`runWorkersAIChatTurn`, `loadFinanzAIHistory`, `saveFinanzAITurn`, `clearFinanzAIHistory`, `ensureFinanzAITable`, `formatCLPBackend`)
-  - `backend/src/index.ts` (`POST /finanzai/chat`, `GET /finanzai/history`, `DELETE /finanzai/history`, `Bindings.AI`)
-  - `backend/src/db/schema.sql` (tabla `finanzai_messages` e índice `idx_finanzai_messages_user_created`)
-  - `backend/wrangler.toml` (binding `[ai]` y variable `FINANZAI_MODEL`)
-  - `backend/tsconfig.json`
-  - `src/lib/api.ts` (`sendFinanzAIChatMessage`, `fetchFinanzAIHistory`, `clearFinanzAIHistoryRemote`)
-- **Puntos de Contacto / Interfaces:**
-  - **Endpoints HTTP (Bearer token):** `POST /finanzai/chat` (`{ message, period?, slots?, history? }` -> `{ ok: true, source: 'workers_ai', result, slots, userMessageId, assistantMessageId } | { ok: false, fallback: true, reason }`), `GET /finanzai/history`, `DELETE /finanzai/history`.
-  - **Tabla D1:** `finanzai_messages` (`id`, `user_id`, `role`, `content`, `source`, `structured_json`, `slots_json`, `period`, `created_at`).
-- **Dependencias Internas:**
-  - `feat-auth-session-persistence`
-  - `feat-finanzai-knowledge-base`
-  - `feat-finanzai-query-engine`
-  - `feat-finanzai-assistant-modal`
-  - `feat-savings-shared-partner-sync`
-  - `feat-future-purchases-viability`
-
----
-
 ## [feat-loans-legacy-installments] - Gestión de Préstamos y Cuotas Amortizables (Tabla `loans`)
 - **Estado:** Estable
 - **Descripción:** Endpoints REST y esquema relacional en Cloudflare D1 para registrar, listar y eliminar préstamos con seguimiento de cuotas totales (`total_installments`), cuotas pagadas (`paid_installments`) y cuota mensual (`monthly_installment`), integrados además en el endpoint de pago mensual (`POST /monthly-payments/toggle` con `target_type = 'loan_installment'`).
@@ -782,7 +695,6 @@
   - `feat-cards-charges-and-installments`
   - `feat-savings-compound-forecast-engine`
   - `feat-intelligence-diagnostic-engine`
-  - `feat-finanzai-query-engine`
   - `feat-privacy-camouflage-mode`
   - `feat-ui-liquid-glass-design-system`
 
@@ -800,6 +712,7 @@
   - `src/components/finance/CreditCardsSection.tsx` (`CreditCardsSection`)
   - `src/components/finance/SavingsForecastSection.tsx` (`SavingsForecastSection`)
   - `src/components/finance/FuturePurchasesSection.tsx` (`FuturePurchasesSection`)
+  - `src/components/finance/ProjectsSection.tsx` (`ProjectsSection`)
   - `src/components/finance/FinancialTipsSection.tsx` (`FinancialTipsSection`)
   - `src/app/(main)/profile.tsx` (`ProfileScreen`)
 - **Puntos de Contacto / Interfaces:**
@@ -812,7 +725,33 @@
   - `feat-fixed-monthly-checklist`
   - `feat-savings-compound-forecast-engine`
   - `feat-future-purchases-viability`
+  - `feat-projects-vacations-financing`
   - `feat-intelligence-diagnostic-engine`
   - `feat-profile-personal-data`
+
+---
+
+## [feat-projects-vacations-financing] - Módulo de Proyectos & Vacaciones en Cuotas Multi-Cuenta (Con y Sin Interés)
+- **Estado:** Estable
+- **Descripción:** Planificador y gestor de compras mayores o proyectos multi-tramo (vacaciones, remodelaciones, eventos, mantenciones, salud, educación) que permite utilizar fondos desde cualquier cuenta (**Vista/Corriente**, **Tarjeta de Crédito** o **Cuenta de Ahorro**) y dividir el monto en $N$ cuotas (`1–60`) en modalidad **Sin Interés (`0%`)** o **Con Interés** (amortización francesa, tasa mensual referencial CMF Chile editable para tarjetas —`2,1%` promedio TC, `2,9%` tope ref. TMC ≤ 50 UF, `3,5%` corto plazo <90d—, cálculo de Impuesto de Timbres ITE opcional, ingreso directo de cuota del banco con tasa implícita, o compensación de rentabilidad anual en cuentas de ahorro). Evalúa impacto real sobre cupo disponible o saldo de cuenta y permite optar entre solo planificar/simular o aplicar el financiamiento al flujo real de cuentas y checklist.
+- **Archivos / Rutas Clave:**
+  - `src/components/finance/ProjectsSection.tsx` (`ProjectsSection`, `PROJECT_CATEGORIES`)
+  - `src/lib/finance.ts` (`calculateProjectInstallmentPlan`, `evaluateProjectTrancheAccountImpact`, `CHILE_CREDIT_CARD_INTEREST_PRESETS`, `ProjectInstallmentPlan`, `ProjectTrancheAccountImpact`)
+  - `src/lib/api.ts` (`getProjects`, `createProject`, `updateProject`, `deleteProject`, `createProjectTranche`, `updateProjectTranche`, `deleteProjectTranche`, `Project`, `ProjectTranche`)
+  - `backend/src/index.ts` (`GET/POST/PUT/DELETE /projects`, `POST/PUT/DELETE /projects/:id/tranches`, `ensureProjectsTables`, `createAndMaybeApplyProjectTranche`)
+  - `backend/src/db/schema.sql` (tablas `projects`, `project_tranches`)
+  - `src/app/(main)/dashboard.tsx` (pestaña `projects`)
+- **Puntos de Contacto / Interfaces:**
+  - **Endpoints HTTP:** `GET/POST /projects`, `PUT/DELETE /projects/:id`, `POST /projects/:id/tranches`, `PUT/DELETE /projects/:id/tranches/:trancheId` con respaldo local automático en `finanzapp_projects_v1`.
+  - **Integración Opcional con Cuentas:** Si `apply_to_finances = true`, puede registrar cuotas en `recurring_items` (para tarjetas con liberación de cupo o reposición en Gastos Fijos), descontar saldo en `accounts` (`savings`) o registrar gasto en `variable_expenses` (`checking`), sincronizando progreso desde `monthly_payments`.
+- **Dependencias Internas:**
+  - `feat-dashboard-console`
+  - `feat-cards-quota-and-billing-alerts`
+  - `feat-cards-charges-and-installments`
+  - `feat-wallet-checking-accounts`
+  - `feat-savings-accounts-and-strategies`
+  - `feat-fixed-monthly-checklist`
+  - `feat-privacy-camouflage-mode`
+  - `feat-ui-ambient-hero-card`
 
 ---

@@ -215,6 +215,91 @@ export interface CreateFuturePurchaseInput {
 
 export type UpdateFuturePurchaseInput = Partial<CreateFuturePurchaseInput>;
 
+export type ProjectCategory =
+  | 'vacaciones'
+  | 'remodelacion'
+  | 'evento'
+  | 'vehiculo'
+  | 'salud'
+  | 'educacion'
+  | 'otros';
+export type ProjectStatus = 'planning' | 'active' | 'completed';
+export type ProjectInterestMode =
+  | 'none'
+  | 'card_reference'
+  | 'savings_yield'
+  | 'custom'
+  | 'bank_quota';
+export type ProjectAccountType = 'checking' | 'credit_card' | 'savings';
+
+export interface ProjectTranche {
+  id: string;
+  project_id: string;
+  user_id: string;
+  title: string;
+  account_id: string | null;
+  account_name?: string | null;
+  account_type_snapshot: ProjectAccountType;
+  principal_amount: number;
+  installments_count: number;
+  interest_mode: ProjectInterestMode;
+  monthly_interest_rate: number;
+  include_ite: boolean;
+  monthly_installment: number;
+  total_with_interest: number;
+  start_period: string;
+  paid_installments: number;
+  apply_to_finances: boolean;
+  linked_recurring_item_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Project {
+  id: string;
+  user_id: string;
+  title: string;
+  category: ProjectCategory;
+  total_amount: number;
+  start_period: string;
+  status: ProjectStatus;
+  notes: string | null;
+  tranches: ProjectTranche[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateProjectTrancheInput {
+  title?: string;
+  account_id?: string | null;
+  account_type_snapshot?: ProjectAccountType;
+  principal_amount: number;
+  installments_count: number;
+  interest_mode: ProjectInterestMode;
+  monthly_interest_rate?: number;
+  include_ite?: boolean;
+  monthly_installment?: number;
+  total_with_interest?: number;
+  start_period?: string;
+  paid_installments?: number;
+  apply_to_finances?: boolean;
+  deduct_source_balance?: boolean;
+  create_repayment_recurring?: boolean;
+}
+
+export interface CreateProjectInput {
+  title: string;
+  category?: ProjectCategory;
+  total_amount?: number;
+  start_period?: string;
+  status?: ProjectStatus;
+  notes?: string | null;
+  tranches?: CreateProjectTrancheInput[];
+}
+
+export type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'tranches'>>;
+export type UpdateProjectTrancheInput = Partial<CreateProjectTrancheInput>;
+
 
 interface AuthResponse {
   token: string;
@@ -1234,151 +1319,348 @@ export async function deleteFuturePurchase(
 }
 
 // ============================================================================
-// FINANZAI CHAT HÍBRIDO (Cloudflare Workers AI + Tool-Calling + D1)
+// PROYECTOS Y VACACIONES (/projects con respaldo local resiliente)
 // ============================================================================
 
-export interface RemoteFinanzAIChatSuccess {
-  ok: true;
-  source: 'workers_ai';
-  result: {
-    intent: string;
-    title: string;
-    verdict: string;
-    verdictTone: 'emerald' | 'amber' | 'coral' | 'blue' | 'neutral';
-    recommendation: string;
-    detailedBreakdown: string[];
-    metrics?: Array<{
-      label: string;
-      value: string;
-      tone?: 'emerald' | 'amber' | 'coral' | 'blue' | 'neutral';
-    }>;
-    suggestedFollowUps?: string[];
-    proposedActions?: any[];
-    updatedSlots?: Record<string, unknown>;
-  };
-  slots: Record<string, unknown>;
-  userMessageId: string;
-  assistantMessageId: string;
-}
+const PROJECTS_STORAGE_KEY = 'finanzapp_projects_v1';
 
-export interface RemoteFinanzAIChatFallback {
-  ok: false;
-  fallback: true;
-  reason?: string;
-}
-
-export type RemoteFinanzAIChatResponse =
-  | RemoteFinanzAIChatSuccess
-  | RemoteFinanzAIChatFallback;
-
-export interface RemoteFinanzAIHistoryItem {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-  source: 'workers_ai' | 'local';
-  structuredResult?: RemoteFinanzAIChatSuccess['result'];
-  createdAt: string;
-}
-
-export async function sendFinanzAIChatMessage(input: {
-  message: string;
-  period?: string;
-  slots?: Record<string, unknown>;
-  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
-  timeoutMs?: number;
-}): Promise<RemoteFinanzAIChatResponse> {
-  const token = await getToken();
-  if (!token) {
-    return { ok: false, fallback: true, reason: 'Sin sesión remota activa' };
+async function loadLocalProjects(): Promise<Project[]> {
+  try {
+    const raw = await getStoredItem(PROJECTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Project[]) : [];
+  } catch {
+    return [];
   }
+}
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller
-    ? setTimeout(() => controller.abort(), input.timeoutMs ?? 12000)
-    : null;
+async function saveLocalProjects(items: Project[]): Promise<void> {
+  try {
+    await saveStoredItem(PROJECTS_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export async function getProjects(): Promise<Project[]> {
+  const localItems = await loadLocalProjects();
+  try {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/projects`, {
+      method: 'GET',
+      headers,
+    });
+    if (response.ok) {
+      const data = await parseJsonSafe<{ projects?: Project[] }>(
+        response,
+        'Error al obtener proyectos'
+      );
+      if (Array.isArray(data.projects)) {
+        const unsynced = localItems.filter((p) => p.id.startsWith('local-proj-'));
+        const merged = [...unsynced, ...data.projects];
+        await saveLocalProjects(merged);
+        return merged;
+      }
+    }
+  } catch {
+    // Fallback to local storage if endpoint is unreachable
+  }
+  return localItems;
+}
+
+export async function createProject(
+  input: CreateProjectInput
+): Promise<Project> {
+  const nowIso = new Date().toISOString();
+  let endpointMissing = false;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/finanzai/chat`, {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/projects`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        message: input.message,
-        period: input.period,
-        slots: input.slots,
-        history: input.history,
-      }),
-      signal: controller?.signal,
+      headers,
+      body: JSON.stringify(input),
     });
-
-    if (!response.ok) {
-      return { ok: false, fallback: true, reason: `HTTP ${response.status}` };
+    if (response.status === 404) {
+      endpointMissing = true;
+    } else {
+      const data = await parseJsonSafe<{ project?: Project }>(
+        response,
+        'Error al crear el proyecto'
+      );
+      if (data.project) {
+        const current = await loadLocalProjects();
+        await saveLocalProjects([
+          data.project,
+          ...current.filter((p) => p.id !== data.project!.id),
+        ]);
+        return data.project;
+      }
     }
-
-    const data = (await response.json()) as RemoteFinanzAIChatResponse;
-    if (data && data.ok === true && data.result) {
-      return data;
-    }
-    return {
-      ok: false,
-      fallback: true,
-      reason: (data as RemoteFinanzAIChatFallback)?.reason || 'Respuesta remota no estructurada',
-    };
   } catch (err) {
-    return {
-      ok: false,
-      fallback: true,
-      reason: err instanceof Error ? err.message : 'Fallo de red',
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
+    if (!endpointMissing && err instanceof Error && !err.message.includes('Failed to fetch')) {
+      throw err;
+    }
   }
+
+  const projectId = `local-proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const startPeriod = input.start_period || nowIso.slice(0, 7);
+  const localTranches: ProjectTranche[] = (input.tranches || []).map((t, idx) => {
+    const principal = Math.max(0, Math.round(t.principal_amount || 0));
+    const n = Math.max(1, Math.round(t.installments_count || 1));
+    const quota = t.monthly_installment || Math.round(principal / n);
+    const total = t.total_with_interest || quota * n;
+    return {
+      id: `local-tr-${Date.now()}-${idx}`,
+      project_id: projectId,
+      user_id: 'local',
+      title: t.title || input.title,
+      account_id: t.account_id || null,
+      account_type_snapshot: t.account_type_snapshot || 'checking',
+      principal_amount: principal,
+      installments_count: n,
+      interest_mode: t.interest_mode || 'none',
+      monthly_interest_rate: t.monthly_interest_rate || 0,
+      include_ite: Boolean(t.include_ite),
+      monthly_installment: quota,
+      total_with_interest: total,
+      start_period: t.start_period || startPeriod,
+      paid_installments: t.paid_installments || 0,
+      apply_to_finances: Boolean(t.apply_to_finances),
+      linked_recurring_item_id: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+  });
+  const totalAmount =
+    input.total_amount && input.total_amount > 0
+      ? Math.round(input.total_amount)
+      : localTranches.reduce((s, t) => s + t.principal_amount, 0);
+
+  const localProj: Project = {
+    id: projectId,
+    user_id: 'local',
+    title: input.title.trim(),
+    category: input.category || 'vacaciones',
+    total_amount: totalAmount,
+    start_period: startPeriod,
+    status: input.status || 'planning',
+    notes: input.notes?.trim() || null,
+    tranches: localTranches,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  const current = await loadLocalProjects();
+  await saveLocalProjects([localProj, ...current]);
+  return localProj;
 }
 
-export async function fetchFinanzAIHistory(): Promise<{
-  messages: RemoteFinanzAIHistoryItem[];
-  slots: Record<string, unknown>;
-} | null> {
-  const token = await getToken();
-  if (!token) return null;
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/finanzai/history`, {
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      messages?: RemoteFinanzAIHistoryItem[];
-      slots?: Record<string, unknown>;
-    };
-    return {
-      messages: Array.isArray(data.messages) ? data.messages : [],
-      slots: data.slots && typeof data.slots === 'object' ? data.slots : {},
-    };
-  } catch {
-    return null;
+export async function updateProject(
+  id: string,
+  input: UpdateProjectInput
+): Promise<Project> {
+  const current = await loadLocalProjects();
+  if (!id.startsWith('local-proj-')) {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${API_BASE_URL}/projects/${id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(input),
+      });
+      if (response.status !== 404) {
+        const data = await parseJsonSafe<{ project?: Project }>(
+          response,
+          'Error al actualizar el proyecto'
+        );
+        if (data.project) {
+          await saveLocalProjects(
+            current.map((p) => (p.id === id ? data.project! : p))
+          );
+          return data.project;
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && !err.message.includes('Failed to fetch')) {
+        throw err;
+      }
+    }
   }
+
+  const existing = current.find((p) => p.id === id);
+  if (!existing) {
+    throw new Error('Proyecto no encontrado');
+  }
+  const updated: Project = {
+    ...existing,
+    ...input,
+    title: input.title !== undefined ? input.title.trim() : existing.title,
+    updated_at: new Date().toISOString(),
+  };
+  await saveLocalProjects(current.map((p) => (p.id === id ? updated : p)));
+  return updated;
 }
 
-export async function clearFinanzAIHistoryRemote(): Promise<void> {
-  const token = await getToken();
-  if (!token) return;
-  try {
-    await fetch(`${API_BASE_URL}/finanzai/history`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  } catch {
-    // Ignorar error offline al limpiar historial remoto
+export async function deleteProject(
+  id: string,
+  options?: { deleteLinked?: boolean }
+): Promise<{ success: boolean }> {
+  if (!id.startsWith('local-proj-')) {
+    try {
+      const headers = await getAuthHeaders();
+      const qs = options?.deleteLinked ? '?delete_linked=1' : '';
+      await fetch(`${API_BASE_URL}/projects/${id}${qs}`, {
+        method: 'DELETE',
+        headers,
+      });
+    } catch {
+      // Ignore remote error and remove locally
+    }
   }
+  const current = await loadLocalProjects();
+  await saveLocalProjects(current.filter((p) => p.id !== id));
+  return { success: true };
+}
+
+export async function createProjectTranche(
+  projectId: string,
+  input: CreateProjectTrancheInput
+): Promise<ProjectTranche> {
+  if (!projectId.startsWith('local-proj-')) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tranches`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+    });
+    const data = await parseJsonSafe<{ tranche?: ProjectTranche }>(
+      response,
+      'Error al agregar tramo al proyecto'
+    );
+    if (!data.tranche) {
+      throw new Error('Error al agregar tramo al proyecto');
+    }
+    return data.tranche;
+  }
+
+  const nowIso = new Date().toISOString();
+  const current = await loadLocalProjects();
+  const target = current.find((p) => p.id === projectId);
+  if (!target) throw new Error('Proyecto no encontrado');
+  const principal = Math.max(0, Math.round(input.principal_amount || 0));
+  const n = Math.max(1, Math.round(input.installments_count || 1));
+  const quota = input.monthly_installment || Math.round(principal / n);
+  const newTranche: ProjectTranche = {
+    id: `local-tr-${Date.now()}`,
+    project_id: projectId,
+    user_id: 'local',
+    title: input.title || target.title,
+    account_id: input.account_id || null,
+    account_type_snapshot: input.account_type_snapshot || 'checking',
+    principal_amount: principal,
+    installments_count: n,
+    interest_mode: input.interest_mode || 'none',
+    monthly_interest_rate: input.monthly_interest_rate || 0,
+    include_ite: Boolean(input.include_ite),
+    monthly_installment: quota,
+    total_with_interest: input.total_with_interest || quota * n,
+    start_period: input.start_period || target.start_period,
+    paid_installments: input.paid_installments || 0,
+    apply_to_finances: Boolean(input.apply_to_finances),
+    linked_recurring_item_id: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  const updatedProjects = current.map((p) =>
+    p.id === projectId
+      ? {
+          ...p,
+          tranches: [...p.tranches, newTranche],
+          total_amount: p.tranches.reduce((s, t) => s + t.principal_amount, 0) + principal,
+        }
+      : p
+  );
+  await saveLocalProjects(updatedProjects);
+  return newTranche;
+}
+
+export async function updateProjectTranche(
+  projectId: string,
+  trancheId: string,
+  input: UpdateProjectTrancheInput
+): Promise<ProjectTranche> {
+  if (!projectId.startsWith('local-proj-') && !trancheId.startsWith('local-tr-')) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(
+      `${API_BASE_URL}/projects/${projectId}/tranches/${trancheId}`,
+      {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(input),
+      }
+    );
+    const data = await parseJsonSafe<{ tranche?: ProjectTranche }>(
+      response,
+      'Error al actualizar tramo del proyecto'
+    );
+    if (!data.tranche) {
+      throw new Error('Error al actualizar tramo del proyecto');
+    }
+    return data.tranche;
+  }
+
+  const current = await loadLocalProjects();
+  let updatedTranche: ProjectTranche | null = null;
+  const nextProjects = current.map((p) => {
+    if (p.id !== projectId) return p;
+    return {
+      ...p,
+      tranches: p.tranches.map((t) => {
+        if (t.id !== trancheId) return t;
+        updatedTranche = {
+          ...t,
+          ...input,
+          updated_at: new Date().toISOString(),
+        };
+        return updatedTranche;
+      }),
+    };
+  });
+  await saveLocalProjects(nextProjects);
+  if (!updatedTranche) throw new Error('Tramo no encontrado');
+  return updatedTranche;
+}
+
+export async function deleteProjectTranche(
+  projectId: string,
+  trancheId: string,
+  options?: { deleteLinked?: boolean }
+): Promise<{ success: boolean }> {
+  if (!projectId.startsWith('local-proj-') && !trancheId.startsWith('local-tr-')) {
+    const headers = await getAuthHeaders();
+    const qs = options?.deleteLinked ? '?delete_linked=1' : '';
+    const response = await fetch(
+      `${API_BASE_URL}/projects/${projectId}/tranches/${trancheId}${qs}`,
+      {
+        method: 'DELETE',
+        headers,
+      }
+    );
+    await parseJsonSafe<{ success?: boolean }>(
+      response,
+      'Error al eliminar tramo del proyecto'
+    );
+  }
+  const current = await loadLocalProjects();
+  await saveLocalProjects(
+    current.map((p) =>
+      p.id === projectId
+        ? { ...p, tranches: p.tranches.filter((t) => t.id !== trancheId) }
+        : p
+    )
+  );
+  return { success: true };
 }
 
 

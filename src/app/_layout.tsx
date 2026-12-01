@@ -14,7 +14,6 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
-import { FinanzAIProvider } from '@/context/FinanzAIContext';
 import { PrivacyProvider } from '@/context/PrivacyContext';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 
@@ -58,9 +57,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <PrivacyProvider>
-          <FinanzAIProvider>
-            <RootStack />
-          </FinanzAIProvider>
+          <RootStack />
         </PrivacyProvider>
       </ThemeProvider>
     </SafeAreaProvider>

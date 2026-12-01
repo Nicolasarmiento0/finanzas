@@ -17,6 +17,7 @@ interface ScreenContainerProps {
   maxWidth?: number;
   contentStyle?: ViewStyle;
   scrollRef?: React.RefObject<ScrollView>;
+  stickyHeader?: React.ReactNode;
 }
 
 export function ScreenContainer({
@@ -25,6 +26,7 @@ export function ScreenContainer({
   maxWidth = 740,
   contentStyle,
   scrollRef,
+  stickyHeader,
 }: ScreenContainerProps) {
   const { isDesktop } = useResponsive();
   const insets = useSafeAreaInsets();
@@ -40,15 +42,18 @@ export function ScreenContainer({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {stickyHeader ? <View style={styles.stickyHeaderSlot}>{stickyHeader}</View> : null}
+
         <ScrollView
           ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.scrollContent,
+            stickyHeader ? styles.scrollContentWithSticky : null,
             !isDesktop && [
               styles.scrollContentMobile,
               {
-                paddingTop: Math.max(insets.top, 16),
+                paddingTop: stickyHeader ? 10 : Math.max(insets.top, 16),
                 paddingBottom: 148 + insets.bottom,
               },
             ],
@@ -113,6 +118,10 @@ const createStyles = (theme: AppTheme) => ({
       ? 'rgba(255, 255, 255, 0.02)'
       : 'rgba(15, 17, 21, 0.02)',
   },
+  stickyHeaderSlot: {
+    width: '100%' as const,
+    zIndex: 40,
+  },
   scrollContent: {
     flexGrow: 1,
     width: '100%' as const,
@@ -120,6 +129,9 @@ const createStyles = (theme: AppTheme) => ({
     paddingHorizontal: 24,
     paddingTop: theme.spacing.xl,
     paddingBottom: 64,
+  },
+  scrollContentWithSticky: {
+    paddingTop: theme.spacing.base,
   },
   scrollContentMobile: {
     width: '100%' as const,

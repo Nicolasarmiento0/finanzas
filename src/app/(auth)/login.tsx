@@ -228,7 +228,7 @@ export default function LoginScreen() {
             </Text>
             <Text style={styles.heroSubtitle}>
               Patrimonio en CLP, presupuesto diario, tarjetas, metas de ahorro y
-              FinanzAI sincronizados con Cloudflare D1.
+              diagnóstico financiero sincronizados con Cloudflare D1.
             </Text>
           </View>
 
