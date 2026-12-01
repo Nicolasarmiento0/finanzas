@@ -895,274 +895,275 @@ export default function DashboardScreen() {
       maxWidth={740}
     >
       <View style={styles.pageStack}>
-        {/* Tarjeta Superior Ambiental de Cabecera y Resumen Ejecutivo */}
-        <AmbientHeroCard
-          capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
-          capsuleIcon={<BrandLogo size={18} />}
-          onPressCapsule={() => setPeriod(getCurrentPeriod())}
-          onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
-          onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
-          flameCount={intelligenceReport.insights.length}
-          flameAlert={intelligenceReport.overallScore < 65}
-          onPressFlame={() =>
-            router.push({ pathname: '/(main)/tips', params: { period } })
-          }
-          ringPercent={intelligenceReport.overallScore}
-          ringAlert={intelligenceReport.overallScore < 50}
-          eyebrowLabel={
-            isCurrentPeriod
-              ? 'Patrimonio neto consolidado'
-              : `Patrimonio neto proyectado (${formatPeriodFull(period)})`
-          }
-          badgeText={
-            !isCurrentPeriod
-              ? `${projected.diffFromCurrentNetWorth >= 0 ? '+' : ''}${formatCLP(projected.diffFromCurrentNetWorth)} vs hoy`
-              : `Margen s/ahorro ${formatCLP(netWorthWithoutSavings)}`
-          }
-          badgeArrow={
-            !isCurrentPeriod
-              ? projected.diffFromCurrentNetWorth >= 0
-                ? '↑'
-                : '↓'
-              : netWorthWithoutSavings >= 0
-                ? '↑'
-                : '↓'
-          }
-          badgeNegative={
-            !isCurrentPeriod
-              ? projected.diffFromCurrentNetWorth < 0
-              : netWorthWithoutSavings < 0
-          }
-          heroValue={formatCLP(netWorthWithSavings)}
-          subtitle={`Ingresos ${formatCLP(monthlyIncome)} · Ahorro ${formatCLP(savingsTotal)} · Deudas ${formatCLP(totalDebt)} · Libre ${formatCLP(monthlyFreeCash)}`}
-          actions={[
-            {
-              id: 'goals',
-              label: 'Metas',
-              icon: <FintechGoalsIcon active={activeTab === 'future_purchases'} />,
-              onPress: () => handleSelectTab('future_purchases'),
-              active: activeTab === 'future_purchases',
-            },
-            {
-              id: 'tips',
-              label: 'Análisis',
-              icon: <FintechAnalyticsIcon />,
-              onPress: () =>
-                router.push({ pathname: '/(main)/tips', params: { period } }),
-            },
-            {
-              id: 'export-csv',
-              label: exportingQuick ? 'CSV...' : 'Reporte',
-              icon: <FintechExportIcon />,
-              onPress: handleQuickExportCsv,
-              disabled: exportingQuick,
-            },
-            {
-              id: 'profile',
-              label: 'Perfil',
-              icon: <FintechProfileIcon />,
-              onPress: () => router.push('/(main)/profile'),
-            },
-          ]}
-          footerContent={
-            <View style={{ gap: theme.spacing.md }}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.headerControlsScroll}
-              >
-                {period !== getCurrentPeriod() ? (
-                  <Pressable
-                    onPress={() => setPeriod(getCurrentPeriod())}
-                    style={styles.todayChip}
+        {/* Contenido del Módulo Seleccionado */}
+        {activeTab === 'summary' ? (
+          <>
+            {/* Tarjeta Superior Ambiental de Cabecera y Patrimonio Neto (solo en Resumen) */}
+            <AmbientHeroCard
+              capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
+              capsuleIcon={<BrandLogo size={18} />}
+              onPressCapsule={() => setPeriod(getCurrentPeriod())}
+              onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
+              onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
+              flameCount={intelligenceReport.insights.length}
+              flameAlert={intelligenceReport.overallScore < 65}
+              onPressFlame={() =>
+                router.push({ pathname: '/(main)/tips', params: { period } })
+              }
+              ringPercent={intelligenceReport.overallScore}
+              ringAlert={intelligenceReport.overallScore < 50}
+              eyebrowLabel={
+                isCurrentPeriod
+                  ? 'Patrimonio neto consolidado'
+                  : `Patrimonio neto proyectado (${formatPeriodFull(period)})`
+              }
+              badgeText={
+                !isCurrentPeriod
+                  ? `${projected.diffFromCurrentNetWorth >= 0 ? '+' : ''}${formatCLP(projected.diffFromCurrentNetWorth)} vs hoy`
+                  : `Margen s/ahorro ${formatCLP(netWorthWithoutSavings)}`
+              }
+              badgeArrow={
+                !isCurrentPeriod
+                  ? projected.diffFromCurrentNetWorth >= 0
+                    ? '↑'
+                    : '↓'
+                  : netWorthWithoutSavings >= 0
+                    ? '↑'
+                    : '↓'
+              }
+              badgeNegative={
+                !isCurrentPeriod
+                  ? projected.diffFromCurrentNetWorth < 0
+                  : netWorthWithoutSavings < 0
+              }
+              heroValue={formatCLP(netWorthWithSavings)}
+              subtitle={`Ingresos ${formatCLP(monthlyIncome)} · Ahorro ${formatCLP(savingsTotal)} · Deudas ${formatCLP(totalDebt)} · Libre ${formatCLP(monthlyFreeCash)}`}
+              actions={[
+                {
+                  id: 'goals',
+                  label: 'Metas',
+                  icon: <FintechGoalsIcon />,
+                  onPress: () => handleSelectTab('future_purchases'),
+                },
+                {
+                  id: 'tips',
+                  label: 'Análisis',
+                  icon: <FintechAnalyticsIcon />,
+                  onPress: () =>
+                    router.push({ pathname: '/(main)/tips', params: { period } }),
+                },
+                {
+                  id: 'export-csv',
+                  label: exportingQuick ? 'CSV...' : 'Reporte',
+                  icon: <FintechExportIcon />,
+                  onPress: handleQuickExportCsv,
+                  disabled: exportingQuick,
+                },
+                {
+                  id: 'profile',
+                  label: 'Perfil',
+                  icon: <FintechProfileIcon />,
+                  onPress: () => router.push('/(main)/profile'),
+                },
+              ]}
+              footerContent={
+                <View style={{ gap: theme.spacing.md }}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.headerControlsScroll}
                   >
-                    <Text style={styles.todayChipText}>Volver a Hoy</Text>
-                  </Pressable>
-                ) : null}
-
-                {/* Alternar Modo Oscuro / Claro rápido */}
-                {!isDesktop ? <ThemeToggleButton variant="icon" /> : null}
-
-                {/* Modo Privado / Ocultar Montos */}
-                <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
-              </ScrollView>
-
-              {/* Composición Consolidada de Deudas del Periodo */}
-              {totalDebt > 0 ? (
-                <View style={styles.debtCompositionRow}>
-                  <Text style={styles.debtCompositionLabel}>
-                    COMPOSICIÓN DE DEUDAS ({formatPeriodFull(period).toUpperCase()}):
-                  </Text>
-                  <View style={styles.debtCompositionChips}>
-                    {projected.creditCardsDebt > 0 ? (
-                      <View style={styles.debtCompChip}>
-                        <CreditCard
-                          size={12}
-                          color={theme.colors.textSecondary}
-                          strokeWidth={theme.icons.strokeWidth}
-                        />
-                        <Text style={styles.debtCompChipText}>
-                          Tarjetas: {formatCLP(projected.creditCardsDebt)}
-                        </Text>
-                      </View>
+                    {period !== getCurrentPeriod() ? (
+                      <Pressable
+                        onPress={() => setPeriod(getCurrentPeriod())}
+                        style={styles.todayChip}
+                      >
+                        <Text style={styles.todayChipText}>Volver a Hoy</Text>
+                      </Pressable>
                     ) : null}
 
-                    {projected.fixedLoansDebt > 0 ? (
-                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
-                        <Clock
-                          size={12}
-                          color={theme.colors.warning}
-                          strokeWidth={theme.icons.strokeWidth}
-                        />
-                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
-                          Préstamos & Créditos Fijos: {formatCLP(projected.fixedLoansDebt)}
-                        </Text>
-                      </View>
-                    ) : null}
+                    {/* Alternar Modo Oscuro / Claro rápido */}
+                    {!isDesktop ? <ThemeToggleButton variant="icon" /> : null}
 
-                    {projected.loansDebt > 0 ? (
-                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
-                        <Landmark
-                          size={12}
-                          color={theme.colors.warning}
-                          strokeWidth={theme.icons.strokeWidth}
-                        />
-                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
-                          Cuentas Préstamo: {formatCLP(projected.loansDebt)}
-                        </Text>
-                      </View>
-                    ) : null}
+                    {/* Modo Privado / Ocultar Montos */}
+                    <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
+                  </ScrollView>
 
-                    {projected.variableLoansDebt > 0 ? (
-                      <View style={[styles.debtCompChip, styles.debtCompChipDanger]}>
-                        <Wallet
-                          size={12}
-                          color={theme.colors.danger}
-                          strokeWidth={theme.icons.strokeWidth}
-                        />
-                        <Text style={[styles.debtCompChipText, { color: theme.colors.danger }]}>
-                          Deudas Variables: {formatCLP(projected.variableLoansDebt)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              ) : null}
-
-              {accounts.length === 0 ? (
-                <View style={styles.seedBanner}>
-                  <View style={styles.seedBannerTextCol}>
-                    <View style={styles.seedTitleRow}>
-                      <Sparkles
-                        size={16}
-                        color={theme.colors.accentLink}
-                        strokeWidth={theme.icons.strokeWidth}
-                      />
-                      <Text style={styles.seedTitle}>
-                        ¿Reemplazar tu Excel con 1 clic?
+                  {/* Composición Consolidada de Deudas del Periodo */}
+                  {totalDebt > 0 ? (
+                    <View style={styles.debtCompositionRow}>
+                      <Text style={styles.debtCompositionLabel}>
+                        COMPOSICIÓN DE DEUDAS ({formatPeriodFull(period).toUpperCase()}):
                       </Text>
-                    </View>
-                    <Text style={styles.seedDesc}>
-                      Carga tu estructura base (Santander, CMR Falabella, Apple + YouTube + SmartFit, Crédito Vehicular Dic 2026 y Cuentas de Ahorro 4% y 0%).
-                    </Text>
-                  </View>
-                  <TeslaButton
-                    title="Cargar Plantilla Excel"
-                    onPress={handleSeedExcelTemplate}
-                    loading={seeding}
-                  />
-                </View>
-              ) : null}
+                      <View style={styles.debtCompositionChips}>
+                        {projected.creditCardsDebt > 0 ? (
+                          <View style={styles.debtCompChip}>
+                            <CreditCard
+                              size={12}
+                              color={theme.colors.textSecondary}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
+                            <Text style={styles.debtCompChipText}>
+                              Tarjetas: {formatCLP(projected.creditCardsDebt)}
+                            </Text>
+                          </View>
+                        ) : null}
 
-              {/* Diagnóstico Financiero Executive Banner */}
-              {topInsight ? (
-                <Pressable
-                  onPress={() =>
-                    router.push({ pathname: '/(main)/tips', params: { period } })
-                  }
-                  style={({ pressed }) => [
-                    styles.intelligenceHighlightCard,
-                    topInsight.tone === 'critical' && styles.intelligenceCardCritical,
-                    topInsight.tone === 'warning' && styles.intelligenceCardWarning,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={styles.intelligenceHighlightLeft}>
-                    <View
-                      style={[
-                        styles.intelligenceIconBadge,
-                        topInsight.tone === 'critical'
-                          ? styles.intelligenceBadgeCritical
-                          : topInsight.tone === 'warning'
-                          ? styles.intelligenceBadgeWarning
-                          : styles.intelligenceBadgeDefault,
-                      ]}
-                    >
-                      <Sparkles
-                        size={15}
-                        color={
-                          topInsight.tone === 'critical'
-                            ? theme.colors.danger
-                            : topInsight.tone === 'warning'
-                            ? theme.colors.warning
-                            : theme.colors.accentLink
-                        }
-                        strokeWidth={theme.icons.strokeWidth}
-                      />
-                    </View>
-                    <View style={styles.intelligenceTextCol}>
-                      <View style={styles.intelligenceMetaRow}>
-                        <Text style={styles.intelligenceEyebrow}>
-                          DIAGNÓSTICO FINANCIERO
-                        </Text>
-                        <View style={styles.intelligenceScorePill}>
-                          <Text style={styles.intelligenceScorePillText}>
-                            Score: {intelligenceReport.overallScore}/100 ·{' '}
-                            {intelligenceReport.healthStatus}
-                          </Text>
-                        </View>
-                        {topInsight.potentialSavingsCLP ? (
-                          <View style={styles.intelligenceSavingsPill}>
-                            <Text style={styles.intelligenceSavingsPillText}>
-                              +{formatCLP(topInsight.potentialSavingsCLP)}/mes
+                        {projected.fixedLoansDebt > 0 ? (
+                          <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                            <Clock
+                              size={12}
+                              color={theme.colors.warning}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
+                            <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
+                              Préstamos & Créditos Fijos: {formatCLP(projected.fixedLoansDebt)}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {projected.loansDebt > 0 ? (
+                          <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                            <Landmark
+                              size={12}
+                              color={theme.colors.warning}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
+                            <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
+                              Cuentas Préstamo: {formatCLP(projected.loansDebt)}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {projected.variableLoansDebt > 0 ? (
+                          <View style={[styles.debtCompChip, styles.debtCompChipDanger]}>
+                            <Wallet
+                              size={12}
+                              color={theme.colors.danger}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
+                            <Text style={[styles.debtCompChipText, { color: theme.colors.danger }]}>
+                              Deudas Variables: {formatCLP(projected.variableLoansDebt)}
                             </Text>
                           </View>
                         ) : null}
                       </View>
-                      <Text style={styles.intelligenceTitle} numberOfLines={1}>
-                        {topInsight.title}
-                      </Text>
-                      <Text style={styles.intelligenceDesc} numberOfLines={2}>
-                        {topInsight.summary} {topInsight.actionStep}
-                      </Text>
                     </View>
-                  </View>
+                  ) : null}
 
-                  <View style={styles.intelligenceActionBtn}>
-                    <Text style={styles.intelligenceActionBtnText}>Ver Análisis</Text>
-                    <ChevronRight
-                      size={14}
-                      color={theme.colors.accentLink}
-                      strokeWidth={theme.icons.strokeWidth}
-                    />
-                  </View>
-                </Pressable>
-              ) : null}
-            </View>
-          }
-        />
+                  {accounts.length === 0 ? (
+                    <View style={styles.seedBanner}>
+                      <View style={styles.seedBannerTextCol}>
+                        <View style={styles.seedTitleRow}>
+                          <Sparkles
+                            size={16}
+                            color={theme.colors.accentLink}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
+                          <Text style={styles.seedTitle}>
+                            ¿Reemplazar tu Excel con 1 clic?
+                          </Text>
+                        </View>
+                        <Text style={styles.seedDesc}>
+                          Carga tu estructura base (Santander, CMR Falabella, Apple + YouTube + SmartFit, Crédito Vehicular Dic 2026 y Cuentas de Ahorro 4% y 0%).
+                        </Text>
+                      </View>
+                      <TeslaButton
+                        title="Cargar Plantilla Excel"
+                        onPress={handleSeedExcelTemplate}
+                        loading={seeding}
+                      />
+                    </View>
+                  ) : null}
 
-        {/* Contenido del Módulo Seleccionado */}
-        {activeTab === 'summary' ? (
-          <ExecutiveSummarySection
-            period={period}
-            onChangePeriod={setPeriod}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            paidItemIdsInPeriod={paidItemIdsInPeriod}
-            variableExpenses={variableExpenses}
-            onNavigateTab={handleSelectTab}
-          />
+                  {/* Diagnóstico Financiero Executive Banner */}
+                  {topInsight ? (
+                    <Pressable
+                      onPress={() =>
+                        router.push({ pathname: '/(main)/tips', params: { period } })
+                      }
+                      style={({ pressed }) => [
+                        styles.intelligenceHighlightCard,
+                        topInsight.tone === 'critical' && styles.intelligenceCardCritical,
+                        topInsight.tone === 'warning' && styles.intelligenceCardWarning,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <View style={styles.intelligenceHighlightLeft}>
+                        <View
+                          style={[
+                            styles.intelligenceIconBadge,
+                            topInsight.tone === 'critical'
+                              ? styles.intelligenceBadgeCritical
+                              : topInsight.tone === 'warning'
+                              ? styles.intelligenceBadgeWarning
+                              : styles.intelligenceBadgeDefault,
+                          ]}
+                        >
+                          <Sparkles
+                            size={15}
+                            color={
+                              topInsight.tone === 'critical'
+                                ? theme.colors.danger
+                                : topInsight.tone === 'warning'
+                                ? theme.colors.warning
+                                : theme.colors.accentLink
+                            }
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
+                        </View>
+                        <View style={styles.intelligenceTextCol}>
+                          <View style={styles.intelligenceMetaRow}>
+                            <Text style={styles.intelligenceEyebrow}>
+                              DIAGNÓSTICO FINANCIERO
+                            </Text>
+                            <View style={styles.intelligenceScorePill}>
+                              <Text style={styles.intelligenceScorePillText}>
+                                Score: {intelligenceReport.overallScore}/100 ·{' '}
+                                {intelligenceReport.healthStatus}
+                              </Text>
+                            </View>
+                            {topInsight.potentialSavingsCLP ? (
+                              <View style={styles.intelligenceSavingsPill}>
+                                <Text style={styles.intelligenceSavingsPillText}>
+                                  +{formatCLP(topInsight.potentialSavingsCLP)}/mes
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.intelligenceTitle} numberOfLines={1}>
+                            {topInsight.title}
+                          </Text>
+                          <Text style={styles.intelligenceDesc} numberOfLines={2}>
+                            {topInsight.summary} {topInsight.actionStep}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.intelligenceActionBtn}>
+                        <Text style={styles.intelligenceActionBtnText}>Ver Análisis</Text>
+                        <ChevronRight
+                          size={14}
+                          color={theme.colors.accentLink}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                      </View>
+                    </Pressable>
+                  ) : null}
+                </View>
+              }
+            />
+
+            <ExecutiveSummarySection
+              period={period}
+              onChangePeriod={setPeriod}
+              accounts={accounts}
+              recurringItems={recurringItems}
+              paidItemIdsInPeriod={paidItemIdsInPeriod}
+              variableExpenses={variableExpenses}
+              onNavigateTab={handleSelectTab}
+            />
+          </>
         ) : null}
 
         {activeTab === 'wallet' ? (
