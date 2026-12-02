@@ -72,7 +72,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.logoWrap}>
-            <BrandLogo size={68} framed />
+            <BrandLogo size={68} />
           </View>
 
           <Text style={styles.title}>FinanzApp</Text>

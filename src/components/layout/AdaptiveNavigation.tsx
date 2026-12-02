@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, Text, TextStyle, View, ViewStyle } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Href, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,8 +76,70 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
   const isWeb = Platform.OS === 'web';
-  const webPointerStyle: ViewStyle | undefined = isWeb
-    ? ({ cursor: 'pointer' } as ViewStyle)
+  const inactiveIconColor = isDark
+    ? 'rgba(245, 247, 250, 0.62)'
+    : 'rgba(17, 19, 24, 0.54)';
+  const hoverIconColor = isDark
+    ? 'rgba(245, 247, 250, 0.92)'
+    : 'rgba(17, 19, 24, 0.88)';
+
+  const webInteractiveStyle: ViewStyle | undefined = isWeb
+    ? ({
+      cursor: 'pointer',
+      transitionProperty:
+        'background-color, border-color, box-shadow, transform, opacity',
+      transitionDuration: '180ms',
+      transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    } as ViewStyle)
+    : undefined;
+
+  // Superficie Liquid Glass translúcida con refracción y reflejos especulares
+  const liquidGlassShellWeb: ViewStyle | undefined = isWeb
+    ? ({
+      backgroundColor: isDark
+        ? 'rgba(18, 20, 26, 0.10)' // Antes 0.56
+        : 'rgba(255, 255, 255, 0.10)', // Antes 0.62
+      backgroundImage: isDark
+        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(255, 255, 255, 0.01) 72%, rgba(255, 255, 255, 0.04) 100%)'
+        : 'linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 28%, rgba(236, 239, 246, 0.15) 100%)', // Antes 0.88 / 0.44 / 0.58
+      backdropFilter: 'blur(28px) saturate(190%)',
+      WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+      // ... bordes y sombras intactos para mantener el efecto vidrio
+    } as ViewStyle)
+    : undefined;
+
+  // Burbuja / lente activa Liquid Glass (como la cápsula "Home" del referente)
+  const liquidGlassActiveLensWeb: ViewStyle | undefined = isWeb
+    ? ({
+      backgroundColor: isDark
+        ? 'rgba(255, 255, 255, 0.09)'
+        : 'rgba(255, 255, 255, 0.86)',
+      backgroundImage: isDark
+        ? 'radial-gradient(circle at 50% 35%, rgba(250, 107, 107, 0.16) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.09) 100%), linear-gradient(180deg, rgba(255, 255, 255, 0.19) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.11) 100%)'
+        : 'radial-gradient(circle at 50% 32%, rgba(250, 107, 107, 0.12) 0%, rgba(255, 255, 255, 0.65) 60%), linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 245, 251, 0.82) 100%)',
+      borderColor: isDark
+        ? 'rgba(255, 255, 255, 0.20)'
+        : 'rgba(255, 255, 255, 0.96)',
+      boxShadow: isDark
+        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.30)'
+        : 'inset 0 1px 0 rgba(255, 255, 255, 1), 0 5px 14px rgba(15, 17, 21, 0.09)',
+    } as ViewStyle)
+    : undefined;
+
+  const liquidGlassTooltipWeb: ViewStyle | undefined = isWeb
+    ? ({
+      backgroundColor: isDark
+        ? 'rgba(22, 25, 32, 0.72)'
+        : 'rgba(255, 255, 255, 0.80)',
+      backdropFilter: 'blur(20px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+      borderColor: isDark
+        ? 'rgba(255, 255, 255, 0.18)'
+        : 'rgba(255, 255, 255, 0.92)',
+      boxShadow: isDark
+        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 26px rgba(0, 0, 0, 0.48)'
+        : 'inset 0 1px 0 rgba(255, 255, 255, 1), 0 10px 24px rgba(15, 17, 21, 0.12)',
+    } as ViewStyle)
     : undefined;
 
   const handleLogout = async () => {
@@ -81,7 +150,10 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   const renderRailTooltip = (key: string, label: string) => {
     if (!isWeb || hoveredKey !== key) return null;
     return (
-      <View pointerEvents="none" style={styles.railTooltip}>
+      <View
+        pointerEvents="none"
+        style={[styles.railTooltip, liquidGlassTooltipWeb]}
+      >
         <Text numberOfLines={1} style={styles.railTooltipText}>
           {label}
         </Text>
@@ -92,17 +164,21 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   if (isDesktop) {
     return (
       <View style={styles.desktopRoot}>
-        {/* Rail lateral flotante compacto estilo cápsula Liquid Glass */}
+        {/* Rail lateral flotante Liquid Glass (cápsula vertical completa) */}
         <View style={styles.railColumn}>
-          <View style={styles.railDockOuter}>
-            <View style={styles.railDockGlassBg}>
-              <BlurView
-                intensity={40}
-                tint={theme.colors.blurTint}
-                style={styles.railBlurFill}
-              />
-              <View pointerEvents="none" style={styles.railTopSpecular} />
-            </View>
+          <View style={[styles.railDockOuter, liquidGlassShellWeb]}>
+            {/* BlurView y destellos nativos en iOS/Android; en Web el borde especular curvo viene de inset box-shadow + backdrop-filter */}
+            {!isWeb ? (
+              <View pointerEvents="none" style={styles.railDockGlassBg}>
+                <BlurView
+                  intensity={isDark ? 65 : 75}
+                  tint={theme.colors.blurTint}
+                  style={styles.railBlurFill}
+                />
+                <View style={styles.railTopSpecular} />
+                <View style={styles.railBottomSpecular} />
+              </View>
+            ) : null}
 
             <View style={styles.railDockContent}>
               {/* Marca compacta */}
@@ -119,11 +195,12 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                   accessibilityLabel="FinanzApp Inicio"
                   style={({ pressed }) => [
                     styles.railBrandBtn,
-                    webPointerStyle,
+                    hoveredKey === 'brand' && styles.railIconBtnHover,
+                    webInteractiveStyle,
                     pressed && styles.itemPressed,
                   ]}
                 >
-                  <BrandLogo size={26} framed />
+                  <BrandLogo size={28} />
                 </Pressable>
                 {renderRailTooltip('brand', 'FinanzApp · CLP')}
               </View>
@@ -136,6 +213,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                   const isActive =
                     pathname === item.matchPath ||
                     pathname.startsWith(item.matchPath);
+                  const isHovered = hoveredKey === item.key;
                   const IconComponent = item.icon;
 
                   return (
@@ -148,9 +226,9 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                         onHoverOut={
                           isWeb
                             ? () =>
-                                setHoveredKey((k) =>
-                                  k === item.key ? null : k
-                                )
+                              setHoveredKey((k) =>
+                                k === item.key ? null : k
+                              )
                             : undefined
                         }
                         accessibilityRole="button"
@@ -159,21 +237,28 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                         style={({ pressed }) => [
                           styles.railIconBtn,
                           isActive && styles.railIconBtnActive,
-                          !isActive &&
-                            hoveredKey === item.key &&
-                            styles.railIconBtnHover,
-                          webPointerStyle,
+                          isActive && liquidGlassActiveLensWeb,
+                          !isActive && isHovered && styles.railIconBtnHover,
+                          webInteractiveStyle,
                           pressed && styles.itemPressed,
                         ]}
                       >
+                        {isActive && !isWeb ? (
+                          <View
+                            pointerEvents="none"
+                            style={styles.activeLensTopGlint}
+                          />
+                        ) : null}
                         <IconComponent
                           size={19}
                           color={
                             isActive
-                              ? theme.colors.voltText
-                              : theme.colors.textSecondary
+                              ? theme.colors.accent
+                              : isHovered
+                                ? hoverIconColor
+                                : inactiveIconColor
                           }
-                          strokeWidth={theme.icons.strokeWidth}
+                          strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
                         />
                       </Pressable>
                       {renderRailTooltip(item.key, item.label)}
@@ -184,7 +269,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
 
               <View style={styles.railDivider} />
 
-              {/* Utilidades rápidas del boceto: Toggle Light/Dark + Ocultar */}
+              {/* Utilidades rápidas: Toggle Light/Dark + Ocultar */}
               <View style={styles.railGroup}>
                 <View style={styles.railItemSlot}>
                   <Pressable
@@ -202,20 +287,28 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     style={({ pressed }) => [
                       styles.railIconBtn,
                       hoveredKey === 'theme' && styles.railIconBtnHover,
-                      webPointerStyle,
+                      webInteractiveStyle,
                       pressed && styles.itemPressed,
                     ]}
                   >
                     {isDark ? (
                       <Sun
                         size={18}
-                        color={theme.colors.textSecondary}
+                        color={
+                          hoveredKey === 'theme'
+                            ? hoverIconColor
+                            : inactiveIconColor
+                        }
                         strokeWidth={theme.icons.strokeWidth}
                       />
                     ) : (
                       <Moon
                         size={18}
-                        color={theme.colors.textSecondary}
+                        color={
+                          hoveredKey === 'theme'
+                            ? hoverIconColor
+                            : inactiveIconColor
+                        }
                         strokeWidth={theme.icons.strokeWidth}
                       />
                     )}
@@ -235,7 +328,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     onHoverOut={
                       isWeb
                         ? () =>
-                            setHoveredKey((k) => (k === 'privacy' ? null : k))
+                          setHoveredKey((k) => (k === 'privacy' ? null : k))
                         : undefined
                     }
                     accessibilityRole="button"
@@ -247,24 +340,29 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     }
                     style={({ pressed }) => [
                       styles.railIconBtn,
-                      isPrivacyEnabled && styles.railIconBtnAccent,
+                      isPrivacyEnabled && styles.railIconBtnActive,
+                      isPrivacyEnabled && liquidGlassActiveLensWeb,
                       !isPrivacyEnabled &&
-                        hoveredKey === 'privacy' &&
-                        styles.railIconBtnHover,
-                      webPointerStyle,
+                      hoveredKey === 'privacy' &&
+                      styles.railIconBtnHover,
+                      webInteractiveStyle,
                       pressed && styles.itemPressed,
                     ]}
                   >
                     {isPrivacyEnabled ? (
                       <EyeOff
                         size={18}
-                        color={theme.colors.accentLink}
-                        strokeWidth={theme.icons.strokeWidth}
+                        color={theme.colors.accent}
+                        strokeWidth={2}
                       />
                     ) : (
                       <Eye
                         size={18}
-                        color={theme.colors.textSecondary}
+                        color={
+                          hoveredKey === 'privacy'
+                            ? hoverIconColor
+                            : inactiveIconColor
+                        }
                         strokeWidth={theme.icons.strokeWidth}
                       />
                     )}
@@ -296,7 +394,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                   style={({ pressed }) => [
                     styles.railIconBtn,
                     hoveredKey === 'logout' && styles.railIconBtnDangerHover,
-                    webPointerStyle,
+                    webInteractiveStyle,
                     pressed && styles.itemPressed,
                   ]}
                 >
@@ -305,7 +403,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                     color={
                       hoveredKey === 'logout'
                         ? theme.colors.danger
-                        : theme.colors.textSecondary
+                        : inactiveIconColor
                     }
                     strokeWidth={theme.icons.strokeWidth}
                   />
@@ -322,66 +420,82 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
     );
   }
 
-  // Vista Móvil: Barra inferior flotante estilo Glass Pill
+  // Vista Móvil: Cápsula flotante inferior Liquid Glass (icono + etiqueta apilados con lente activa)
   return (
     <View style={styles.mobileRoot}>
       <View style={styles.mobileContent}>{children}</View>
 
       <View
+        pointerEvents="box-none"
         style={[
           styles.bottomBarContainer,
-          { paddingBottom: Math.max(insets.bottom, 12) },
+          { paddingBottom: Math.max(insets.bottom, 14) },
         ]}
       >
-        <View style={styles.bottomBarOuter}>
+        <View style={[styles.bottomBarOuter, liquidGlassShellWeb]}>
           <View style={styles.bottomBarClip}>
-            <BlurView
-              intensity={45}
-              tint={theme.colors.blurTint}
-              style={styles.bottomBarBlur}
-            >
-              <View pointerEvents="none" style={styles.bottomBarSpecular} />
-              <View style={styles.bottomBarInner}>
-                {NAV_ITEMS.map((item) => {
-                  const isActive =
-                    pathname === item.matchPath ||
-                    pathname.startsWith(item.matchPath);
-                  const IconComponent = item.icon;
+            {!isWeb ? (
+              <>
+                <BlurView
+                  intensity={isDark ? 70 : 80}
+                  tint={theme.colors.blurTint}
+                  style={styles.bottomBarNativeBlur}
+                />
+                <View pointerEvents="none" style={styles.bottomBarTopSpecular} />
+                <View
+                  pointerEvents="none"
+                  style={styles.bottomBarBottomSpecular}
+                />
+              </>
+            ) : null}
 
-                  return (
-                    <Pressable
-                      key={item.key}
-                      onPress={() => router.push(item.href)}
-                      style={({ pressed }) => [
-                        styles.bottomBarItem,
-                        isActive && styles.bottomBarItemActive,
-                        webPointerStyle,
-                        pressed && styles.itemPressed,
+            <View style={styles.bottomBarInner}>
+              {NAV_ITEMS.map((item) => {
+                const isActive =
+                  pathname === item.matchPath ||
+                  pathname.startsWith(item.matchPath);
+                const IconComponent = item.icon;
+
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => router.push(item.href)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                    accessibilityLabel={item.label}
+                    style={({ pressed }) => [
+                      styles.bottomBarItem,
+                      isActive && styles.bottomBarItemActive,
+                      isActive && liquidGlassActiveLensWeb,
+                      webInteractiveStyle,
+                      pressed && styles.itemPressed,
+                    ]}
+                  >
+                    {isActive && !isWeb ? (
+                      <View
+                        pointerEvents="none"
+                        style={styles.bottomActiveTopGlint}
+                      />
+                    ) : null}
+
+                    <IconComponent
+                      size={19}
+                      color={isActive ? theme.colors.accent : inactiveIconColor}
+                      strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.bottomBarText,
+                        isActive && styles.bottomBarTextActive,
                       ]}
                     >
-                      <IconComponent
-                        size={18}
-                        color={
-                          isActive
-                            ? theme.colors.voltText
-                            : theme.colors.textSecondary
-                        }
-                        strokeWidth={theme.icons.strokeWidth}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.bottomBarText,
-                          isActive && styles.bottomBarTextActive,
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </BlurView>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
       </View>
@@ -390,7 +504,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
 }
 
 const createStyles = (theme: AppTheme) => ({
-  // Desktop / Tablet (Compact Floating Icon Rail)
+  // Desktop / Tablet (Compact Floating Liquid Glass Vertical Pill)
   desktopRoot: {
     flex: 1,
     width: '100%' as const,
@@ -399,7 +513,7 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.canvas,
   },
   railColumn: {
-    width: 84,
+    width: 86,
     paddingLeft: 16,
     paddingRight: 8,
     paddingTop: 28,
@@ -407,11 +521,15 @@ const createStyles = (theme: AppTheme) => ({
     zIndex: 60,
   },
   railDockOuter: {
-    width: 60,
-    borderRadius: 24,
+    width: 62,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: theme.colors.glassBorderStrong,
-    backgroundColor: theme.colors.glassFill,
+    borderColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.16)'
+      : 'rgba(15, 17, 21, 0.12)',
+    backgroundColor: theme.isDark
+      ? 'rgba(20, 22, 28, 0.72)'
+      : 'rgba(255, 255, 255, 0.76)',
     position: 'relative' as const,
     ...theme.shadows.floating,
   },
@@ -421,7 +539,7 @@ const createStyles = (theme: AppTheme) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 23,
+    borderRadius: theme.radius.pill,
     overflow: 'hidden' as const,
   },
   railBlurFill: {
@@ -430,13 +548,27 @@ const createStyles = (theme: AppTheme) => ({
   railTopSpecular: {
     position: 'absolute' as const,
     top: 0,
-    left: 10,
-    right: 10,
+    left: 14,
+    right: 14,
     height: 1,
-    backgroundColor: theme.colors.topHighlight,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.30)'
+      : 'rgba(255, 255, 255, 0.98)',
+    borderRadius: 1,
+  },
+  railBottomSpecular: {
+    position: 'absolute' as const,
+    bottom: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : 'rgba(15, 17, 21, 0.06)',
+    borderRadius: 1,
   },
   railDockContent: {
-    paddingVertical: 10,
+    paddingVertical: 11,
     paddingHorizontal: 8,
     alignItems: 'center' as const,
     gap: 8,
@@ -453,37 +585,58 @@ const createStyles = (theme: AppTheme) => ({
   railBrandBtn: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: theme.radius.pill,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   railDivider: {
-    width: 26,
+    width: 24,
     height: 1,
-    backgroundColor: theme.colors.divider,
-    marginVertical: 2,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : 'rgba(15, 17, 21, 0.08)',
+    marginVertical: 1,
   },
   railIconBtn: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     position: 'relative' as const,
   },
   railIconBtnHover: {
-    backgroundColor: theme.colors.pillHover,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.07)'
+      : 'rgba(15, 17, 21, 0.05)',
+    borderColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : 'rgba(15, 17, 21, 0.06)',
   },
   railIconBtnDangerHover: {
     backgroundColor: theme.colors.dangerSoft,
+    borderColor: theme.colors.dangerBorder,
   },
   railIconBtnActive: {
-    backgroundColor: theme.colors.voltBg,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.12)'
+      : 'rgba(255, 255, 255, 0.88)',
+    borderColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.22)'
+      : 'rgba(255, 255, 255, 0.96)',
   },
-  railIconBtnAccent: {
-    backgroundColor: theme.colors.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.colors.accentBorder,
+  activeLensTopGlint: {
+    position: 'absolute' as const,
+    top: 1,
+    left: 10,
+    right: 10,
+    height: 1,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.34)'
+      : 'rgba(255, 255, 255, 1)',
+    borderRadius: 1,
   },
   privacyActiveDot: {
     position: 'absolute' as const,
@@ -496,10 +649,10 @@ const createStyles = (theme: AppTheme) => ({
   },
   railTooltip: {
     position: 'absolute' as const,
-    left: 56,
-    paddingHorizontal: 10,
+    left: 58,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
     backgroundColor: theme.colors.cardElevated,
@@ -520,7 +673,7 @@ const createStyles = (theme: AppTheme) => ({
     height: '100%' as const,
   },
 
-  // Mobile (Floating Bottom Pill)
+  // Mobile (Floating Bottom Liquid Glass Pill)
   mobileRoot: {
     flex: 1,
     width: '100%' as const,
@@ -534,19 +687,23 @@ const createStyles = (theme: AppTheme) => ({
   },
   bottomBarContainer: {
     position: 'absolute' as const,
-    left: theme.spacing.base,
-    right: theme.spacing.base,
+    left: 16,
+    right: 16,
     bottom: 0,
     alignItems: 'center' as const,
     zIndex: 100,
   },
   bottomBarOuter: {
     width: '100%' as const,
-    maxWidth: 400,
+    maxWidth: 380,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: theme.colors.glassBorderStrong,
-    backgroundColor: theme.colors.glassFill,
+    borderColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.16)'
+      : 'rgba(15, 17, 21, 0.12)',
+    backgroundColor: theme.isDark
+      ? 'rgba(20, 22, 28, 0.72)'
+      : 'rgba(255, 255, 255, 0.76)',
     ...theme.shadows.floating,
   },
   bottomBarClip: {
@@ -555,46 +712,87 @@ const createStyles = (theme: AppTheme) => ({
     overflow: 'hidden' as const,
     position: 'relative' as const,
   },
-  bottomBarSpecular: {
+  bottomBarNativeBlur: {
     position: 'absolute' as const,
     top: 0,
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  bottomBarTopSpecular: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 24,
+    right: 24,
     height: 1,
-    backgroundColor: theme.colors.topHighlight,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.28)'
+      : 'rgba(255, 255, 255, 0.98)',
     zIndex: 2,
   },
-  bottomBarBlur: {
-    width: '100%' as const,
+  bottomBarBottomSpecular: {
+    position: 'absolute' as const,
+    bottom: 0,
+    left: 28,
+    right: 28,
+    height: 1,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : 'rgba(15, 17, 21, 0.06)',
+    zIndex: 2,
   },
   bottomBarInner: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
-    padding: 6,
+    padding: 5,
+    gap: 4,
   },
   bottomBarItem: {
     flex: 1,
-    flexDirection: 'row' as const,
+    flexDirection: 'column' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: 6,
-    height: 44,
+    gap: 3,
+    height: 52,
     borderRadius: theme.radius.pill,
-    paddingHorizontal: theme.spacing.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: 10,
+    position: 'relative' as const,
   },
   bottomBarItemActive: {
-    backgroundColor: theme.colors.voltBg,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.11)'
+      : 'rgba(255, 255, 255, 0.88)',
+    borderColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.20)'
+      : 'rgba(255, 255, 255, 0.96)',
+  },
+  bottomActiveTopGlint: {
+    position: 'absolute' as const,
+    top: 1,
+    left: 16,
+    right: 16,
+    height: 1,
+    backgroundColor: theme.isDark
+      ? 'rgba(255, 255, 255, 0.34)'
+      : 'rgba(255, 255, 255, 1)',
+    borderRadius: 1,
   },
   bottomBarText: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    ...theme.typography.bodySemiBold,
+    color: theme.isDark
+      ? 'rgba(245, 247, 250, 0.25)'
+      : 'rgba(17, 19, 24, 0.25)',
+    fontSize: 10.5,
+    ...theme.typography.bodyMedium,
   },
   bottomBarTextActive: {
-    color: theme.colors.voltText,
+    color: theme.colors.textPrimary,
+    ...theme.typography.bodySemiBold,
   },
   itemPressed: {
-    opacity: 0.8,
+    opacity: 0.52,
+    transform: [{ scale: 0.96 }],
   },
 });

@@ -1076,7 +1076,8 @@ export default function DashboardScreen() {
         {/* Tarjeta Superior Global: Resumen Patrimonio (siempre arriba del mazo) */}
         <AmbientHeroCard
           capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
-          capsuleIcon={<BrandLogo size={18} />}
+          capsuleIcon={<BrandLogo size={20} />}
+          bareCapsuleIcon
           onPressCapsule={() => setPeriod(getCurrentPeriod())}
           onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
           onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}

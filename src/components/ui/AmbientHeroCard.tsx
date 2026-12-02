@@ -412,6 +412,7 @@ export interface AmbientHeroAction {
 export interface AmbientHeroCardProps {
   capsuleLabel: string;
   capsuleIcon: React.ReactNode;
+  bareCapsuleIcon?: boolean;
   onPressCapsule?: () => void;
   onPrevPeriod?: () => void;
   onNextPeriod?: () => void;
@@ -435,6 +436,7 @@ export interface AmbientHeroCardProps {
 export function AmbientHeroCard({
   capsuleLabel,
   capsuleIcon,
+  bareCapsuleIcon = false,
   onPressCapsule,
   onPrevPeriod,
   onNextPeriod,
@@ -550,6 +552,8 @@ export function AmbientHeroCard({
                   strokeWidth={theme.icons.strokeWidth}
                 />
               </Pressable>
+            ) : bareCapsuleIcon ? (
+              <View style={styles.bareCapsuleIconWrap}>{capsuleIcon}</View>
             ) : (
               <View style={styles.personalAvatarCircle}>{capsuleIcon}</View>
             )}
@@ -563,9 +567,13 @@ export function AmbientHeroCard({
               ]}
             >
               {onPrevPeriod ? (
-                <View style={styles.personalAvatarCircleSmall}>
-                  {capsuleIcon}
-                </View>
+                bareCapsuleIcon ? (
+                  <View style={styles.bareCapsuleIconWrap}>{capsuleIcon}</View>
+                ) : (
+                  <View style={styles.personalAvatarCircleSmall}>
+                    {capsuleIcon}
+                  </View>
+                )
               ) : null}
               <Text numberOfLines={1} style={styles.personalCapsuleText}>
                 {capsuleLabel}
@@ -804,6 +812,10 @@ const createStyles = (theme: AppTheme) => ({
     height: 22,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.surfaceTonal,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  bareCapsuleIconWrap: {
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
