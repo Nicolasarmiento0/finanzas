@@ -9,7 +9,6 @@ import {
 import { useRouter } from 'expo-router';
 import {
   CheckSquare,
-  ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
@@ -38,6 +37,10 @@ import {
 } from '@/components/ui/AmbientHeroCard';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
+import {
+  StickyStackingCards,
+  StickyStackSectionItem,
+} from '@/components/ui/StickyStackingCards';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { usePrivacy } from '@/context/PrivacyContext';
@@ -98,6 +101,7 @@ import {
 import { formatCLP } from '@/lib/currency';
 import { exportMonthlyReportToCsv } from '@/lib/exportCsv';
 import {
+  calculateCreditCardMetrics,
   calculateProjectedPosition,
   formatPeriodFull,
   getCurrentPeriod,
@@ -117,44 +121,6 @@ type DashboardTab =
   | 'savings'
   | 'future_purchases'
   | 'projects';
-
-const DASHBOARD_TABS = [
-  {
-    id: 'summary',
-    icon: LayoutGrid,
-    label: 'Resumen',
-  },
-  {
-    id: 'wallet',
-    icon: Wallet,
-    label: 'Cuentas & Variables',
-  },
-  {
-    id: 'fixed',
-    icon: CheckSquare,
-    label: 'Gastos Fijos',
-  },
-  {
-    id: 'cards',
-    icon: CreditCard,
-    label: 'Tarjetas',
-  },
-  {
-    id: 'savings',
-    icon: PiggyBank,
-    label: 'Ahorro',
-  },
-  {
-    id: 'future_purchases',
-    icon: ShoppingBag,
-    label: 'Compras Futuras',
-  },
-  {
-    id: 'projects',
-    icon: Compass,
-    label: 'Proyectos',
-  },
-] as const;
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -182,73 +148,52 @@ export default function DashboardScreen() {
 
   const mainScrollRef = useRef<ScrollView>(null);
   const futurePurchasesTopYRef = useRef<number>(0);
-  const topNavScrollRef = useRef<ScrollView>(null);
-  const topNavViewportWidthRef = useRef<number>(0);
-  const topNavContentWidthRef = useRef<number>(0);
-  const topNavScrollXRef = useRef<number>(0);
-  const topNavTabLayoutsRef = useRef<Record<string, { x: number; width: number }>>({});
-  const [topNavScrollState, setTopNavScrollState] = useState({
-    overflowing: false,
-    canScrollLeft: false,
-    canScrollRight: false,
-  });
+  const deckTopYRef = useRef<number>(0);
+  const activeCardOffsetInDeckRef = useRef<number>(0);
+  const activeBodyOffsetInDeckRef = useRef<number>(0);
+  const isDeckDockedRef = useRef<boolean>(false);
+  const [isDeckDocked, setIsDeckDocked] = useState(false);
 
-  const updateTopNavScrollState = useCallback(() => {
-    const viewportW = topNavViewportWidthRef.current;
-    const contentW = topNavContentWidthRef.current;
-    const scrollX = topNavScrollXRef.current;
-    if (viewportW <= 0 || contentW <= 0) return;
-
-    const overflowing = contentW > viewportW + 4;
-    const canScrollLeft = overflowing && scrollX > 6;
-    const canScrollRight = overflowing && scrollX + viewportW < contentW - 6;
-
-    setTopNavScrollState((prev) =>
-      prev.overflowing === overflowing &&
-      prev.canScrollLeft === canScrollLeft &&
-      prev.canScrollRight === canScrollRight
-        ? prev
-        : { overflowing, canScrollLeft, canScrollRight }
-    );
+  const handleMainScrollY = useCallback((y: number) => {
+    const dockThreshold =
+      deckTopYRef.current + activeCardOffsetInDeckRef.current - 36;
+    const nextDocked = dockThreshold > 0 && y > dockThreshold;
+    if (nextDocked !== isDeckDockedRef.current) {
+      isDeckDockedRef.current = nextDocked;
+      setIsDeckDocked(nextDocked);
+    }
   }, []);
 
-  const nudgeTopNavScroll = useCallback((direction: -1 | 1) => {
-    const step = Math.max(150, topNavViewportWidthRef.current * 0.65);
-    const maxOffset = Math.max(
-      0,
-      topNavContentWidthRef.current - topNavViewportWidthRef.current
-    );
-    const nextX = Math.min(
-      maxOffset,
-      Math.max(0, topNavScrollXRef.current + direction * step)
-    );
-    topNavScrollRef.current?.scrollTo({ x: nextX, animated: true });
+  const handleScrollToDeck = useCallback(() => {
+    const targetY = Math.max(0, deckTopYRef.current - 12);
+    mainScrollRef.current?.scrollTo({ y: targetY, animated: true });
   }, []);
 
   const handleSelectTab = useCallback((tab: DashboardTab) => {
     setActiveTab(tab);
-    mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+    const targetY = Math.max(0, deckTopYRef.current - 12);
+    requestAnimationFrame(() => {
+      mainScrollRef.current?.scrollTo({ y: targetY, animated: true });
+    });
   }, []);
 
-  useEffect(() => {
-    const layout = topNavTabLayoutsRef.current[activeTab];
-    const viewportW = topNavViewportWidthRef.current;
-    const contentW = topNavContentWidthRef.current;
-    if (!layout || viewportW <= 0 || contentW <= viewportW + 4) return;
-    const maxOffset = Math.max(0, contentW - viewportW);
-    const centeredX = Math.min(
-      maxOffset,
-      Math.max(0, layout.x - (viewportW - layout.width) / 2)
-    );
-    topNavScrollRef.current?.scrollTo({ x: centeredX, animated: true });
-  }, [activeTab]);
-
   const handleScrollToCardsEdit = useCallback(() => {
-    mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+    const targetY = Math.max(
+      0,
+      deckTopYRef.current + activeBodyOffsetInDeckRef.current - 96
+    );
+    mainScrollRef.current?.scrollTo({ y: targetY, animated: true });
   }, []);
 
   const handleScrollToFuturePurchaseEdit = useCallback((localY?: number) => {
-    const targetY = Math.max(0, futurePurchasesTopYRef.current + (localY ?? 0) - 16);
+    const targetY = Math.max(
+      0,
+      deckTopYRef.current +
+        activeBodyOffsetInDeckRef.current +
+        futurePurchasesTopYRef.current +
+        (localY ?? 0) -
+        104
+    );
     mainScrollRef.current?.scrollTo({ y: targetY, animated: true });
   }, []);
 
@@ -761,9 +706,92 @@ export default function DashboardScreen() {
     }
   };
 
+  // Métricas compactas en vivo para los mini-KPIs de las tarjetas apiladas
+  const walletStackMetrics = useMemo(() => {
+    const checkingAccounts = accounts.filter((a) => a.type === 'checking');
+    const periodExpenses = variableExpenses.filter(
+      (e) => (e.period || e.date?.slice(0, 7)) === period
+    );
+    const totalVariables = periodExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const periodBalanceByAccount = new Map<string, number>();
+    for (const entry of monthlyCheckingBalances) {
+      if (entry.period === period) {
+        periodBalanceByAccount.set(entry.account_id, entry.initial_balance || 0);
+      }
+    }
+    const baseBalance = checkingAccounts.reduce(
+      (sum, acc) => sum + (periodBalanceByAccount.get(acc.id) ?? 0),
+      0
+    );
+    return {
+      hasBaseBalance: baseBalance > 0,
+      available: baseBalance - totalVariables,
+      totalVariables,
+      expensesCount: periodExpenses.length,
+    };
+  }, [accounts, variableExpenses, monthlyCheckingBalances, period]);
+
+  const fixedStackMetrics = useMemo(() => {
+    const activeFixedExpenses = activeInMonth.filter((i) => i.type === 'expense');
+    const paidCount = activeFixedExpenses.filter((e) =>
+      paidItemIdsInPeriod.has(e.id)
+    ).length;
+    return {
+      totalCount: activeFixedExpenses.length,
+      paidCount,
+    };
+  }, [activeInMonth, paidItemIdsInPeriod]);
+
+  const cardsStackMetrics = useMemo(() => {
+    const creditCards = accounts.filter((a) => a.type === 'credit_card');
+    let totalLimit = 0;
+    let totalUsed = 0;
+    for (const card of creditCards) {
+      const cardExpenses = recurringItems.filter(
+        (item) => item.account_id === card.id && item.type === 'expense'
+      );
+      const metrics = calculateCreditCardMetrics(
+        card,
+        cardExpenses,
+        period,
+        payments
+      );
+      totalLimit += metrics.creditLimit;
+      totalUsed += metrics.usedAmount;
+    }
+    const usagePercent =
+      totalLimit > 0 ? Math.round((totalUsed / totalLimit) * 100) : 0;
+    return {
+      count: creditCards.length,
+      totalUsed,
+      usagePercent,
+    };
+  }, [accounts, recurringItems, period, payments]);
+
+  const savingsAccountsCount = useMemo(
+    () => accounts.filter((a) => a.type === 'savings').length,
+    [accounts]
+  );
+
+  const pendingFuturePurchasesMetrics = useMemo(() => {
+    const pending = futurePurchases.filter((fp) => fp.status !== 'purchased');
+    return {
+      count: pending.length,
+      total: pending.reduce((sum, fp) => sum + fp.amount, 0),
+    };
+  }, [futurePurchases]);
+
+  const activeProjectsMetrics = useMemo(() => {
+    const active = projects.filter((p) => p.status !== 'completed');
+    return {
+      count: active.length,
+      total: active.reduce((sum, p) => sum + p.total_amount, 0),
+    };
+  }, [projects]);
+
   if (loading) {
     return (
-      <ScreenContainer centered={false} maxWidth={740}>
+      <ScreenContainer centered={false} maxWidth={760}>
         <View style={styles.loaderContainer}>
           <ActivityIndicator color={theme.colors.accent} size="large" />
         </View>
@@ -771,510 +799,557 @@ export default function DashboardScreen() {
     );
   }
 
-  const unifiedTopNavBar = (
-    <View
-      style={[
-        styles.topNavWrapper,
-        isDesktop ? styles.topNavWrapperDesktop : styles.topNavWrapperMobile,
-      ]}
-    >
-      <View style={styles.topNavInner}>
-        <View style={styles.topNavRail}>
-          {topNavScrollState.overflowing && topNavScrollState.canScrollLeft ? (
-            <Pressable
-              onPress={() => nudgeTopNavScroll(-1)}
-              hitSlop={8}
-              accessibilityLabel="Desplazar pestañas a la izquierda"
-              style={({ pressed }) => [
-                styles.topNavArrowBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronLeft
-                size={15}
-                color={theme.colors.textPrimary}
-                strokeWidth={theme.icons.strokeWidth}
-              />
-            </Pressable>
-          ) : null}
-
-          <ScrollView
-            ref={topNavScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onLayout={(e) => {
-              topNavViewportWidthRef.current = e.nativeEvent.layout.width;
-              updateTopNavScrollState();
-            }}
-            onContentSizeChange={(contentWidth) => {
-              topNavContentWidthRef.current = contentWidth;
-              updateTopNavScrollState();
-            }}
-            onScroll={(e) => {
-              topNavScrollXRef.current = e.nativeEvent.contentOffset.x;
-              updateTopNavScrollState();
-            }}
-            contentContainerStyle={[
-              styles.topNavScrollContent,
-              !topNavScrollState.overflowing && styles.topNavScrollCentered,
-            ]}
-          >
-            {DASHBOARD_TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const TabIcon = tab.icon;
-              return (
-                <Pressable
-                  key={tab.id}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: isActive }}
-                  onLayout={(e) => {
-                    topNavTabLayoutsRef.current[tab.id] = {
-                      x: e.nativeEvent.layout.x,
-                      width: e.nativeEvent.layout.width,
-                    };
-                  }}
-                  onPress={() => handleSelectTab(tab.id)}
-                  style={({ pressed }) => [
-                    styles.topNavItem,
-                    !topNavScrollState.overflowing && styles.topNavItemExpand,
-                    isActive && styles.topNavItemActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <TabIcon
-                    size={14}
-                    color={
-                      isActive
-                        ? theme.colors.voltText
-                        : theme.colors.textSecondary
-                    }
-                    strokeWidth={theme.icons.strokeWidth}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.topNavItemText,
-                      isActive && styles.topNavItemTextActive,
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {topNavScrollState.overflowing && topNavScrollState.canScrollRight ? (
-            <Pressable
-              onPress={() => nudgeTopNavScroll(1)}
-              hitSlop={8}
-              accessibilityLabel="Desplazar pestañas a la derecha"
-              style={({ pressed }) => [
-                styles.topNavArrowBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronRight
-                size={15}
-                color={theme.colors.textPrimary}
-                strokeWidth={theme.icons.strokeWidth}
-              />
-            </Pressable>
-          ) : null}
+  // Paleta de acentos fintech sutiles por sección (compatible con Dark & Light)
+  const stackSections: StickyStackSectionItem<DashboardTab>[] = [
+    {
+      id: 'summary',
+      label: 'Resumen',
+      subtitle: `Flujo libre y distribución · ${formatPeriodFull(period)}`,
+      icon: LayoutGrid,
+      accentColor: theme.colors.accentLink,
+      accentSoft: theme.colors.accentSoft,
+      accentBorder: theme.colors.accentBorder,
+      kpiValue: formatCLP(monthlyFreeCash),
+      kpiMeta: 'Flujo libre',
+      kpiTone: monthlyFreeCash >= 0 ? 'positive' : 'danger',
+      renderContent: () => (
+        <ExecutiveSummarySection
+          period={period}
+          onChangePeriod={setPeriod}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          paidItemIdsInPeriod={paidItemIdsInPeriod}
+          variableExpenses={variableExpenses}
+          onNavigateTab={handleSelectTab}
+        />
+      ),
+    },
+    {
+      id: 'wallet',
+      label: 'Cuentas & Variables',
+      subtitle: 'Saldo disponible y registro de gastos diarios',
+      icon: Wallet,
+      accentColor: theme.colors.success,
+      accentSoft: theme.colors.successSoft,
+      accentBorder: theme.colors.successBorder,
+      kpiValue: walletStackMetrics.hasBaseBalance
+        ? formatCLP(walletStackMetrics.available)
+        : formatCLP(walletStackMetrics.totalVariables),
+      kpiMeta: walletStackMetrics.hasBaseBalance
+        ? `${walletStackMetrics.expensesCount} variable(s)`
+        : `${walletStackMetrics.expensesCount} gasto(s)`,
+      kpiTone: walletStackMetrics.hasBaseBalance
+        ? walletStackMetrics.available >= 0
+          ? 'positive'
+          : 'danger'
+        : walletStackMetrics.totalVariables > 0
+        ? 'warning'
+        : 'neutral',
+      renderContent: () => (
+        <WalletSection
+          period={period}
+          onChangePeriod={setPeriod}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          variableExpenses={variableExpenses}
+          monthlyCheckingBalances={monthlyCheckingBalances}
+          onSaveMonthlyCheckingBalance={handleSaveMonthlyCheckingBalance}
+          onCreateAccount={handleCreateAccount}
+          onUpdateAccount={handleUpdateAccount}
+          onDeleteAccount={handleDeleteAccount}
+          onCreateVariableExpense={handleCreateVariableExpense}
+          onUpdateVariableExpense={handleUpdateVariableExpense}
+          onDeleteVariableExpense={handleDeleteVariableExpense}
+        />
+      ),
+    },
+    {
+      id: 'fixed',
+      label: 'Gastos Fijos',
+      subtitle: 'Checklist mensual y compromisos recurrentes',
+      icon: CheckSquare,
+      accentColor: theme.colors.warning,
+      accentSoft: theme.colors.warningSoft,
+      accentBorder: theme.colors.warningBorder,
+      kpiValue:
+        fixedStackMetrics.totalCount > 0
+          ? `${fixedStackMetrics.paidCount}/${fixedStackMetrics.totalCount} pagados`
+          : formatCLP(monthlyExpense),
+      kpiMeta: formatCLP(monthlyExpense),
+      kpiTone:
+        fixedStackMetrics.totalCount > 0 &&
+        fixedStackMetrics.paidCount === fixedStackMetrics.totalCount
+          ? 'positive'
+          : fixedStackMetrics.totalCount > 0
+          ? 'warning'
+          : 'neutral',
+      renderContent: () => (
+        <FixedItemsSection
+          period={period}
+          onChangePeriod={setPeriod}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          payments={payments}
+          paidItemIdsInPeriod={paidItemIdsInPeriod}
+          paidCardIdsInPeriod={paidCardIdsInPeriod}
+          onTogglePaid={handleToggleRecurringPaid}
+          onToggleCardPaid={handleToggleCardPaid}
+          onCreateRecurringItem={handleCreateRecurringItem}
+          onUpdateRecurringItem={handleUpdateRecurringItem}
+          onDeleteRecurringItem={handleDeleteRecurringItem}
+          onAddSubItem={handleAddSubItem}
+          onRemoveSubItem={handleRemoveSubItem}
+        />
+      ),
+    },
+    {
+      id: 'cards',
+      label: 'Tarjetas',
+      subtitle: `${cardsStackMetrics.count} tarjeta(s) · Cupo y cuotas`,
+      icon: CreditCard,
+      accentColor: theme.isDark ? '#60A5FA' : '#2563EB',
+      accentSoft: theme.isDark
+        ? 'rgba(96, 165, 250, 0.14)'
+        : 'rgba(37, 99, 235, 0.10)',
+      accentBorder: theme.isDark
+        ? 'rgba(96, 165, 250, 0.30)'
+        : 'rgba(37, 99, 235, 0.24)',
+      kpiValue:
+        cardsStackMetrics.count > 0
+          ? formatCLP(cardsStackMetrics.totalUsed)
+          : 'Sin tarjetas',
+      kpiMeta:
+        cardsStackMetrics.count > 0
+          ? `${cardsStackMetrics.usagePercent}% cupo`
+          : undefined,
+      kpiTone:
+        cardsStackMetrics.count === 0
+          ? 'neutral'
+          : cardsStackMetrics.usagePercent >= 80
+          ? 'danger'
+          : cardsStackMetrics.usagePercent >= 50
+          ? 'warning'
+          : 'neutral',
+      renderContent: () => (
+        <CreditCardsSection
+          period={period}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          payments={payments}
+          onToggleCardPaid={handleToggleCardPaid}
+          onScrollToEdit={handleScrollToCardsEdit}
+          onCreateAccount={handleCreateAccount}
+          onUpdateAccount={handleUpdateAccount}
+          onDeleteAccount={handleDeleteAccount}
+          onCreateRecurringItem={handleCreateRecurringItem}
+          onUpdateRecurringItem={handleUpdateRecurringItem}
+          onDeleteRecurringItem={handleDeleteRecurringItem}
+          onAddSubItem={handleAddSubItem}
+          onRemoveSubItem={handleRemoveSubItem}
+        />
+      ),
+    },
+    {
+      id: 'savings',
+      label: 'Ahorro',
+      subtitle: 'Proyección de patrimonio e interés compuesto',
+      icon: PiggyBank,
+      accentColor: theme.isDark ? '#2DD4BF' : '#0D9488',
+      accentSoft: theme.isDark
+        ? 'rgba(45, 212, 191, 0.14)'
+        : 'rgba(13, 148, 136, 0.10)',
+      accentBorder: theme.isDark
+        ? 'rgba(45, 212, 191, 0.30)'
+        : 'rgba(13, 148, 136, 0.24)',
+      kpiValue: formatCLP(savingsTotal),
+      kpiMeta: `${savingsAccountsCount} cuenta(s)`,
+      kpiTone: savingsTotal > 0 ? 'positive' : 'neutral',
+      renderContent: () => (
+        <SavingsForecastSection
+          period={period}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          currentUserId={user?.id}
+          onCreateAccount={handleCreateAccount}
+          onUpdateAccount={handleUpdateAccount}
+          onDeleteAccount={handleDeleteAccount}
+        />
+      ),
+    },
+    {
+      id: 'future_purchases',
+      label: 'Compras Futuras',
+      subtitle: 'Evaluador de viabilidad y carrito de metas',
+      icon: ShoppingBag,
+      accentColor: theme.isDark ? '#A78BFA' : '#7C3AED',
+      accentSoft: theme.isDark
+        ? 'rgba(167, 139, 250, 0.14)'
+        : 'rgba(124, 58, 237, 0.10)',
+      accentBorder: theme.isDark
+        ? 'rgba(167, 139, 250, 0.30)'
+        : 'rgba(124, 58, 237, 0.24)',
+      kpiValue:
+        pendingFuturePurchasesMetrics.count > 0
+          ? `${pendingFuturePurchasesMetrics.count} meta(s)`
+          : 'Sin metas',
+      kpiMeta:
+        pendingFuturePurchasesMetrics.count > 0
+          ? formatCLP(pendingFuturePurchasesMetrics.total)
+          : undefined,
+      kpiTone: pendingFuturePurchasesMetrics.count > 0 ? 'accent' : 'neutral',
+      renderContent: () => (
+        <View
+          onLayout={(e) => {
+            futurePurchasesTopYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <FuturePurchasesSection
+            period={period}
+            accounts={accounts}
+            recurringItems={recurringItems}
+            variableExpenses={variableExpenses}
+            payments={payments}
+            futurePurchases={futurePurchases}
+            overallHealthScore={intelligenceReport.overallScore}
+            onScrollToEdit={handleScrollToFuturePurchaseEdit}
+            onCreateFuturePurchase={handleCreateFuturePurchase}
+            onUpdateFuturePurchase={handleUpdateFuturePurchase}
+            onDeleteFuturePurchase={handleDeleteFuturePurchase}
+            onCreateVariableExpense={handleCreateVariableExpense}
+            onCreateRecurringItem={handleCreateRecurringItem}
+          />
         </View>
-      </View>
-    </View>
-  );
+      ),
+    },
+    {
+      id: 'projects',
+      label: 'Proyectos',
+      subtitle: 'Planificación por tramos y presupuestos',
+      icon: Compass,
+      accentColor: theme.isDark ? '#FB7185' : '#E11D48',
+      accentSoft: theme.isDark
+        ? 'rgba(251, 113, 133, 0.14)'
+        : 'rgba(225, 29, 72, 0.10)',
+      accentBorder: theme.isDark
+        ? 'rgba(251, 113, 133, 0.30)'
+        : 'rgba(225, 29, 72, 0.24)',
+      kpiValue:
+        activeProjectsMetrics.count > 0
+          ? `${activeProjectsMetrics.count} activo(s)`
+          : 'Sin proyectos',
+      kpiMeta:
+        activeProjectsMetrics.count > 0
+          ? formatCLP(activeProjectsMetrics.total)
+          : undefined,
+      kpiTone: activeProjectsMetrics.count > 0 ? 'accent' : 'neutral',
+      renderContent: () => (
+        <ProjectsSection
+          period={period}
+          accounts={accounts}
+          recurringItems={recurringItems}
+          variableExpenses={variableExpenses}
+          payments={payments}
+          monthlyCheckingBalances={monthlyCheckingBalances}
+          projects={projects}
+          onCreateProject={handleCreateProject}
+          onUpdateProject={handleUpdateProject}
+          onDeleteProject={handleDeleteProject}
+          onCreateProjectTranche={handleCreateProjectTranche}
+          onUpdateProjectTranche={handleUpdateProjectTranche}
+          onDeleteProjectTranche={handleDeleteProjectTranche}
+        />
+      ),
+    },
+  ];
+
+  // Referencia explícita a isPrivacyEnabled para asegurar refresco de etiquetas formateadas con formatCLP
+  void isPrivacyEnabled;
 
   return (
     <ScreenContainer
       scrollRef={mainScrollRef}
-      stickyHeader={unifiedTopNavBar}
+      onScrollY={handleMainScrollY}
       centered={false}
-      maxWidth={740}
+      maxWidth={760}
     >
       <View style={styles.pageStack}>
-        {/* Contenido del Módulo Seleccionado */}
-        {activeTab === 'summary' ? (
-          <>
-            {/* Tarjeta Superior Ambiental de Cabecera y Patrimonio Neto (solo en Resumen) */}
-            <AmbientHeroCard
-              capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
-              capsuleIcon={<BrandLogo size={18} />}
-              onPressCapsule={() => setPeriod(getCurrentPeriod())}
-              onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
-              onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
-              flameCount={intelligenceReport.insights.length}
-              flameAlert={intelligenceReport.overallScore < 65}
-              onPressFlame={() =>
-                router.push({ pathname: '/(main)/tips', params: { period } })
-              }
-              ringPercent={intelligenceReport.overallScore}
-              ringAlert={intelligenceReport.overallScore < 50}
-              eyebrowLabel={
-                isCurrentPeriod
-                  ? 'Patrimonio neto consolidado'
-                  : `Patrimonio neto proyectado (${formatPeriodFull(period)})`
-              }
-              badgeText={
-                !isCurrentPeriod
-                  ? `${projected.diffFromCurrentNetWorth >= 0 ? '+' : ''}${formatCLP(projected.diffFromCurrentNetWorth)} vs hoy`
-                  : `Margen s/ahorro ${formatCLP(netWorthWithoutSavings)}`
-              }
-              badgeArrow={
-                !isCurrentPeriod
-                  ? projected.diffFromCurrentNetWorth >= 0
-                    ? '↑'
-                    : '↓'
-                  : netWorthWithoutSavings >= 0
-                    ? '↑'
-                    : '↓'
-              }
-              badgeNegative={
-                !isCurrentPeriod
-                  ? projected.diffFromCurrentNetWorth < 0
-                  : netWorthWithoutSavings < 0
-              }
-              heroValue={formatCLP(netWorthWithSavings)}
-              subtitle={`Ingresos ${formatCLP(monthlyIncome)} · Ahorro ${formatCLP(savingsTotal)} · Deudas ${formatCLP(totalDebt)} · Libre ${formatCLP(monthlyFreeCash)}`}
-              actions={[
-                {
-                  id: 'goals',
-                  label: 'Metas',
-                  icon: <FintechGoalsIcon />,
-                  onPress: () => handleSelectTab('future_purchases'),
-                },
-                {
-                  id: 'tips',
-                  label: 'Análisis',
-                  icon: <FintechAnalyticsIcon />,
-                  onPress: () =>
-                    router.push({ pathname: '/(main)/tips', params: { period } }),
-                },
-                {
-                  id: 'export-csv',
-                  label: exportingQuick ? 'CSV...' : 'Reporte',
-                  icon: <FintechExportIcon />,
-                  onPress: handleQuickExportCsv,
-                  disabled: exportingQuick,
-                },
-                {
-                  id: 'profile',
-                  label: 'Perfil',
-                  icon: <FintechProfileIcon />,
-                  onPress: () => router.push('/(main)/profile'),
-                },
-              ]}
-              footerContent={
-                <View style={{ gap: theme.spacing.md }}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.headerControlsScroll}
+        {/* Tarjeta Superior Global: Resumen Patrimonio (siempre arriba del mazo) */}
+        <AmbientHeroCard
+          capsuleLabel={`Hola${user?.name ? `, ${user.name}` : ''} · ${formatPeriodFull(period)}`}
+          capsuleIcon={<BrandLogo size={18} />}
+          onPressCapsule={() => setPeriod(getCurrentPeriod())}
+          onPrevPeriod={() => setPeriod(shiftPeriod(period, -1))}
+          onNextPeriod={() => setPeriod(shiftPeriod(period, 1))}
+          flameCount={intelligenceReport.insights.length}
+          flameAlert={intelligenceReport.overallScore < 65}
+          onPressFlame={() =>
+            router.push({ pathname: '/(main)/tips', params: { period } })
+          }
+          ringPercent={intelligenceReport.overallScore}
+          ringAlert={intelligenceReport.overallScore < 50}
+          eyebrowLabel={
+            isCurrentPeriod
+              ? 'Patrimonio neto consolidado'
+              : `Patrimonio neto proyectado (${formatPeriodFull(period)})`
+          }
+          badgeText={
+            !isCurrentPeriod
+              ? `${projected.diffFromCurrentNetWorth >= 0 ? '+' : ''}${formatCLP(projected.diffFromCurrentNetWorth)} vs hoy`
+              : `Margen s/ahorro ${formatCLP(netWorthWithoutSavings)}`
+          }
+          badgeArrow={
+            !isCurrentPeriod
+              ? projected.diffFromCurrentNetWorth >= 0
+                ? '↑'
+                : '↓'
+              : netWorthWithoutSavings >= 0
+                ? '↑'
+                : '↓'
+          }
+          badgeNegative={
+            !isCurrentPeriod
+              ? projected.diffFromCurrentNetWorth < 0
+              : netWorthWithoutSavings < 0
+          }
+          heroValue={formatCLP(netWorthWithSavings)}
+          subtitle={`Ingresos ${formatCLP(monthlyIncome)} · Ahorro ${formatCLP(savingsTotal)} · Deudas ${formatCLP(totalDebt)} · Libre ${formatCLP(monthlyFreeCash)}`}
+          actions={[
+            {
+              id: 'goals',
+              label: 'Metas',
+              icon: <FintechGoalsIcon />,
+              onPress: () => handleSelectTab('future_purchases'),
+            },
+            {
+              id: 'tips',
+              label: 'Análisis',
+              icon: <FintechAnalyticsIcon />,
+              onPress: () =>
+                router.push({ pathname: '/(main)/tips', params: { period } }),
+            },
+            {
+              id: 'export-csv',
+              label: exportingQuick ? 'CSV...' : 'Reporte',
+              icon: <FintechExportIcon />,
+              onPress: handleQuickExportCsv,
+              disabled: exportingQuick,
+            },
+            {
+              id: 'profile',
+              label: 'Perfil',
+              icon: <FintechProfileIcon />,
+              onPress: () => router.push('/(main)/profile'),
+            },
+          ]}
+          footerContent={
+            <View style={{ gap: theme.spacing.md }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.headerControlsScroll}
+              >
+                {period !== getCurrentPeriod() ? (
+                  <Pressable
+                    onPress={() => setPeriod(getCurrentPeriod())}
+                    style={styles.todayChip}
                   >
-                    {period !== getCurrentPeriod() ? (
-                      <Pressable
-                        onPress={() => setPeriod(getCurrentPeriod())}
-                        style={styles.todayChip}
-                      >
-                        <Text style={styles.todayChipText}>Volver a Hoy</Text>
-                      </Pressable>
-                    ) : null}
+                    <Text style={styles.todayChipText}>Volver a Hoy</Text>
+                  </Pressable>
+                ) : null}
 
-                    {/* Alternar Modo Oscuro / Claro rápido */}
-                    {!isDesktop ? <ThemeToggleButton variant="icon" /> : null}
+                {/* Alternar Modo Oscuro / Claro rápido (móvil) */}
+                {!isDesktop ? <ThemeToggleButton variant="icon" /> : null}
 
-                    {/* Modo Privado / Ocultar Montos */}
-                    <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
-                  </ScrollView>
+                {/* Modo Privado / Ocultar Montos */}
+                <PrivacyToggleButton variant={!isDesktop ? 'icon' : 'pill'} />
+              </ScrollView>
 
-                  {/* Composición Consolidada de Deudas del Periodo */}
-                  {totalDebt > 0 ? (
-                    <View style={styles.debtCompositionRow}>
-                      <Text style={styles.debtCompositionLabel}>
-                        COMPOSICIÓN DE DEUDAS ({formatPeriodFull(period).toUpperCase()}):
-                      </Text>
-                      <View style={styles.debtCompositionChips}>
-                        {projected.creditCardsDebt > 0 ? (
-                          <View style={styles.debtCompChip}>
-                            <CreditCard
-                              size={12}
-                              color={theme.colors.textSecondary}
-                              strokeWidth={theme.icons.strokeWidth}
-                            />
-                            <Text style={styles.debtCompChipText}>
-                              Tarjetas: {formatCLP(projected.creditCardsDebt)}
-                            </Text>
-                          </View>
-                        ) : null}
-
-                        {projected.fixedLoansDebt > 0 ? (
-                          <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
-                            <Clock
-                              size={12}
-                              color={theme.colors.warning}
-                              strokeWidth={theme.icons.strokeWidth}
-                            />
-                            <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
-                              Préstamos & Créditos Fijos: {formatCLP(projected.fixedLoansDebt)}
-                            </Text>
-                          </View>
-                        ) : null}
-
-                        {projected.loansDebt > 0 ? (
-                          <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
-                            <Landmark
-                              size={12}
-                              color={theme.colors.warning}
-                              strokeWidth={theme.icons.strokeWidth}
-                            />
-                            <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
-                              Cuentas Préstamo: {formatCLP(projected.loansDebt)}
-                            </Text>
-                          </View>
-                        ) : null}
-
-                        {projected.variableLoansDebt > 0 ? (
-                          <View style={[styles.debtCompChip, styles.debtCompChipDanger]}>
-                            <Wallet
-                              size={12}
-                              color={theme.colors.danger}
-                              strokeWidth={theme.icons.strokeWidth}
-                            />
-                            <Text style={[styles.debtCompChipText, { color: theme.colors.danger }]}>
-                              Deudas Variables: {formatCLP(projected.variableLoansDebt)}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {accounts.length === 0 ? (
-                    <View style={styles.seedBanner}>
-                      <View style={styles.seedBannerTextCol}>
-                        <View style={styles.seedTitleRow}>
-                          <Sparkles
-                            size={16}
-                            color={theme.colors.accentLink}
-                            strokeWidth={theme.icons.strokeWidth}
-                          />
-                          <Text style={styles.seedTitle}>
-                            ¿Reemplazar tu Excel con 1 clic?
-                          </Text>
-                        </View>
-                        <Text style={styles.seedDesc}>
-                          Carga tu estructura base (Santander, CMR Falabella, Apple + YouTube + SmartFit, Crédito Vehicular Dic 2026 y Cuentas de Ahorro 4% y 0%).
-                        </Text>
-                      </View>
-                      <TeslaButton
-                        title="Cargar Plantilla Excel"
-                        onPress={handleSeedExcelTemplate}
-                        loading={seeding}
-                      />
-                    </View>
-                  ) : null}
-
-                  {/* Diagnóstico Financiero Executive Banner */}
-                  {topInsight ? (
-                    <Pressable
-                      onPress={() =>
-                        router.push({ pathname: '/(main)/tips', params: { period } })
-                      }
-                      style={({ pressed }) => [
-                        styles.intelligenceHighlightCard,
-                        topInsight.tone === 'critical' && styles.intelligenceCardCritical,
-                        topInsight.tone === 'warning' && styles.intelligenceCardWarning,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <View style={styles.intelligenceHighlightLeft}>
-                        <View
-                          style={[
-                            styles.intelligenceIconBadge,
-                            topInsight.tone === 'critical'
-                              ? styles.intelligenceBadgeCritical
-                              : topInsight.tone === 'warning'
-                              ? styles.intelligenceBadgeWarning
-                              : styles.intelligenceBadgeDefault,
-                          ]}
-                        >
-                          <Sparkles
-                            size={15}
-                            color={
-                              topInsight.tone === 'critical'
-                                ? theme.colors.danger
-                                : topInsight.tone === 'warning'
-                                ? theme.colors.warning
-                                : theme.colors.accentLink
-                            }
-                            strokeWidth={theme.icons.strokeWidth}
-                          />
-                        </View>
-                        <View style={styles.intelligenceTextCol}>
-                          <View style={styles.intelligenceMetaRow}>
-                            <Text style={styles.intelligenceEyebrow}>
-                              DIAGNÓSTICO FINANCIERO
-                            </Text>
-                            <View style={styles.intelligenceScorePill}>
-                              <Text style={styles.intelligenceScorePillText}>
-                                Score: {intelligenceReport.overallScore}/100 ·{' '}
-                                {intelligenceReport.healthStatus}
-                              </Text>
-                            </View>
-                            {topInsight.potentialSavingsCLP ? (
-                              <View style={styles.intelligenceSavingsPill}>
-                                <Text style={styles.intelligenceSavingsPillText}>
-                                  +{formatCLP(topInsight.potentialSavingsCLP)}/mes
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-                          <Text style={styles.intelligenceTitle} numberOfLines={1}>
-                            {topInsight.title}
-                          </Text>
-                          <Text style={styles.intelligenceDesc} numberOfLines={2}>
-                            {topInsight.summary} {topInsight.actionStep}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.intelligenceActionBtn}>
-                        <Text style={styles.intelligenceActionBtnText}>Ver Análisis</Text>
-                        <ChevronRight
-                          size={14}
-                          color={theme.colors.accentLink}
+              {/* Composición Consolidada de Deudas del Periodo */}
+              {totalDebt > 0 ? (
+                <View style={styles.debtCompositionRow}>
+                  <Text style={styles.debtCompositionLabel}>
+                    COMPOSICIÓN DE DEUDAS ({formatPeriodFull(period).toUpperCase()}):
+                  </Text>
+                  <View style={styles.debtCompositionChips}>
+                    {projected.creditCardsDebt > 0 ? (
+                      <View style={styles.debtCompChip}>
+                        <CreditCard
+                          size={12}
+                          color={theme.colors.textSecondary}
                           strokeWidth={theme.icons.strokeWidth}
                         />
+                        <Text style={styles.debtCompChipText}>
+                          Tarjetas: {formatCLP(projected.creditCardsDebt)}
+                        </Text>
                       </View>
-                    </Pressable>
-                  ) : null}
+                    ) : null}
+
+                    {projected.fixedLoansDebt > 0 ? (
+                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                        <Clock
+                          size={12}
+                          color={theme.colors.warning}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
+                          Préstamos & Créditos Fijos: {formatCLP(projected.fixedLoansDebt)}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {projected.loansDebt > 0 ? (
+                      <View style={[styles.debtCompChip, styles.debtCompChipWarn]}>
+                        <Landmark
+                          size={12}
+                          color={theme.colors.warning}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.warning }]}>
+                          Cuentas Préstamo: {formatCLP(projected.loansDebt)}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {projected.variableLoansDebt > 0 ? (
+                      <View style={[styles.debtCompChip, styles.debtCompChipDanger]}>
+                        <Wallet
+                          size={12}
+                          color={theme.colors.danger}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={[styles.debtCompChipText, { color: theme.colors.danger }]}>
+                          Deudas Variables: {formatCLP(projected.variableLoansDebt)}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
-              }
-            />
+              ) : null}
 
-            <ExecutiveSummarySection
-              period={period}
-              onChangePeriod={setPeriod}
-              accounts={accounts}
-              recurringItems={recurringItems}
-              paidItemIdsInPeriod={paidItemIdsInPeriod}
-              variableExpenses={variableExpenses}
-              onNavigateTab={handleSelectTab}
-            />
-          </>
-        ) : null}
+              {accounts.length === 0 ? (
+                <View style={styles.seedBanner}>
+                  <View style={styles.seedBannerTextCol}>
+                    <View style={styles.seedTitleRow}>
+                      <Sparkles
+                        size={16}
+                        color={theme.colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                      <Text style={styles.seedTitle}>
+                        ¿Reemplazar tu Excel con 1 clic?
+                      </Text>
+                    </View>
+                    <Text style={styles.seedDesc}>
+                      Carga tu estructura base (Santander, CMR Falabella, Apple + YouTube + SmartFit, Crédito Vehicular Dic 2026 y Cuentas de Ahorro 4% y 0%).
+                    </Text>
+                  </View>
+                  <TeslaButton
+                    title="Cargar Plantilla Excel"
+                    onPress={handleSeedExcelTemplate}
+                    loading={seeding}
+                  />
+                </View>
+              ) : null}
 
-        {activeTab === 'wallet' ? (
-          <WalletSection
-            period={period}
-            onChangePeriod={setPeriod}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            variableExpenses={variableExpenses}
-            monthlyCheckingBalances={monthlyCheckingBalances}
-            onSaveMonthlyCheckingBalance={handleSaveMonthlyCheckingBalance}
-            onCreateAccount={handleCreateAccount}
-            onUpdateAccount={handleUpdateAccount}
-            onDeleteAccount={handleDeleteAccount}
-            onCreateVariableExpense={handleCreateVariableExpense}
-            onUpdateVariableExpense={handleUpdateVariableExpense}
-            onDeleteVariableExpense={handleDeleteVariableExpense}
-          />
-        ) : null}
+              {/* Diagnóstico Financiero Executive Banner */}
+              {topInsight ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/(main)/tips', params: { period } })
+                  }
+                  style={({ pressed }) => [
+                    styles.intelligenceHighlightCard,
+                    topInsight.tone === 'critical' && styles.intelligenceCardCritical,
+                    topInsight.tone === 'warning' && styles.intelligenceCardWarning,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.intelligenceHighlightLeft}>
+                    <View
+                      style={[
+                        styles.intelligenceIconBadge,
+                        topInsight.tone === 'critical'
+                          ? styles.intelligenceBadgeCritical
+                          : topInsight.tone === 'warning'
+                          ? styles.intelligenceBadgeWarning
+                          : styles.intelligenceBadgeDefault,
+                      ]}
+                    >
+                      <Sparkles
+                        size={15}
+                        color={
+                          topInsight.tone === 'critical'
+                            ? theme.colors.danger
+                            : topInsight.tone === 'warning'
+                            ? theme.colors.warning
+                            : theme.colors.accentLink
+                        }
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                    </View>
+                    <View style={styles.intelligenceTextCol}>
+                      <View style={styles.intelligenceMetaRow}>
+                        <Text style={styles.intelligenceEyebrow}>
+                          DIAGNÓSTICO FINANCIERO
+                        </Text>
+                        <View style={styles.intelligenceScorePill}>
+                          <Text style={styles.intelligenceScorePillText}>
+                            Score: {intelligenceReport.overallScore}/100 ·{' '}
+                            {intelligenceReport.healthStatus}
+                          </Text>
+                        </View>
+                        {topInsight.potentialSavingsCLP ? (
+                          <View style={styles.intelligenceSavingsPill}>
+                            <Text style={styles.intelligenceSavingsPillText}>
+                              +{formatCLP(topInsight.potentialSavingsCLP)}/mes
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.intelligenceTitle} numberOfLines={1}>
+                        {topInsight.title}
+                      </Text>
+                      <Text style={styles.intelligenceDesc} numberOfLines={2}>
+                        {topInsight.summary} {topInsight.actionStep}
+                      </Text>
+                    </View>
+                  </View>
 
-        {activeTab === 'fixed' ? (
-          <FixedItemsSection
-            period={period}
-            onChangePeriod={setPeriod}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            payments={payments}
-            paidItemIdsInPeriod={paidItemIdsInPeriod}
-            paidCardIdsInPeriod={paidCardIdsInPeriod}
-            onTogglePaid={handleToggleRecurringPaid}
-            onToggleCardPaid={handleToggleCardPaid}
-            onCreateRecurringItem={handleCreateRecurringItem}
-            onUpdateRecurringItem={handleUpdateRecurringItem}
-            onDeleteRecurringItem={handleDeleteRecurringItem}
-            onAddSubItem={handleAddSubItem}
-            onRemoveSubItem={handleRemoveSubItem}
-          />
-        ) : null}
+                  <View style={styles.intelligenceActionBtn}>
+                    <Text style={styles.intelligenceActionBtnText}>Ver Análisis</Text>
+                    <ChevronRight
+                      size={14}
+                      color={theme.colors.accentLink}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
+                  </View>
+                </Pressable>
+              ) : null}
+            </View>
+          }
+        />
 
-        {activeTab === 'cards' ? (
-          <CreditCardsSection
-            period={period}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            payments={payments}
-            onToggleCardPaid={handleToggleCardPaid}
-            onScrollToEdit={handleScrollToCardsEdit}
-            onCreateAccount={handleCreateAccount}
-            onUpdateAccount={handleUpdateAccount}
-            onDeleteAccount={handleDeleteAccount}
-            onCreateRecurringItem={handleCreateRecurringItem}
-            onUpdateRecurringItem={handleUpdateRecurringItem}
-            onDeleteRecurringItem={handleDeleteRecurringItem}
-            onAddSubItem={handleAddSubItem}
-            onRemoveSubItem={handleRemoveSubItem}
-          />
-        ) : null}
-
-        {activeTab === 'savings' ? (
-          <SavingsForecastSection
-            period={period}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            currentUserId={user?.id}
-            onCreateAccount={handleCreateAccount}
-            onUpdateAccount={handleUpdateAccount}
-            onDeleteAccount={handleDeleteAccount}
-          />
-        ) : null}
-
-        {activeTab === 'future_purchases' ? (
-          <View
-            onLayout={(e) => {
-              futurePurchasesTopYRef.current = e.nativeEvent.layout.y;
+        {/* Mazo Interactivo Sticky Stacking Cards para las 7 Secciones */}
+        <View
+          style={styles.stackDeckAnchor}
+          onLayout={(e) => {
+            deckTopYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <StickyStackingCards
+            sections={stackSections}
+            activeId={activeTab}
+            onSelect={handleSelectTab}
+            isDocked={isDeckDocked}
+            onScrollToDeck={handleScrollToDeck}
+            onActiveCardOffsetChange={(offsetY) => {
+              activeCardOffsetInDeckRef.current = offsetY;
             }}
-          >
-            <FuturePurchasesSection
-              period={period}
-              accounts={accounts}
-              recurringItems={recurringItems}
-              variableExpenses={variableExpenses}
-              payments={payments}
-              futurePurchases={futurePurchases}
-              overallHealthScore={intelligenceReport.overallScore}
-              onScrollToEdit={handleScrollToFuturePurchaseEdit}
-              onCreateFuturePurchase={handleCreateFuturePurchase}
-              onUpdateFuturePurchase={handleUpdateFuturePurchase}
-              onDeleteFuturePurchase={handleDeleteFuturePurchase}
-              onCreateVariableExpense={handleCreateVariableExpense}
-              onCreateRecurringItem={handleCreateRecurringItem}
-            />
-          </View>
-        ) : null}
-
-        {activeTab === 'projects' ? (
-          <ProjectsSection
-            period={period}
-            accounts={accounts}
-            recurringItems={recurringItems}
-            variableExpenses={variableExpenses}
-            payments={payments}
-            monthlyCheckingBalances={monthlyCheckingBalances}
-            projects={projects}
-            onCreateProject={handleCreateProject}
-            onUpdateProject={handleUpdateProject}
-            onDeleteProject={handleDeleteProject}
-            onCreateProjectTranche={handleCreateProjectTranche}
-            onUpdateProjectTranche={handleUpdateProjectTranche}
-            onDeleteProjectTranche={handleDeleteProjectTranche}
+            onActiveBodyOffsetChange={(offsetY) => {
+              activeBodyOffsetInDeckRef.current = offsetY;
+            }}
           />
-        ) : null}
+        </View>
       </View>
     </ScreenContainer>
   );
@@ -1383,81 +1458,9 @@ const createStyles = (theme: AppTheme) => ({
     lineHeight: 17,
     ...theme.typography.body,
   },
-  topNavWrapper: {
+  stackDeckAnchor: {
     width: '100%' as const,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.divider,
-    backgroundColor: theme.colors.shell,
-  },
-  topNavWrapperDesktop: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 10,
-  },
-  topNavWrapperMobile: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-  topNavInner: {
-    width: '100%' as const,
-    maxWidth: 1120,
-    alignSelf: 'center' as const,
-  },
-  topNavRail: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    borderRadius: theme.radius.pill,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.surfaceTonal,
-    padding: 4,
-    gap: 2,
-    ...theme.shadows.card,
-  },
-  topNavArrowBtn: {
-    width: 28,
-    height: 32,
-    borderRadius: theme.radius.pill,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    backgroundColor: theme.colors.pillBg,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-  },
-  topNavScrollContent: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 4,
-  },
-  topNavScrollCentered: {
-    flexGrow: 1,
-    justifyContent: 'center' as const,
-  },
-  topNavItem: {
-    flexShrink: 0,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 11,
-    borderRadius: theme.radius.pill,
-  },
-  topNavItemExpand: {
-    flexGrow: 1,
-  },
-  topNavItemActive: {
-    backgroundColor: theme.colors.voltBg,
-  },
-  topNavItemText: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    ...theme.typography.bodySemiBold,
-  },
-  topNavItemTextActive: {
-    color: theme.colors.voltText,
-    ...theme.typography.bodyBold,
+    marginTop: 4,
   },
   intelligenceHighlightCard: {
     marginTop: 4,

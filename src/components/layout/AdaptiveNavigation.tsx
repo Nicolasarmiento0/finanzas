@@ -1,19 +1,22 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Href, usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Eye,
+  EyeOff,
   LayoutDashboard,
   Lightbulb,
   LogOut,
   LucideIcon,
+  Moon,
+  Sun,
   User,
 } from 'lucide-react-native';
 import { useResponsive } from '@/hooks/useResponsive';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import { PrivacyToggleButton } from '@/components/ui/PrivacyToggleButton';
-import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { usePrivacy } from '@/context/PrivacyContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { logoutUser } from '@/lib/api';
 import { AppTheme } from '@/theme/tokens';
@@ -57,44 +60,78 @@ interface AdaptiveNavigationProps {
 
 export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   const { isDesktop } = useResponsive();
-  const { theme } = useTheme();
+  const { isDark, toggleTheme, theme } = useTheme();
+  const { isPrivacyEnabled, togglePrivacy } = usePrivacy();
   const styles = useThemedStyles(createStyles);
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+
+  const isWeb = Platform.OS === 'web';
+  const webPointerStyle: ViewStyle | undefined = isWeb
+    ? ({ cursor: 'pointer' } as ViewStyle)
+    : undefined;
 
   const handleLogout = async () => {
     await logoutUser();
     router.replace('/');
   };
 
+  const renderRailTooltip = (key: string, label: string) => {
+    if (!isWeb || hoveredKey !== key) return null;
+    return (
+      <View pointerEvents="none" style={styles.railTooltip}>
+        <Text numberOfLines={1} style={styles.railTooltipText}>
+          {label}
+        </Text>
+      </View>
+    );
+  };
+
   if (isDesktop) {
     return (
       <View style={styles.desktopRoot}>
-        {/* Sidebar izquierdo estilo Titanium Monochrome */}
-        <View style={styles.sidebarWrapper}>
-          <BlurView
-            intensity={35}
-            tint={theme.colors.blurTint}
-            style={styles.sidebarBlur}
-          >
-            <View style={styles.sidebarInner}>
-              {/* Cabecera de Marca */}
-              <View style={styles.brandSection}>
-                <View style={styles.brandTitleRow}>
-                  <BrandLogo size={32} framed />
-                  <Text style={styles.brandTitle}>FinanzApp</Text>
-                </View>
-                <View style={styles.brandBadge}>
-                  <Text style={styles.brandBadgeText}>CLP</Text>
-                </View>
+        {/* Rail lateral flotante compacto estilo cápsula Liquid Glass */}
+        <View style={styles.railColumn}>
+          <View style={styles.railDockOuter}>
+            <View style={styles.railDockGlassBg}>
+              <BlurView
+                intensity={40}
+                tint={theme.colors.blurTint}
+                style={styles.railBlurFill}
+              />
+              <View pointerEvents="none" style={styles.railTopSpecular} />
+            </View>
+
+            <View style={styles.railDockContent}>
+              {/* Marca compacta */}
+              <View style={styles.railItemSlot}>
+                <Pressable
+                  onPress={() => router.push('/(main)/dashboard')}
+                  onHoverIn={isWeb ? () => setHoveredKey('brand') : undefined}
+                  onHoverOut={
+                    isWeb
+                      ? () => setHoveredKey((k) => (k === 'brand' ? null : k))
+                      : undefined
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="FinanzApp Inicio"
+                  style={({ pressed }) => [
+                    styles.railBrandBtn,
+                    webPointerStyle,
+                    pressed && styles.itemPressed,
+                  ]}
+                >
+                  <BrandLogo size={26} framed />
+                </Pressable>
+                {renderRailTooltip('brand', 'FinanzApp · CLP')}
               </View>
 
-              <View style={styles.sidebarDivider} />
+              <View style={styles.railDivider} />
 
-              {/* Secciones de Navegación */}
-              <View style={styles.navList}>
-                <Text style={styles.navSectionLabel}>MENÚ</Text>
+              {/* Navegación Principal: Dashboard, Consejos, Perfil */}
+              <View style={styles.railGroup}>
                 {NAV_ITEMS.map((item) => {
                   const isActive =
                     pathname === item.matchPath ||
@@ -102,62 +139,181 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                   const IconComponent = item.icon;
 
                   return (
-                    <Pressable
-                      key={item.key}
-                      onPress={() => router.push(item.href)}
-                      style={({ pressed }) => [
-                        styles.sidebarItem,
-                        isActive && styles.sidebarItemActive,
-                        pressed && styles.itemPressed,
-                      ]}
-                    >
-                      <IconComponent
-                        size={theme.icons.size}
-                        color={
-                          isActive
-                            ? theme.colors.voltText
-                            : theme.colors.textSecondary
+                    <View key={item.key} style={styles.railItemSlot}>
+                      <Pressable
+                        onPress={() => router.push(item.href)}
+                        onHoverIn={
+                          isWeb ? () => setHoveredKey(item.key) : undefined
                         }
-                        strokeWidth={theme.icons.strokeWidth}
-                      />
-                      <Text
-                        style={[
-                          styles.sidebarItemText,
-                          isActive && styles.sidebarItemTextActive,
+                        onHoverOut={
+                          isWeb
+                            ? () =>
+                                setHoveredKey((k) =>
+                                  k === item.key ? null : k
+                                )
+                            : undefined
+                        }
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isActive }}
+                        accessibilityLabel={item.label}
+                        style={({ pressed }) => [
+                          styles.railIconBtn,
+                          isActive && styles.railIconBtnActive,
+                          !isActive &&
+                            hoveredKey === item.key &&
+                            styles.railIconBtnHover,
+                          webPointerStyle,
+                          pressed && styles.itemPressed,
                         ]}
                       >
-                        {item.label}
-                      </Text>
-                    </Pressable>
+                        <IconComponent
+                          size={19}
+                          color={
+                            isActive
+                              ? theme.colors.voltText
+                              : theme.colors.textSecondary
+                          }
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                      </Pressable>
+                      {renderRailTooltip(item.key, item.label)}
+                    </View>
                   );
                 })}
               </View>
 
-              {/* Pie del Sidebar: Tema, Modo Privado y Cerrar sesión */}
-              <View style={styles.sidebarFooter}>
-                <View style={styles.sidebarDivider} />
-                <ThemeToggleButton
-                  variant="pill"
-                  style={styles.sidebarFooterBtn}
-                />
-                <PrivacyToggleButton style={styles.sidebarFooterBtn} />
+              <View style={styles.railDivider} />
+
+              {/* Utilidades rápidas del boceto: Toggle Light/Dark + Ocultar */}
+              <View style={styles.railGroup}>
+                <View style={styles.railItemSlot}>
+                  <Pressable
+                    onPress={toggleTheme}
+                    onHoverIn={isWeb ? () => setHoveredKey('theme') : undefined}
+                    onHoverOut={
+                      isWeb
+                        ? () => setHoveredKey((k) => (k === 'theme' ? null : k))
+                        : undefined
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+                    }
+                    style={({ pressed }) => [
+                      styles.railIconBtn,
+                      hoveredKey === 'theme' && styles.railIconBtnHover,
+                      webPointerStyle,
+                      pressed && styles.itemPressed,
+                    ]}
+                  >
+                    {isDark ? (
+                      <Sun
+                        size={18}
+                        color={theme.colors.textSecondary}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                    ) : (
+                      <Moon
+                        size={18}
+                        color={theme.colors.textSecondary}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                    )}
+                  </Pressable>
+                  {renderRailTooltip(
+                    'theme',
+                    isDark ? 'Modo Claro' : 'Modo Oscuro'
+                  )}
+                </View>
+
+                <View style={styles.railItemSlot}>
+                  <Pressable
+                    onPress={togglePrivacy}
+                    onHoverIn={
+                      isWeb ? () => setHoveredKey('privacy') : undefined
+                    }
+                    onHoverOut={
+                      isWeb
+                        ? () =>
+                            setHoveredKey((k) => (k === 'privacy' ? null : k))
+                        : undefined
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isPrivacyEnabled }}
+                    accessibilityLabel={
+                      isPrivacyEnabled
+                        ? 'Mostrar montos en pantalla'
+                        : 'Ocultar montos en pantalla'
+                    }
+                    style={({ pressed }) => [
+                      styles.railIconBtn,
+                      isPrivacyEnabled && styles.railIconBtnAccent,
+                      !isPrivacyEnabled &&
+                        hoveredKey === 'privacy' &&
+                        styles.railIconBtnHover,
+                      webPointerStyle,
+                      pressed && styles.itemPressed,
+                    ]}
+                  >
+                    {isPrivacyEnabled ? (
+                      <EyeOff
+                        size={18}
+                        color={theme.colors.accentLink}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                    ) : (
+                      <Eye
+                        size={18}
+                        color={theme.colors.textSecondary}
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                    )}
+                    {isPrivacyEnabled ? (
+                      <View style={styles.privacyActiveDot} />
+                    ) : null}
+                  </Pressable>
+                  {renderRailTooltip(
+                    'privacy',
+                    isPrivacyEnabled ? 'Mostrar montos' : 'Ocultar montos'
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.railDivider} />
+
+              {/* Cerrar sesión */}
+              <View style={styles.railItemSlot}>
                 <Pressable
                   onPress={handleLogout}
+                  onHoverIn={isWeb ? () => setHoveredKey('logout') : undefined}
+                  onHoverOut={
+                    isWeb
+                      ? () => setHoveredKey((k) => (k === 'logout' ? null : k))
+                      : undefined
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Cerrar sesión"
                   style={({ pressed }) => [
-                    styles.sidebarLogoutButton,
+                    styles.railIconBtn,
+                    hoveredKey === 'logout' && styles.railIconBtnDangerHover,
+                    webPointerStyle,
                     pressed && styles.itemPressed,
                   ]}
                 >
                   <LogOut
-                    size={18}
-                    color={theme.colors.textSecondary}
+                    size={17}
+                    color={
+                      hoveredKey === 'logout'
+                        ? theme.colors.danger
+                        : theme.colors.textSecondary
+                    }
                     strokeWidth={theme.icons.strokeWidth}
                   />
-                  <Text style={styles.sidebarLogoutText}>Cerrar sesión</Text>
                 </Pressable>
+                {renderRailTooltip('logout', 'Cerrar sesión')}
               </View>
             </View>
-          </BlurView>
+          </View>
         </View>
 
         {/* Área de Contenido Principal */}
@@ -199,6 +355,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                       style={({ pressed }) => [
                         styles.bottomBarItem,
                         isActive && styles.bottomBarItemActive,
+                        webPointerStyle,
                         pressed && styles.itemPressed,
                       ]}
                     >
@@ -233,7 +390,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
 }
 
 const createStyles = (theme: AppTheme) => ({
-  // Desktop / Tablet
+  // Desktop / Tablet (Compact Floating Icon Rail)
   desktopRoot: {
     flex: 1,
     width: '100%' as const,
@@ -241,106 +398,121 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     backgroundColor: theme.colors.canvas,
   },
-  sidebarWrapper: {
-    width: 260,
-    borderRightWidth: 1,
-    borderRightColor: theme.colors.divider,
-    backgroundColor: theme.colors.shell,
-  },
-  sidebarBlur: {
-    flex: 1,
-  },
-  sidebarInner: {
-    flex: 1,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.xl,
-    justifyContent: 'space-between' as const,
-  },
-  brandSection: {
-    flexDirection: 'row' as const,
+  railColumn: {
+    width: 84,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingTop: 28,
     alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    paddingHorizontal: theme.spacing.sm,
+    zIndex: 60,
   },
-  brandTitleRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 10,
-  },
-  brandTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: 20,
-    ...theme.typography.docTitle,
-  },
-  brandBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.pill,
+  railDockOuter: {
+    width: 60,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.pillBg,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.glassFill,
+    position: 'relative' as const,
+    ...theme.shadows.floating,
   },
-  brandBadgeText: {
-    color: theme.colors.textSecondary,
-    ...theme.typography.eyebrow,
+  railDockGlassBg: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 23,
+    overflow: 'hidden' as const,
   },
-  sidebarDivider: {
-    height: 1,
-    backgroundColor: theme.colors.divider,
-    marginVertical: theme.spacing.lg,
-  },
-  navList: {
+  railBlurFill: {
     flex: 1,
+  },
+  railTopSpecular: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
+    backgroundColor: theme.colors.topHighlight,
+  },
+  railDockContent: {
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center' as const,
+    gap: 8,
+  },
+  railGroup: {
+    alignItems: 'center' as const,
     gap: 6,
   },
-  navSectionLabel: {
-    color: theme.colors.textMuted,
-    ...theme.typography.eyebrow,
-    paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
-  sidebarItem: {
-    flexDirection: 'row' as const,
+  railItemSlot: {
+    position: 'relative' as const,
     alignItems: 'center' as const,
-    gap: theme.spacing.md,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.md,
-  },
-  sidebarItemActive: {
-    backgroundColor: theme.colors.voltBg,
-  },
-  sidebarItemText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    ...theme.typography.bodySemiBold,
-  },
-  sidebarItemTextActive: {
-    color: theme.colors.voltText,
-  },
-  sidebarFooter: {
-    width: '100%' as const,
-  },
-  sidebarFooterBtn: {
-    marginBottom: 10,
-    width: '100%' as const,
     justifyContent: 'center' as const,
   },
-  sidebarLogoutButton: {
-    flexDirection: 'row' as const,
+  railBrandBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center' as const,
-    gap: theme.spacing.md,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    backgroundColor: theme.colors.pillBg,
+    justifyContent: 'center' as const,
   },
-  sidebarLogoutText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    ...theme.typography.bodyMedium,
+  railDivider: {
+    width: 26,
+    height: 1,
+    backgroundColor: theme.colors.divider,
+    marginVertical: 2,
+  },
+  railIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    position: 'relative' as const,
+  },
+  railIconBtnHover: {
+    backgroundColor: theme.colors.pillHover,
+  },
+  railIconBtnDangerHover: {
+    backgroundColor: theme.colors.dangerSoft,
+  },
+  railIconBtnActive: {
+    backgroundColor: theme.colors.voltBg,
+  },
+  railIconBtnAccent: {
+    backgroundColor: theme.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.colors.accentBorder,
+  },
+  privacyActiveDot: {
+    position: 'absolute' as const,
+    top: 8,
+    right: 8,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: theme.colors.accent,
+  },
+  railTooltip: {
+    position: 'absolute' as const,
+    left: 56,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.cardElevated,
+    zIndex: 120,
+    ...theme.shadows.floating,
+  },
+  railTooltipText: {
+    color: theme.colors.textPrimary,
+    fontSize: 12,
+    ...theme.typography.bodySemiBold,
+    ...(Platform.OS === 'web'
+      ? ({ whiteSpace: 'nowrap' } as unknown as TextStyle)
+      : {}),
   },
   desktopContent: {
     flex: 1,

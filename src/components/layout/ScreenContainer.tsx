@@ -18,6 +18,7 @@ interface ScreenContainerProps {
   contentStyle?: ViewStyle;
   scrollRef?: React.RefObject<ScrollView>;
   stickyHeader?: React.ReactNode;
+  onScrollY?: (y: number) => void;
 }
 
 export function ScreenContainer({
@@ -27,6 +28,7 @@ export function ScreenContainer({
   contentStyle,
   scrollRef,
   stickyHeader,
+  onScrollY,
 }: ScreenContainerProps) {
   const { isDesktop } = useResponsive();
   const insets = useSafeAreaInsets();
@@ -61,6 +63,12 @@ export function ScreenContainer({
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          onScroll={
+            onScrollY
+              ? (e) => onScrollY(e.nativeEvent.contentOffset.y)
+              : undefined
+          }
+          scrollEventThrottle={onScrollY ? 16 : undefined}
         >
           <View
             style={[
