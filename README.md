@@ -213,8 +213,12 @@ npm run typecheck
 > Cuando actualices tablas de D1 (como `future_purchases` o `projects`), ejecuta primero la migración remota antes o junto al despliegue del Worker API.
 
 ```bash
+# Despliegue completo en 1 comando (migración D1 remota + Worker API + Web):
+npm run deploy
+
+# O paso a paso si prefieres desplegar por separado:
 # 1. Aplicar esquema actualizado en Cloudflare D1 remoto:
-npm --prefix backend run db:migrate:remote
+npm run backend:migrate
 
 # 2. Desplegar API REST (backend/wrangler.toml):
 npm run backend:deploy
@@ -225,6 +229,7 @@ npm run deploy:web
 
 | Plataforma | Método de Despliegue | Comando |
 | :--- | :--- | :--- |
+| **🚀 Completo (D1 + API + Web)** | Migración D1 remota + Backend API + Frontend Web | `npm run deploy` |
 | **🌐 Web Producción** | Exportación estática + hosting en Cloudflare Workers | `npm run deploy:web` |
 | **⚙️ Backend API** | API Hono + D1 en Cloudflare Workers | `npm run backend:deploy` |
 | **📱 iOS** | PWA instalable desde Safari (*"Agregar a pantalla de inicio"*) | `npm run export:web` |
@@ -240,10 +245,11 @@ npm run web                                  # Levanta la app en navegador web
 npm run ios                                  # Lanza la app en simulador iOS
 npm run android                              # Lanza la app en emulador Android
 npm run export:web                           # Genera el bundle estático de producción en /dist
+npm run deploy                               # Despliegue completo: D1 remoto + Worker API + Web
 npm run deploy:web                           # Exporta la app web y despliega wrangler.jsonc
 npm run typecheck                            # Verifica tipos TypeScript en frontend (tsc --noEmit)
 npm run backend:dev                          # Levanta Cloudflare Worker API local con Wrangler
+npm run backend:migrate                      # Ejecuta schema.sql en D1 remoto de producción
 npm run backend:deploy                       # Despliega el Worker API a Cloudflare
 npm --prefix backend run db:migrate:local    # Ejecuta schema.sql en D1 local
-npm --prefix backend run db:migrate:remote   # Ejecuta schema.sql en D1 remoto de producción
 ```

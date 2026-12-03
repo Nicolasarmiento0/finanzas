@@ -10,9 +10,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:web": "expo export --platform web",
+    "deploy": "npm run backend:migrate && npm run backend:deploy && npm run deploy:web",
     "deploy:web": "expo export --platform web && ./backend/node_modules/.bin/wrangler deploy --config=wrangler.jsonc",
     "typecheck": "tsc --noEmit",
     "backend:dev": "npm --prefix backend run dev",
+    "backend:migrate": "npm --prefix backend run db:migrate:remote",
     "backend:deploy": "npm --prefix backend run deploy"
   },
   "dependencies": {
