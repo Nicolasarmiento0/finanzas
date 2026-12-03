@@ -232,6 +232,21 @@ export type ProjectInterestMode =
   | 'bank_quota';
 export type ProjectAccountType = 'checking' | 'credit_card' | 'savings';
 
+export interface ProjectTranchePayment {
+  id: string;
+  tranche_id: string;
+  project_id: string;
+  user_id?: string;
+  period: string;
+  installment_number: number;
+  amount: number;
+  returned_amount: number;
+  account_id: string | null;
+  account_type: ProjectAccountType;
+  returned_to_account: boolean;
+  paid_at: string;
+}
+
 export interface ProjectTranche {
   id: string;
   project_id: string;
@@ -251,8 +266,36 @@ export interface ProjectTranche {
   paid_installments: number;
   apply_to_finances: boolean;
   linked_recurring_item_id: string | null;
+  paid_periods?: string[];
+  tranche_payments?: ProjectTranchePayment[];
+  returned_amount_total?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ToggleProjectTranchePaymentInput {
+  period: string;
+  installment_number?: number;
+  amount?: number;
+  is_paid?: boolean;
+  fallback_account?: Account | null;
+  fallback_current_user_id?: string;
+  fallback_monthly_checking_balance?: number;
+}
+
+export interface ToggleProjectTranchePaymentResult {
+  tranche: ProjectTranche | null;
+  project: Project | null;
+  payment_action: {
+    period: string;
+    is_paid: boolean;
+    amount: number;
+    returned_amount: number;
+    returned_to_account: boolean;
+    account_id: string | null;
+    account_name: string | null;
+    account_type: ProjectAccountType;
+  };
 }
 
 export interface Project {
@@ -1357,8 +1400,32 @@ export async function getProjects(): Promise<Project[]> {
         'Error al obtener proyectos'
       );
       if (Array.isArray(data.projects)) {
+        const localTrancheMap = new Map<string, ProjectTranche>();
+        for (const lp of localItems) {
+          for (const lt of lp.tranches || []) {
+            localTrancheMap.set(lt.id, lt);
+          }
+        }
+        const normalizedRemote = data.projects.map((rp) => ({
+          ...rp,
+          tranches: (rp.tranches || []).map((rt) => {
+            if (Array.isArray(rt.paid_periods)) {
+              return rt;
+            }
+            const cached = localTrancheMap.get(rt.id);
+            if (cached && Array.isArray(cached.paid_periods)) {
+              return {
+                ...rt,
+                paid_periods: cached.paid_periods,
+                tranche_payments: cached.tranche_payments,
+                returned_amount_total: cached.returned_amount_total,
+              };
+            }
+            return rt;
+          }),
+        }));
         const unsynced = localItems.filter((p) => p.id.startsWith('local-proj-'));
-        const merged = [...unsynced, ...data.projects];
+        const merged = [...unsynced, ...normalizedRemote];
         await saveLocalProjects(merged);
         return merged;
       }
@@ -1607,6 +1674,19 @@ export async function updateProjectTranche(
     if (!data.tranche) {
       throw new Error('Error al actualizar tramo del proyecto');
     }
+    const current = await loadLocalProjects();
+    await saveLocalProjects(
+      current.map((p) =>
+        p.id === projectId
+          ? {
+              ...p,
+              tranches: p.tranches.map((t) =>
+                t.id === trancheId ? data.tranche! : t
+              ),
+            }
+          : p
+      )
+    );
     return data.tranche;
   }
 
@@ -1614,22 +1694,300 @@ export async function updateProjectTranche(
   let updatedTranche: ProjectTranche | null = null;
   const nextProjects = current.map((p) => {
     if (p.id !== projectId) return p;
+    const nextTranches = p.tranches.map((t) => {
+      if (t.id !== trancheId) return t;
+      updatedTranche = {
+        ...t,
+        ...input,
+        updated_at: new Date().toISOString(),
+      };
+      return updatedTranche;
+    });
     return {
       ...p,
-      tranches: p.tranches.map((t) => {
-        if (t.id !== trancheId) return t;
-        updatedTranche = {
-          ...t,
-          ...input,
-          updated_at: new Date().toISOString(),
-        };
-        return updatedTranche;
-      }),
+      total_amount: nextTranches.reduce((sum, t) => sum + t.principal_amount, 0),
+      tranches: nextTranches,
     };
   });
   await saveLocalProjects(nextProjects);
   if (!updatedTranche) throw new Error('Tramo no encontrado');
   return updatedTranche;
+}
+
+export async function toggleProjectTranchePayment(
+  projectId: string,
+  trancheId: string,
+  input: ToggleProjectTranchePaymentInput
+): Promise<ToggleProjectTranchePaymentResult> {
+  const payload = {
+    period: input.period,
+    installment_number: input.installment_number,
+    amount: input.amount,
+    is_paid: input.is_paid,
+  };
+
+  let endpointMissing = false;
+
+  if (!projectId.startsWith('local-proj-') && !trancheId.startsWith('local-tr-')) {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(
+        `${API_BASE_URL}/projects/${projectId}/tranches/${trancheId}/toggle-payment`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        }
+      );
+      if (response.status === 404) {
+        endpointMissing = true;
+      } else {
+        const data = await parseJsonSafe<ToggleProjectTranchePaymentResult>(
+          response,
+          'Error al registrar cuota mensual del proyecto'
+        );
+        if (data.project) {
+          const current = await loadLocalProjects();
+          await saveLocalProjects(
+            current.map((p) => (p.id === projectId ? data.project! : p))
+          );
+        }
+        return data;
+      }
+    } catch (err) {
+      if (!endpointMissing && err instanceof Error && !err.message.includes('Failed to fetch')) {
+        throw err;
+      }
+    }
+  }
+
+  // Respaldo offline / compatibilidad si el endpoint aún no fue redesplegado
+  const current = await loadLocalProjects();
+  const project = current.find((p) => p.id === projectId);
+  const tranche = project?.tranches.find((t) => t.id === trancheId);
+  if (!project || !tranche) {
+    throw new Error('Tramo de proyecto no encontrado');
+  }
+
+  const existingPayments = tranche.tranche_payments ? [...tranche.tranche_payments] : [];
+  const existingPeriods = new Set<string>(
+    tranche.paid_periods && tranche.paid_periods.length > 0
+      ? tranche.paid_periods
+      : existingPayments.map((p) => p.period)
+  );
+  const existingRow = existingPayments.find((p) => p.period === input.period);
+  const wasPaid = existingPeriods.has(input.period);
+  const nextPaid = input.is_paid !== undefined ? Boolean(input.is_paid) : !wasPaid;
+  const quotaAmount = Math.max(
+    0,
+    Math.round(input.amount || tranche.monthly_installment || 0)
+  );
+
+  const acc = input.fallback_account || null;
+  const accountType: ProjectAccountType =
+    acc && (acc.type === 'checking' || acc.type === 'credit_card' || acc.type === 'savings')
+      ? acc.type
+      : tranche.account_type_snapshot;
+
+  let returnedToAccount = false;
+  let returnedAmount = 0;
+
+  if (nextPaid && !wasPaid) {
+    if (acc && quotaAmount > 0) {
+      if (accountType === 'savings') {
+        const isInvitedPartner = Boolean(
+          acc.is_shared &&
+            acc.partner_user_id &&
+            input.fallback_current_user_id &&
+            acc.partner_user_id === input.fallback_current_user_id &&
+            acc.user_id !== input.fallback_current_user_id
+        );
+        await updateAccount(acc.id, {
+          current_balance: (acc.current_balance || 0) + quotaAmount,
+          ...(isInvitedPartner
+            ? {
+                partner_initial_balance:
+                  (acc.partner_initial_balance || 0) + quotaAmount,
+              }
+            : {}),
+        });
+        returnedToAccount = true;
+        returnedAmount = quotaAmount;
+      } else if (accountType === 'checking') {
+        await updateAccount(acc.id, {
+          current_balance: (acc.current_balance || 0) + quotaAmount,
+        });
+        await upsertMonthlyCheckingBalance({
+          account_id: acc.id,
+          period: input.period,
+          initial_balance: (input.fallback_monthly_checking_balance ?? 0) + quotaAmount,
+        });
+        returnedToAccount = true;
+        returnedAmount = quotaAmount;
+      } else if (accountType === 'credit_card') {
+        if (tranche.linked_recurring_item_id) {
+          returnedToAccount = true;
+          returnedAmount = quotaAmount;
+        } else {
+          const reduction = Math.min(Math.max(0, acc.current_balance || 0), quotaAmount);
+          if (reduction > 0) {
+            await updateAccount(acc.id, {
+              current_balance: Math.max(0, (acc.current_balance || 0) - reduction),
+            });
+            returnedToAccount = true;
+            returnedAmount = reduction;
+          }
+        }
+      }
+    }
+    if (tranche.linked_recurring_item_id) {
+      await toggleMonthlyPayment({
+        target_type: 'recurring_item',
+        target_id: tranche.linked_recurring_item_id,
+        period: input.period,
+        is_paid: true,
+      });
+    }
+    existingPeriods.add(input.period);
+    existingPayments.push({
+      id: `local-pay-${Date.now()}`,
+      tranche_id: trancheId,
+      project_id: projectId,
+      period: input.period,
+      installment_number: input.installment_number || 1,
+      amount: quotaAmount,
+      returned_amount: returnedAmount,
+      account_id: acc?.id ?? tranche.account_id,
+      account_type: accountType,
+      returned_to_account: returnedToAccount,
+      paid_at: new Date().toISOString(),
+    });
+  } else if (!nextPaid && wasPaid) {
+    const revAmount = existingRow?.returned_amount ?? quotaAmount;
+    const wasReturned = existingRow ? existingRow.returned_to_account : Boolean(acc);
+    returnedToAccount = wasReturned;
+    returnedAmount = wasReturned ? revAmount : 0;
+
+    if (wasReturned && acc && revAmount > 0) {
+      if (accountType === 'savings') {
+        const isInvitedPartner = Boolean(
+          acc.is_shared &&
+            acc.partner_user_id &&
+            input.fallback_current_user_id &&
+            acc.partner_user_id === input.fallback_current_user_id &&
+            acc.user_id !== input.fallback_current_user_id
+        );
+        await updateAccount(acc.id, {
+          current_balance: Math.max(0, (acc.current_balance || 0) - revAmount),
+          ...(isInvitedPartner
+            ? {
+                partner_initial_balance: Math.max(
+                  0,
+                  (acc.partner_initial_balance || 0) - revAmount
+                ),
+              }
+            : {}),
+        });
+      } else if (accountType === 'checking') {
+        await updateAccount(acc.id, {
+          current_balance: Math.max(0, (acc.current_balance || 0) - revAmount),
+        });
+        await upsertMonthlyCheckingBalance({
+          account_id: acc.id,
+          period: input.period,
+          initial_balance: Math.max(
+            0,
+            (input.fallback_monthly_checking_balance ?? 0) - revAmount
+          ),
+        });
+      } else if (accountType === 'credit_card' && !tranche.linked_recurring_item_id) {
+        await updateAccount(acc.id, {
+          current_balance: (acc.current_balance || 0) + revAmount,
+        });
+      }
+    }
+    if (tranche.linked_recurring_item_id) {
+      await toggleMonthlyPayment({
+        target_type: 'recurring_item',
+        target_id: tranche.linked_recurring_item_id,
+        period: input.period,
+        is_paid: false,
+      });
+    }
+    existingPeriods.delete(input.period);
+    const idx = existingPayments.findIndex((p) => p.period === input.period);
+    if (idx >= 0) existingPayments.splice(idx, 1);
+  }
+
+  const nextPaidPeriods = Array.from(existingPeriods).sort();
+  const nextPaidCount = Math.min(tranche.installments_count, nextPaidPeriods.length);
+
+  if (!projectId.startsWith('local-proj-') && !trancheId.startsWith('local-tr-')) {
+    try {
+      await updateProjectTranche(projectId, trancheId, {
+        paid_installments: nextPaidCount,
+      });
+    } catch {
+      // Ignore if offline
+    }
+  }
+
+  const updatedTranche: ProjectTranche = {
+    ...tranche,
+    paid_installments: nextPaidCount,
+    paid_periods: nextPaidPeriods,
+    tranche_payments: existingPayments.sort((a, b) => a.period.localeCompare(b.period)),
+    returned_amount_total: existingPayments.reduce(
+      (s, p) => s + (p.returned_to_account ? p.returned_amount : 0),
+      0
+    ),
+    updated_at: new Date().toISOString(),
+  };
+
+  const nextTranches = project.tranches.map((t) =>
+    t.id === trancheId ? updatedTranche : t
+  );
+  const allDone = nextTranches.every((t) => t.paid_installments >= t.installments_count);
+  const anyPaid = nextTranches.some((t) => t.paid_installments > 0);
+  const nextStatus: ProjectStatus = allDone
+    ? 'completed'
+    : project.status === 'completed' || (anyPaid && project.status === 'planning')
+      ? 'active'
+      : project.status;
+
+  if (nextStatus !== project.status && !projectId.startsWith('local-proj-')) {
+    try {
+      await updateProject(projectId, { status: nextStatus });
+    } catch {
+      // Ignore if offline
+    }
+  }
+
+  const updatedProject: Project = {
+    ...project,
+    status: nextStatus,
+    tranches: nextTranches,
+    updated_at: new Date().toISOString(),
+  };
+
+  await saveLocalProjects(
+    current.map((p) => (p.id === projectId ? updatedProject : p))
+  );
+
+  return {
+    tranche: updatedTranche,
+    project: updatedProject,
+    payment_action: {
+      period: input.period,
+      is_paid: nextPaid,
+      amount: quotaAmount,
+      returned_amount: returnedAmount,
+      returned_to_account: returnedToAccount,
+      account_id: acc?.id ?? tranche.account_id,
+      account_name: acc?.name ?? tranche.account_name ?? null,
+      account_type: accountType,
+    },
+  };
 }
 
 export async function deleteProjectTranche(

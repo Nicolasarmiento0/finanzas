@@ -14,11 +14,12 @@ import {
   HeartPulse,
   Landmark,
   Layers,
-  Minus,
   PartyPopper,
+  Pencil,
   PiggyBank,
   Plane,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
   Wallet,
@@ -54,6 +55,8 @@ import {
   ProjectStatus,
   ProjectTranche,
   RecurringItem,
+  ToggleProjectTranchePaymentInput,
+  ToggleProjectTranchePaymentResult,
   UpdateProjectInput,
   UpdateProjectTrancheInput,
   VariableExpense,
@@ -65,7 +68,7 @@ import {
   evaluateProjectTrancheAccountImpact,
   formatPeriodFull,
   formatPeriodShort,
-  getInstallmentProgress,
+  ProjectAmortizationRow,
   ProjectInstallmentPlan,
 } from '@/lib/finance';
 import { AppTheme } from '@/theme/tokens';
@@ -98,6 +101,11 @@ interface ProjectsSectionProps {
     trancheId: string,
     options?: { deleteLinked?: boolean }
   ) => Promise<void>;
+  onToggleProjectTranchePayment: (
+    projectId: string,
+    trancheId: string,
+    input: ToggleProjectTranchePaymentInput
+  ) => Promise<ToggleProjectTranchePaymentResult>;
 }
 
 interface ProjectCategoryMeta {
@@ -318,6 +326,7 @@ export function ProjectsSection({
   onCreateProjectTranche,
   onUpdateProjectTranche,
   onDeleteProjectTranche,
+  onToggleProjectTranchePayment,
 }: ProjectsSectionProps) {
   const { isDesktop } = useResponsive();
   usePrivacy();
@@ -385,6 +394,36 @@ export function ProjectsSection({
   const [confirmDeleteProjectId, setConfirmDeleteProjectId] = useState<
     string | null
   >(null);
+
+  // Estado edición inline de proyecto y tramo
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [editProjectCategory, setEditProjectCategory] =
+    useState<ProjectCategory>('vacaciones');
+  const [editProjectTitle, setEditProjectTitle] = useState('');
+  const [editProjectStartPeriod, setEditProjectStartPeriod] = useState(period);
+  const [editProjectStatus, setEditProjectStatus] =
+    useState<ProjectStatus>('active');
+  const [editProjectNotes, setEditProjectNotes] = useState('');
+  const [editProjectSingleTrancheDraft, setEditProjectSingleTrancheDraft] =
+    useState<TrancheDraft | null>(null);
+  const [submittingEditProject, setSubmittingEditProject] = useState(false);
+  const [editProjectError, setEditProjectError] = useState<string | null>(null);
+
+  const [editingTrancheTarget, setEditingTrancheTarget] = useState<{
+    projectId: string;
+    trancheId: string;
+  } | null>(null);
+  const [editTrancheDraft, setEditTrancheDraft] = useState<TrancheDraft>(() =>
+    makeDefaultTrancheDraft(usableAccounts, period)
+  );
+  const [submittingEditTranche, setSubmittingEditTranche] = useState(false);
+  const [editTrancheError, setEditTrancheError] = useState<string | null>(null);
+
+  // Estado interactivo de checks mensuales y feedback de devolución a cuenta
+  const [togglingMonthKey, setTogglingMonthKey] = useState<string | null>(null);
+  const [trancheFeedbackMap, setTrancheFeedbackMap] = useState<
+    Record<string, { tone: 'success' | 'neutral' | 'error'; message: string }>
+  >({});
 
   const resetCreateForm = (catOverride?: ProjectCategoryMeta) => {
     const meta = catOverride || getCategoryMeta('vacaciones');
@@ -607,24 +646,348 @@ export function ProjectsSection({
     }
   };
 
-  // Estadísticas consolidadas de proyectos
-  const getEffectivePaidCount = (tranche: ProjectTranche): number => {
-    if (tranche.linked_recurring_item_id) {
-      const linkedItem = recurringById.get(tranche.linked_recurring_item_id);
-      if (linkedItem) {
-        const prog = getInstallmentProgress(
-          linkedItem,
-          period,
-          payments,
-          tranche.account_id || undefined,
-          { isCreditCard: tranche.account_type_snapshot === 'credit_card' }
+  const trancheToDraft = (tranche: ProjectTranche): TrancheDraft => ({
+    localId: `edit-${tranche.id}`,
+    title: tranche.title,
+    accountId: tranche.account_id || '',
+    amount: String(tranche.principal_amount || 0),
+    installmentsCount: tranche.installments_count || 1,
+    customInstallments: String(tranche.installments_count || 1),
+    interestMode: tranche.interest_mode || 'none',
+    monthlyRateStr: String(tranche.monthly_interest_rate || 0),
+    bankQuotaStr:
+      tranche.interest_mode === 'bank_quota'
+        ? String(tranche.monthly_installment || 0)
+        : '',
+    includeIte: Boolean(tranche.include_ite),
+    startPeriod: tranche.start_period || period,
+    applyToFinances: Boolean(tranche.apply_to_finances),
+    deductSourceBalance: false,
+    createRepaymentRecurring: Boolean(tranche.linked_recurring_item_id),
+    showSchedule: false,
+  });
+
+  const openEditProject = (project: Project) => {
+    if (editingProjectId === project.id) {
+      setEditingProjectId(null);
+      setEditProjectSingleTrancheDraft(null);
+      setEditProjectError(null);
+      return;
+    }
+    setAddingTrancheToProjectId(null);
+    setEditingTrancheTarget(null);
+    setConfirmDeleteProjectId(null);
+    setEditingProjectId(project.id);
+    setEditProjectCategory(project.category);
+    setEditProjectTitle(project.title);
+    setEditProjectStartPeriod(project.start_period || period);
+    setEditProjectStatus(project.status);
+    setEditProjectNotes(project.notes || '');
+    setEditProjectError(null);
+    setEditProjectSingleTrancheDraft(
+      project.tranches.length === 1 ? trancheToDraft(project.tranches[0]) : null
+    );
+  };
+
+  const handleSaveEditProject = async (project: Project) => {
+    setEditProjectError(null);
+    const cleanTitle = editProjectTitle.trim();
+    if (!cleanTitle) {
+      setEditProjectError('El nombre del proyecto no puede estar vacío.');
+      return;
+    }
+    if (project.tranches.length === 1 && editProjectSingleTrancheDraft) {
+      const principalCheck = Math.round(
+        Number(editProjectSingleTrancheDraft.amount.replace(/\D/g, '') || 0)
+      );
+      if (principalCheck <= 0) {
+        setEditProjectError('El monto del tramo debe ser mayor a $0.');
+        return;
+      }
+    }
+    const cleanStart = /^\d{4}-\d{2}$/.test(editProjectStartPeriod.trim())
+      ? editProjectStartPeriod.trim()
+      : project.start_period || period;
+
+    setSubmittingEditProject(true);
+    try {
+      await onUpdateProject(project.id, {
+        title: cleanTitle,
+        category: editProjectCategory,
+        start_period: cleanStart,
+        status: editProjectStatus,
+        notes: editProjectNotes.trim() || null,
+      });
+
+      if (project.tranches.length === 1 && editProjectSingleTrancheDraft) {
+        const existingTranche = project.tranches[0];
+        const plan = computePlanForDraft(editProjectSingleTrancheDraft);
+        const acc = usableAccounts.find(
+          (a) => a.id === editProjectSingleTrancheDraft.accountId
         );
-        if (prog) {
-          return Math.max(tranche.paid_installments, prog.paidInstallmentsCount);
+        const accType: ProjectAccountType =
+          acc &&
+          (acc.type === 'checking' ||
+            acc.type === 'credit_card' ||
+            acc.type === 'savings')
+            ? acc.type
+            : existingTranche.account_type_snapshot;
+
+        await onUpdateProjectTranche(project.id, existingTranche.id, {
+          title:
+            editProjectSingleTrancheDraft.title.trim() &&
+            editProjectSingleTrancheDraft.title.trim() !== project.title
+              ? editProjectSingleTrancheDraft.title.trim()
+              : cleanTitle,
+          account_id: acc?.id || null,
+          account_type_snapshot: accType,
+          principal_amount: plan.principalAmount,
+          installments_count: plan.installmentsCount,
+          interest_mode: editProjectSingleTrancheDraft.interestMode,
+          monthly_interest_rate: plan.monthlyInterestRatePercent,
+          include_ite: editProjectSingleTrancheDraft.includeIte,
+          monthly_installment: plan.monthlyInstallment,
+          total_with_interest: plan.totalWithInterest,
+          start_period: plan.startPeriod,
+        });
+      }
+
+      setEditingProjectId(null);
+      setEditProjectSingleTrancheDraft(null);
+    } catch (err) {
+      setEditProjectError(
+        err instanceof Error ? err.message : 'Error al actualizar el proyecto'
+      );
+    } finally {
+      setSubmittingEditProject(false);
+    }
+  };
+
+  const openEditTranche = (project: Project, tranche: ProjectTranche) => {
+    if (
+      editingTrancheTarget?.projectId === project.id &&
+      editingTrancheTarget?.trancheId === tranche.id
+    ) {
+      setEditingTrancheTarget(null);
+      setEditTrancheError(null);
+      return;
+    }
+    setEditingProjectId(null);
+    setEditProjectSingleTrancheDraft(null);
+    setAddingTrancheToProjectId(null);
+    setEditingTrancheTarget({ projectId: project.id, trancheId: tranche.id });
+    setEditTrancheDraft(trancheToDraft(tranche));
+    setEditTrancheError(null);
+  };
+
+  const handleSaveEditTranche = async (
+    project: Project,
+    tranche: ProjectTranche
+  ) => {
+    setEditTrancheError(null);
+    const principal = Math.round(
+      Number(editTrancheDraft.amount.replace(/\D/g, '') || 0)
+    );
+    if (principal <= 0) {
+      setEditTrancheError('Ingresa un monto mayor a $0 para el tramo.');
+      return;
+    }
+    setSubmittingEditTranche(true);
+    try {
+      const plan = computePlanForDraft(editTrancheDraft);
+      const acc = usableAccounts.find(
+        (a) => a.id === editTrancheDraft.accountId
+      );
+      const accType: ProjectAccountType =
+        acc &&
+        (acc.type === 'checking' ||
+          acc.type === 'credit_card' ||
+          acc.type === 'savings')
+          ? acc.type
+          : tranche.account_type_snapshot;
+
+      await onUpdateProjectTranche(project.id, tranche.id, {
+        title: editTrancheDraft.title.trim() || tranche.title,
+        account_id: acc?.id || null,
+        account_type_snapshot: accType,
+        principal_amount: plan.principalAmount,
+        installments_count: plan.installmentsCount,
+        interest_mode: editTrancheDraft.interestMode,
+        monthly_interest_rate: plan.monthlyInterestRatePercent,
+        include_ite: editTrancheDraft.includeIte,
+        monthly_installment: plan.monthlyInstallment,
+        total_with_interest: plan.totalWithInterest,
+        start_period: plan.startPeriod,
+      });
+
+      setEditingTrancheTarget(null);
+    } catch (err) {
+      setEditTrancheError(
+        err instanceof Error ? err.message : 'Error al actualizar el tramo'
+      );
+    } finally {
+      setSubmittingEditTranche(false);
+    }
+  };
+
+  const getPlanForTranche = (tranche: ProjectTranche): ProjectInstallmentPlan =>
+    calculateProjectInstallmentPlan({
+      principalAmount: tranche.principal_amount,
+      installmentsCount: tranche.installments_count,
+      interestMode: tranche.interest_mode,
+      monthlyInterestRatePercent: tranche.monthly_interest_rate,
+      startPeriod: tranche.start_period,
+      includeIte: tranche.include_ite,
+      explicitBankQuota:
+        tranche.interest_mode === 'bank_quota'
+          ? tranche.monthly_installment
+          : undefined,
+    });
+
+  const getPaidPeriodSetForTranche = (
+    tranche: ProjectTranche,
+    schedule: ProjectAmortizationRow[]
+  ): Set<string> => {
+    const paid = new Set<string>();
+    if (Array.isArray(tranche.paid_periods) && tranche.paid_periods.length > 0) {
+      for (const p of tranche.paid_periods) {
+        paid.add(p);
+      }
+    } else if (tranche.paid_installments > 0) {
+      for (
+        let i = 0;
+        i < Math.min(tranche.paid_installments, schedule.length);
+        i++
+      ) {
+        paid.add(schedule[i].period);
+      }
+    }
+
+    if (tranche.linked_recurring_item_id) {
+      const validPeriods = new Set(schedule.map((r) => r.period));
+      for (const p of payments) {
+        if (!p.is_paid) continue;
+        const ym = p.period.slice(0, 7);
+        if (!validPeriods.has(ym)) continue;
+        if (
+          (p.target_type === 'recurring_item' &&
+            p.target_id === tranche.linked_recurring_item_id) ||
+          (tranche.account_type_snapshot === 'credit_card' &&
+            tranche.account_id &&
+            p.target_type === 'credit_card' &&
+            p.target_id === tranche.account_id)
+        ) {
+          paid.add(ym);
         }
       }
     }
-    return Math.min(tranche.installments_count, tranche.paid_installments);
+    return paid;
+  };
+
+  const handleToggleMonthCheck = async (
+    project: Project,
+    tranche: ProjectTranche,
+    row: ProjectAmortizationRow,
+    nextPaid: boolean
+  ) => {
+    const key = `${tranche.id}:${row.period}`;
+    if (togglingMonthKey === key) return;
+
+    setTogglingMonthKey(key);
+    try {
+      const result = await onToggleProjectTranchePayment(
+        project.id,
+        tranche.id,
+        {
+          period: row.period,
+          installment_number: row.installmentNumber,
+          amount: row.quota,
+          is_paid: nextPaid,
+        }
+      );
+
+      const action = result.payment_action;
+      const accName =
+        action.account_name ||
+        tranche.account_name ||
+        accounts.find((a) => a.id === tranche.account_id)?.name ||
+        getAccountTypeLabel(action.account_type);
+
+      if (action.is_paid) {
+        if (action.returned_to_account && action.returned_amount > 0) {
+          const msg =
+            action.account_type === 'credit_card'
+              ? `${row.periodLabel} marcado · Se liberaron ${formatCLP(action.returned_amount)} de cupo en ${accName}.`
+              : `${row.periodLabel} marcado · Se devolvieron ${formatCLP(action.returned_amount)} a ${accName}.`;
+          setTrancheFeedbackMap((prev) => ({
+            ...prev,
+            [tranche.id]: { tone: 'success', message: msg },
+          }));
+        } else {
+          setTrancheFeedbackMap((prev) => ({
+            ...prev,
+            [tranche.id]: {
+              tone: 'neutral',
+              message: tranche.account_id
+                ? `${row.periodLabel} marcado como pagado.`
+                : `${row.periodLabel} marcado. Edita el tramo para asignar una cuenta y devolver dinero automáticamente.`,
+            },
+          }));
+        }
+      } else {
+        if (action.returned_to_account && action.returned_amount > 0) {
+          const msg =
+            action.account_type === 'credit_card'
+              ? `${row.periodLabel} desmarcado · Se revirtieron ${formatCLP(action.returned_amount)} en ${accName}.`
+              : `${row.periodLabel} desmarcado · Se revirtieron ${formatCLP(action.returned_amount)} de ${accName}.`;
+          setTrancheFeedbackMap((prev) => ({
+            ...prev,
+            [tranche.id]: { tone: 'neutral', message: msg },
+          }));
+        } else {
+          setTrancheFeedbackMap((prev) => ({
+            ...prev,
+            [tranche.id]: {
+              tone: 'neutral',
+              message: `${row.periodLabel} desmarcado.`,
+            },
+          }));
+        }
+      }
+    } catch (err) {
+      setTrancheFeedbackMap((prev) => ({
+        ...prev,
+        [tranche.id]: {
+          tone: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Error al actualizar el pago del mes',
+        },
+      }));
+    } finally {
+      setTogglingMonthKey(null);
+    }
+  };
+
+  // Estadísticas consolidadas de proyectos
+  const getEffectivePaidSummary = (tranche: ProjectTranche) => {
+    const plan = getPlanForTranche(tranche);
+    const paidSet = getPaidPeriodSetForTranche(tranche, plan.schedule);
+    let paidAmount = 0;
+    let paidCount = 0;
+    for (const row of plan.schedule) {
+      if (paidSet.has(row.period)) {
+        paidAmount += row.quota;
+        paidCount += 1;
+      }
+    }
+    return {
+      plan,
+      paidSet,
+      paidCount: Math.min(tranche.installments_count, paidCount),
+      paidAmount: Math.min(tranche.total_with_interest, paidAmount),
+    };
   };
 
   const portfolioStats = useMemo(() => {
@@ -638,13 +1001,9 @@ export function ProjectsSection({
     for (const proj of projects) {
       if (proj.status === 'completed') continue;
       for (const tr of proj.tranches) {
-        const paidCount = getEffectivePaidCount(tr);
+        const { paidCount, paidAmount } = getEffectivePaidSummary(tr);
         const remainingCount = Math.max(0, tr.installments_count - paidCount);
-        const paidVal =
-          paidCount >= tr.installments_count
-            ? tr.total_with_interest
-            : Math.min(tr.total_with_interest, paidCount * tr.monthly_installment);
-        const remVal = Math.max(0, tr.total_with_interest - paidVal);
+        const remVal = Math.max(0, tr.total_with_interest - paidAmount);
 
         totalPrincipal += tr.principal_amount;
         totalWithInterest += tr.total_with_interest;
@@ -652,7 +1011,7 @@ export function ProjectsSection({
         if (remainingCount > 0) {
           totalMonthlyQuota += tr.monthly_installment;
         }
-        totalPaidAmount += paidVal;
+        totalPaidAmount += paidAmount;
         totalRemaining += remVal;
       }
     }
@@ -700,7 +1059,12 @@ export function ProjectsSection({
   const renderTrancheEditor = (
     draft: TrancheDraft,
     onPatch: (patch: Partial<TrancheDraft>) => void,
-    options?: { showTitleInput?: boolean; indexLabel?: string; onRemove?: () => void }
+    options?: {
+      showTitleInput?: boolean;
+      indexLabel?: string;
+      onRemove?: () => void;
+      isEditingExisting?: boolean;
+    }
   ) => {
     const selectedAcc = usableAccounts.find((a) => a.id === draft.accountId) || null;
     const plan = computePlanForDraft(draft);
@@ -1314,7 +1678,7 @@ export function ProjectsSection({
         ) : null}
 
         {/* Integración opcional con cuentas / checklist */}
-        {selectedAcc ? (
+        {selectedAcc && !options?.isEditingExisting ? (
           <View style={styles.applyOptionsBox}>
             <Pressable
               onPress={() =>
@@ -1410,6 +1774,13 @@ export function ProjectsSection({
                 </Pressable>
               </View>
             ) : null}
+          </View>
+        ) : options?.isEditingExisting ? (
+          <View style={styles.editTrancheHintBox}>
+            <Text style={styles.editTrancheHintText}>
+              Al guardar se recalculan las cuotas y el total del proyecto sin volver a descontar tu saldo inicial. Cada mes que marques con check (✓) devolverá su cuota a{' '}
+              {selectedAcc ? selectedAcc.name : 'la cuenta seleccionada'}.
+            </Text>
           </View>
         ) : null}
       </View>
@@ -1848,14 +2219,7 @@ export function ProjectsSection({
 
             const projTotals = project.tranches.reduce(
               (acc, tr) => {
-                const paidCount = getEffectivePaidCount(tr);
-                const paidAmount =
-                  paidCount >= tr.installments_count
-                    ? tr.total_with_interest
-                    : Math.min(
-                        tr.total_with_interest,
-                        paidCount * tr.monthly_installment
-                      );
+                const { paidCount, paidAmount } = getEffectivePaidSummary(tr);
                 const remainingCount = Math.max(
                   0,
                   tr.installments_count - paidCount
@@ -1868,6 +2232,7 @@ export function ProjectsSection({
                 }
                 acc.paidInstallments += paidCount;
                 acc.totalInstallments += tr.installments_count;
+                acc.returnedTotal += tr.returned_amount_total || 0;
                 return acc;
               },
               {
@@ -1877,6 +2242,7 @@ export function ProjectsSection({
                 monthlyQuota: 0,
                 paidInstallments: 0,
                 totalInstallments: 0,
+                returnedTotal: 0,
               }
             );
 
@@ -1896,6 +2262,7 @@ export function ProjectsSection({
             const hasLinkedItems = project.tranches.some((t) =>
               Boolean(t.linked_recurring_item_id)
             );
+            const isEditingThisProject = editingProjectId === project.id;
 
             return (
               <GlassCard key={project.id} style={styles.projectCard}>
@@ -1965,10 +2332,42 @@ export function ProjectsSection({
 
                   <View style={styles.projectActionsRight}>
                     <Pressable
+                      onPress={() => openEditProject(project)}
+                      style={[
+                        styles.smallGhostBtn,
+                        isEditingThisProject && styles.smallGhostBtnActive,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Editar proyecto ${project.title}`}
+                    >
+                      <Pencil
+                        size={12}
+                        color={
+                          isEditingThisProject
+                            ? colors.voltText
+                            : colors.textPrimary
+                        }
+                        strokeWidth={theme.icons.strokeWidth}
+                      />
+                      <Text
+                        style={[
+                          styles.smallGhostBtnText,
+                          isEditingThisProject &&
+                            styles.smallGhostBtnTextActive,
+                        ]}
+                      >
+                        {isEditingThisProject ? 'Cerrar' : 'Editar'}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
                       onPress={() => {
                         if (addingTrancheToProjectId === project.id) {
                           setAddingTrancheToProjectId(null);
                         } else {
+                          setEditingProjectId(null);
+                          setEditProjectSingleTrancheDraft(null);
+                          setEditingTrancheTarget(null);
                           setAddingTrancheToProjectId(project.id);
                           setExtraTrancheDraft(
                             makeDefaultTrancheDraft(usableAccounts, period, {
@@ -2009,6 +2408,184 @@ export function ProjectsSection({
                     </Pressable>
                   </View>
                 </View>
+
+                {/* Formulario inline para editar el Proyecto (y su tramo si es proyecto de 1 tramo) */}
+                {isEditingThisProject ? (
+                  <View style={styles.inlineProjectEditBox}>
+                    <View style={styles.inlineEditHeader}>
+                      <View style={styles.trancheEditorTitleRow}>
+                        <Pencil
+                          size={13}
+                          color={colors.accentLink}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                        <Text style={styles.trancheEditorHeaderText}>
+                          EDITAR PROYECTO
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => {
+                          setEditingProjectId(null);
+                          setEditProjectSingleTrancheDraft(null);
+                          setEditProjectError(null);
+                        }}
+                        style={styles.iconBtn}
+                      >
+                        <X
+                          size={15}
+                          color={colors.textSecondary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldEyebrow}>TIPO DE PROYECTO</Text>
+                      <View style={styles.chipsWrap}>
+                        {PROJECT_CATEGORIES.map((cat) => {
+                          const selected = editProjectCategory === cat.key;
+                          return (
+                            <Pressable
+                              key={cat.key}
+                              onPress={() => setEditProjectCategory(cat.key)}
+                              style={[
+                                styles.chip,
+                                selected && {
+                                  borderColor: cat.color,
+                                  backgroundColor: `${cat.color}22`,
+                                },
+                              ]}
+                            >
+                              {renderProjectCategoryIcon(
+                                cat.key,
+                                13,
+                                selected ? cat.color : colors.textSecondary,
+                                theme.icons.strokeWidth
+                              )}
+                              <Text
+                                style={[
+                                  styles.chipText,
+                                  selected && {
+                                    color: cat.color,
+                                    ...theme.typography.bodyBold,
+                                  },
+                                ]}
+                              >
+                                {cat.shortLabel}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    <View
+                      style={[styles.twoCol, !isDesktop && styles.twoColMobile]}
+                    >
+                      <View style={styles.col}>
+                        <GlassInput
+                          label="Nombre del Proyecto"
+                          placeholder="Ej. Vacaciones Brasil 2027"
+                          value={editProjectTitle}
+                          onChangeText={setEditProjectTitle}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <GlassInput
+                          label="Mes de Inicio (YYYY-MM)"
+                          placeholder={period}
+                          value={editProjectStartPeriod}
+                          onChangeText={setEditProjectStartPeriod}
+                        />
+                      </View>
+                    </View>
+
+                    <GlassInput
+                      label="Notas opcionales"
+                      placeholder="Ej. Incluye vuelos, hotel y arriendos"
+                      value={editProjectNotes}
+                      onChangeText={setEditProjectNotes}
+                    />
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldEyebrow}>ESTADO</Text>
+                      <View style={styles.chipsWrap}>
+                        {(
+                          [
+                            { key: 'planning', label: 'Planificando' },
+                            { key: 'active', label: 'En Curso' },
+                            { key: 'completed', label: 'Completado' },
+                          ] as { key: ProjectStatus; label: string }[]
+                        ).map((st) => {
+                          const active = editProjectStatus === st.key;
+                          return (
+                            <Pressable
+                              key={st.key}
+                              onPress={() => setEditProjectStatus(st.key)}
+                              style={[styles.chip, active && styles.chipActive]}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipText,
+                                  active && styles.chipTextActive,
+                                ]}
+                              >
+                                {st.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    {project.tranches.length === 1 &&
+                    editProjectSingleTrancheDraft
+                      ? renderTrancheEditor(
+                          editProjectSingleTrancheDraft,
+                          (patch) =>
+                            setEditProjectSingleTrancheDraft((prev) =>
+                              prev ? { ...prev, ...patch } : prev
+                            ),
+                          {
+                            showTitleInput: false,
+                            indexLabel: 'CUENTA ORIGEN, MONTO Y CUOTAS',
+                            isEditingExisting: true,
+                          }
+                        )
+                      : null}
+
+                    {editProjectError ? (
+                      <Text style={styles.errorText}>{editProjectError}</Text>
+                    ) : null}
+
+                    <View
+                      style={[
+                        styles.twoCol,
+                        !isDesktop && styles.twoColMobile,
+                      ]}
+                    >
+                      <View style={styles.col}>
+                        <TeslaButton
+                          title="Guardar Cambios"
+                          variant="accent"
+                          onPress={() => handleSaveEditProject(project)}
+                          loading={submittingEditProject}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <TeslaButton
+                          title="Cancelar"
+                          variant="secondary"
+                          onPress={() => {
+                            setEditingProjectId(null);
+                            setEditProjectSingleTrancheDraft(null);
+                            setEditProjectError(null);
+                          }}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
 
                 {confirmDeleteProjectId === project.id ? (
                   <View style={styles.deleteConfirmBanner}>
@@ -2140,29 +2717,43 @@ export function ProjectsSection({
                 {/* Desglose de Tramos */}
                 <View style={styles.tranchesList}>
                   {project.tranches.map((tranche) => {
-                    const effectivePaid = getEffectivePaidCount(tranche);
-                    const tranchePlan = calculateProjectInstallmentPlan({
-                      principalAmount: tranche.principal_amount,
-                      installmentsCount: tranche.installments_count,
-                      interestMode: tranche.interest_mode,
-                      monthlyInterestRatePercent: tranche.monthly_interest_rate,
-                      startPeriod: tranche.start_period,
-                      includeIte: tranche.include_ite,
-                      explicitBankQuota:
-                        tranche.interest_mode === 'bank_quota'
-                          ? tranche.monthly_installment
-                          : undefined,
-                    });
+                    const {
+                      plan: tranchePlan,
+                      paidSet,
+                      paidCount: effectivePaid,
+                    } = getEffectivePaidSummary(tranche);
                     const isExpanded = Boolean(
                       expandedTrancheSchedules[tranche.id]
                     );
                     const linkedItem = tranche.linked_recurring_item_id
                       ? recurringById.get(tranche.linked_recurring_item_id)
                       : undefined;
+                    const resolvedAccount = tranche.account_id
+                      ? accounts.find((a) => a.id === tranche.account_id)
+                      : undefined;
                     const accDisplayName =
                       tranche.account_name ||
-                      accounts.find((a) => a.id === tranche.account_id)?.name ||
+                      resolvedAccount?.name ||
                       getAccountTypeLabel(tranche.account_type_snapshot);
+                    const effectiveAccType =
+                      resolvedAccount &&
+                      (resolvedAccount.type === 'checking' ||
+                        resolvedAccount.type === 'credit_card' ||
+                        resolvedAccount.type === 'savings')
+                        ? resolvedAccount.type
+                        : tranche.account_type_snapshot;
+                    const returnedTotal = tranche.returned_amount_total || 0;
+                    const isEditingThisTranche =
+                      editingTrancheTarget?.projectId === project.id &&
+                      editingTrancheTarget?.trancheId === tranche.id;
+                    const feedback = trancheFeedbackMap[tranche.id];
+                    const visibleQuickMonths = isExpanded
+                      ? tranchePlan.schedule
+                      : tranchePlan.schedule.slice(0, 12);
+                    const hiddenMonthsCount = Math.max(
+                      0,
+                      tranchePlan.schedule.length - visibleQuickMonths.length
+                    );
 
                     return (
                       <View key={tranche.id} style={styles.trancheRowCard}>
@@ -2174,7 +2765,7 @@ export function ProjectsSection({
                               </Text>
                               <View style={styles.accountBadge}>
                                 {renderAccountTypeIcon(
-                                  tranche.account_type_snapshot,
+                                  effectiveAccType,
                                   11,
                                   colors.textSecondary,
                                   theme.icons.strokeWidth
@@ -2192,6 +2783,21 @@ export function ProjectsSection({
                                   />
                                   <Text style={styles.syncedPillText}>
                                     Sincronizado en Fijos/Tarjeta
+                                  </Text>
+                                </View>
+                              ) : null}
+                              {returnedTotal > 0 ? (
+                                <View style={styles.returnedPill}>
+                                  <RotateCcw
+                                    size={10}
+                                    color={colors.success}
+                                    strokeWidth={2.2}
+                                  />
+                                  <Text style={styles.returnedPillText}>
+                                    +{formatCLP(returnedTotal)}{' '}
+                                    {effectiveAccType === 'credit_card'
+                                      ? 'cupo liberado'
+                                      : 'devuelto'}
                                   </Text>
                                 </View>
                               ) : null}
@@ -2214,59 +2820,33 @@ export function ProjectsSection({
                               <Text style={styles.trancheQuotaSuffix}>/mes</Text>
                             </Text>
                             <View style={styles.trancheProgressControls}>
-                              {!linkedItem ? (
-                                <>
-                                  <Pressable
-                                    onPress={() =>
-                                      onUpdateProjectTranche(
-                                        project.id,
-                                        tranche.id,
-                                        {
-                                          paid_installments: Math.max(
-                                            0,
-                                            effectivePaid - 1
-                                          ),
-                                        }
-                                      )
-                                    }
-                                    style={styles.stepQuotaBtn}
-                                  >
-                                    <Minus
-                                      size={12}
-                                      color={colors.textSecondary}
-                                      strokeWidth={theme.icons.strokeWidth}
-                                    />
-                                  </Pressable>
-                                  <Text style={styles.stepQuotaLabel}>
-                                    {effectivePaid}/{tranche.installments_count}
-                                  </Text>
-                                  <Pressable
-                                    onPress={() =>
-                                      onUpdateProjectTranche(
-                                        project.id,
-                                        tranche.id,
-                                        {
-                                          paid_installments: Math.min(
-                                            tranche.installments_count,
-                                            effectivePaid + 1
-                                          ),
-                                        }
-                                      )
-                                    }
-                                    style={styles.stepQuotaBtn}
-                                  >
-                                    <Plus
-                                      size={12}
-                                      color={colors.textPrimary}
-                                      strokeWidth={theme.icons.strokeWidth}
-                                    />
-                                  </Pressable>
-                                </>
-                              ) : (
-                                <Text style={styles.stepQuotaLabel}>
-                                  {effectivePaid}/{tranche.installments_count} pagadas
-                                </Text>
-                              )}
+                              <Text style={styles.stepQuotaLabel}>
+                                {effectivePaid}/{tranche.installments_count}{' '}
+                                {effectivePaid === 1 ? 'mes' : 'meses'}
+                              </Text>
+
+                              <Pressable
+                                onPress={() =>
+                                  openEditTranche(project, tranche)
+                                }
+                                style={[
+                                  styles.trancheEditBtn,
+                                  isEditingThisTranche &&
+                                    styles.trancheEditBtnActive,
+                                ]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Editar tramo ${tranche.title}`}
+                              >
+                                <Pencil
+                                  size={12}
+                                  color={
+                                    isEditingThisTranche
+                                      ? colors.voltText
+                                      : colors.textSecondary
+                                  }
+                                  strokeWidth={theme.icons.strokeWidth}
+                                />
+                              </Pressable>
 
                               {project.tranches.length > 1 ? (
                                 <Pressable
@@ -2290,6 +2870,193 @@ export function ProjectsSection({
                           </View>
                         </View>
 
+                        {/* Editor inline del tramo */}
+                        {isEditingThisTranche ? (
+                          <View style={styles.inlineTrancheEditBox}>
+                            {renderTrancheEditor(
+                              editTrancheDraft,
+                              (patch) =>
+                                setEditTrancheDraft((prev) => ({
+                                  ...prev,
+                                  ...patch,
+                                })),
+                              {
+                                showTitleInput: true,
+                                indexLabel: `EDITAR TRAMO · ${tranche.title.toUpperCase()}`,
+                                isEditingExisting: true,
+                              }
+                            )}
+                            {editTrancheError ? (
+                              <Text style={styles.errorText}>
+                                {editTrancheError}
+                              </Text>
+                            ) : null}
+                            <View
+                              style={[
+                                styles.twoCol,
+                                !isDesktop && styles.twoColMobile,
+                              ]}
+                            >
+                              <View style={styles.col}>
+                                <TeslaButton
+                                  title="Guardar Tramo"
+                                  variant="accent"
+                                  onPress={() =>
+                                    handleSaveEditTranche(project, tranche)
+                                  }
+                                  loading={submittingEditTranche}
+                                />
+                              </View>
+                              <View style={styles.col}>
+                                <TeslaButton
+                                  title="Cancelar"
+                                  variant="secondary"
+                                  onPress={() => setEditingTrancheTarget(null)}
+                                />
+                              </View>
+                            </View>
+                          </View>
+                        ) : null}
+
+                        {/* Checklist mensual interactivo: marcar mes devuelve dinero a la cuenta */}
+                        <View style={styles.monthChecklistSection}>
+                          <Text style={styles.monthChecklistHelper}>
+                            {tranche.account_id
+                              ? effectiveAccType === 'credit_card'
+                                ? `Marca cada mes (✓) para pagar la cuota y liberar cupo en ${accDisplayName}`
+                                : `Marca cada mes (✓) para devolver ${formatCLP(tranche.monthly_installment)} a ${accDisplayName}`
+                              : 'Marca cada mes pagado (✓) · Edita el tramo para asignar una cuenta y devolver el dinero'}
+                          </Text>
+
+                          <View style={styles.monthChecksWrap}>
+                            {visibleQuickMonths.map((row) => {
+                              const isRowPaid = paidSet.has(row.period);
+                              const rowToggleKey = `${tranche.id}:${row.period}`;
+                              const isToggling =
+                                togglingMonthKey === rowToggleKey;
+
+                              return (
+                                <Pressable
+                                  key={row.period}
+                                  disabled={isToggling}
+                                  onPress={() =>
+                                    handleToggleMonthCheck(
+                                      project,
+                                      tranche,
+                                      row,
+                                      !isRowPaid
+                                    )
+                                  }
+                                  accessibilityRole="checkbox"
+                                  accessibilityState={{ checked: isRowPaid }}
+                                  accessibilityLabel={`Cuota ${row.installmentNumber} ${row.periodLabel} ${formatCLP(row.quota)}`}
+                                  style={({ pressed }) => [
+                                    styles.monthCheckPill,
+                                    isRowPaid && styles.monthCheckPillChecked,
+                                    isToggling && styles.monthCheckPillBusy,
+                                    pressed && styles.pressed,
+                                  ]}
+                                >
+                                  <View
+                                    style={[
+                                      styles.monthCheckCircle,
+                                      isRowPaid &&
+                                        styles.monthCheckCircleChecked,
+                                    ]}
+                                  >
+                                    {isRowPaid ? (
+                                      <Check
+                                        size={10}
+                                        color="#FFFFFF"
+                                        strokeWidth={3}
+                                      />
+                                    ) : null}
+                                  </View>
+                                  <View style={styles.monthCheckTextCol}>
+                                    <Text
+                                      style={[
+                                        styles.monthCheckLabel,
+                                        isRowPaid &&
+                                          styles.monthCheckLabelChecked,
+                                      ]}
+                                    >
+                                      {row.periodLabel}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        styles.monthCheckAmount,
+                                        isRowPaid &&
+                                          styles.monthCheckAmountChecked,
+                                      ]}
+                                    >
+                                      {formatCLP(row.quota)}
+                                    </Text>
+                                  </View>
+                                </Pressable>
+                              );
+                            })}
+
+                            {hiddenMonthsCount > 0 ? (
+                              <Pressable
+                                onPress={() => {
+                                  triggerAccordionAnimation();
+                                  setExpandedTrancheSchedules((prev) => ({
+                                    ...prev,
+                                    [tranche.id]: true,
+                                  }));
+                                }}
+                                style={styles.monthMorePill}
+                              >
+                                <Text style={styles.monthMorePillText}>
+                                  +{hiddenMonthsCount} meses
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+
+                          {feedback ? (
+                            <View
+                              style={[
+                                styles.refundFeedbackBanner,
+                                feedback.tone === 'success'
+                                  ? styles.refundFeedbackSuccess
+                                  : feedback.tone === 'error'
+                                    ? styles.refundFeedbackError
+                                    : styles.refundFeedbackNeutral,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.refundFeedbackText,
+                                  feedback.tone === 'success'
+                                    ? { color: colors.success }
+                                    : feedback.tone === 'error'
+                                      ? { color: colors.danger }
+                                      : { color: colors.textSecondary },
+                                ]}
+                              >
+                                {feedback.message}
+                              </Text>
+                              <Pressable
+                                onPress={() =>
+                                  setTrancheFeedbackMap((prev) => {
+                                    const next = { ...prev };
+                                    delete next[tranche.id];
+                                    return next;
+                                  })
+                                }
+                                hitSlop={6}
+                              >
+                                <X
+                                  size={12}
+                                  color={colors.textMuted}
+                                  strokeWidth={theme.icons.strokeWidth}
+                                />
+                              </Pressable>
+                            </View>
+                          ) : null}
+                        </View>
+
                         <Pressable
                           onPress={() => {
                             triggerAccordionAnimation();
@@ -2302,14 +3069,22 @@ export function ProjectsSection({
                         >
                           <Text style={styles.trancheScheduleLinkText}>
                             {isExpanded
-                              ? 'Ocultar calendario de cuotas'
-                              : `Ver calendario (${tranche.installments_count} cuotas)`}
+                              ? 'Ocultar tabla de amortización'
+                              : `Ver tabla de amortización (${tranche.installments_count} cuotas)`}
                           </Text>
                         </Pressable>
 
                         {isExpanded ? (
                           <View style={styles.scheduleTable}>
                             <View style={styles.scheduleHeaderRow}>
+                              <Text
+                                style={[
+                                  styles.scheduleCell,
+                                  styles.scheduleColCheck,
+                                ]}
+                              >
+                                ✓
+                              </Text>
                               <Text
                                 style={[
                                   styles.scheduleCell,
@@ -2349,16 +3124,47 @@ export function ProjectsSection({
                               </Text>
                             </View>
                             {tranchePlan.schedule.map((row) => {
-                              const isRowPaid =
-                                row.installmentNumber <= effectivePaid;
+                              const isRowPaid = paidSet.has(row.period);
+                              const rowToggleKey = `${tranche.id}:${row.period}`;
+                              const isToggling =
+                                togglingMonthKey === rowToggleKey;
+
                               return (
-                                <View
+                                <Pressable
                                   key={row.installmentNumber}
-                                  style={[
+                                  disabled={isToggling}
+                                  onPress={() =>
+                                    handleToggleMonthCheck(
+                                      project,
+                                      tranche,
+                                      row,
+                                      !isRowPaid
+                                    )
+                                  }
+                                  style={({ pressed }) => [
                                     styles.scheduleRow,
                                     isRowPaid && styles.scheduleRowPaid,
+                                    isToggling && styles.monthCheckPillBusy,
+                                    pressed && styles.pressed,
                                   ]}
                                 >
+                                  <View style={styles.scheduleColCheck}>
+                                    <View
+                                      style={[
+                                        styles.scheduleCheckBox,
+                                        isRowPaid &&
+                                          styles.scheduleCheckBoxChecked,
+                                      ]}
+                                    >
+                                      {isRowPaid ? (
+                                        <Check
+                                          size={10}
+                                          color="#FFFFFF"
+                                          strokeWidth={3}
+                                        />
+                                      ) : null}
+                                    </View>
+                                  </View>
                                   <Text
                                     style={[
                                       styles.scheduleVal,
@@ -2371,9 +3177,10 @@ export function ProjectsSection({
                                     style={[
                                       styles.scheduleVal,
                                       styles.scheduleColMes,
+                                      isRowPaid && { color: colors.success },
                                     ]}
                                   >
-                                    {row.periodLabel} {isRowPaid ? '✓' : ''}
+                                    {row.periodLabel}
                                   </Text>
                                   <Text
                                     style={[
@@ -2399,7 +3206,7 @@ export function ProjectsSection({
                                   >
                                     {formatCLP(row.remainingBalance)}
                                   </Text>
-                                </View>
+                                </Pressable>
                               );
                             })}
                           </View>
@@ -2888,8 +3695,9 @@ const createStyles = (theme: AppTheme) => ({
   },
   scheduleRow: {
     flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.divider,
   },
@@ -2905,6 +3713,25 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 11,
     ...theme.typography.body,
     ...theme.typography.tabular,
+  },
+  scheduleColCheck: {
+    width: 24,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'center' as const,
+  },
+  scheduleCheckBox: {
+    width: 16,
+    height: 16,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.card,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  scheduleCheckBoxChecked: {
+    borderColor: theme.colors.success,
+    backgroundColor: theme.colors.success,
   },
   scheduleColSmall: {
     width: 26,
@@ -3279,16 +4106,6 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 6,
   },
-  stepQuotaBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: theme.radius.pill,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorderStrong,
-    backgroundColor: theme.colors.card,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
   stepQuotaLabel: {
     color: theme.colors.textPrimary,
     fontSize: 11.5,
@@ -3310,6 +4127,187 @@ const createStyles = (theme: AppTheme) => ({
     color: theme.colors.accentLink,
     fontSize: 11.5,
     ...theme.typography.bodySemiBold,
+  },
+  smallGhostBtnActive: {
+    borderColor: theme.colors.voltBg,
+    backgroundColor: theme.colors.voltBg,
+  },
+  smallGhostBtnTextActive: {
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
+  },
+  inlineProjectEditBox: {
+    padding: 12,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: 10,
+  },
+  inlineEditHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+  },
+  inlineTrancheEditBox: {
+    gap: 8,
+    paddingTop: 4,
+  },
+  editTrancheHintBox: {
+    padding: 10,
+    borderRadius: theme.radius.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
+  },
+  editTrancheHintText: {
+    color: theme.colors.textSecondary,
+    fontSize: 11.5,
+    lineHeight: 16,
+    ...theme.typography.caption,
+  },
+  returnedPill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.successSoft,
+    borderWidth: 1,
+    borderColor: theme.colors.successBorder,
+  },
+  returnedPillText: {
+    color: theme.colors.success,
+    fontSize: 10.5,
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
+  },
+  trancheEditBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.card,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  trancheEditBtnActive: {
+    borderColor: theme.colors.voltBg,
+    backgroundColor: theme.colors.voltBg,
+  },
+  monthChecklistSection: {
+    gap: 7,
+    paddingTop: 2,
+  },
+  monthChecklistHelper: {
+    color: theme.colors.textSecondary,
+    fontSize: 11,
+    lineHeight: 15,
+    ...theme.typography.caption,
+  },
+  monthChecksWrap: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 6,
+  },
+  monthCheckPill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.card,
+  },
+  monthCheckPillChecked: {
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
+  },
+  monthCheckPillBusy: {
+    opacity: 0.55,
+  },
+  monthCheckCircle: {
+    width: 16,
+    height: 16,
+    borderRadius: theme.radius.pill,
+    borderWidth: 1.5,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.inputBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  monthCheckCircleChecked: {
+    borderColor: theme.colors.success,
+    backgroundColor: theme.colors.success,
+  },
+  monthCheckTextCol: {
+    gap: 1,
+  },
+  monthCheckLabel: {
+    color: theme.colors.textPrimary,
+    fontSize: 11,
+    ...theme.typography.bodySemiBold,
+  },
+  monthCheckLabelChecked: {
+    color: theme.colors.success,
+    ...theme.typography.bodyBold,
+  },
+  monthCheckAmount: {
+    color: theme.colors.textSecondary,
+    fontSize: 10,
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
+  },
+  monthCheckAmountChecked: {
+    color: theme.colors.success,
+  },
+  monthMorePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderStyle: 'dashed' as const,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  monthMorePillText: {
+    color: theme.colors.accentLink,
+    fontSize: 11,
+    ...theme.typography.bodySemiBold,
+  },
+  refundFeedbackBanner: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: theme.radius.xs,
+    borderWidth: 1,
+  },
+  refundFeedbackSuccess: {
+    backgroundColor: theme.colors.successSoft,
+    borderColor: theme.colors.successBorder,
+  },
+  refundFeedbackError: {
+    backgroundColor: theme.colors.dangerSoft,
+    borderColor: theme.colors.dangerBorder,
+  },
+  refundFeedbackNeutral: {
+    backgroundColor: theme.colors.pillBg,
+    borderColor: theme.colors.glassBorder,
+  },
+  refundFeedbackText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    ...theme.typography.bodyMedium,
   },
   pressed: {
     opacity: 0.85,

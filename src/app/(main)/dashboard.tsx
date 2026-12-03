@@ -82,6 +82,9 @@ import {
   RecurringItem,
   removeRecurringSubItem,
   toggleMonthlyPayment,
+  toggleProjectTranchePayment,
+  ToggleProjectTranchePaymentInput,
+  ToggleProjectTranchePaymentResult,
   updateAccount,
   UpdateAccountInput,
   updateFuturePurchase,
@@ -587,6 +590,35 @@ export default function DashboardScreen() {
     await loadAllData();
   };
 
+  const handleToggleProjectTranchePayment = async (
+    projectId: string,
+    trancheId: string,
+    input: ToggleProjectTranchePaymentInput
+  ): Promise<ToggleProjectTranchePaymentResult> => {
+    const targetProject = projects.find((p) => p.id === projectId);
+    const targetTranche = targetProject?.tranches.find((t) => t.id === trancheId);
+    const fallbackAccount = targetTranche?.account_id
+      ? accounts.find((a) => a.id === targetTranche.account_id) || null
+      : null;
+    const fallbackMonthlyBal =
+      fallbackAccount && fallbackAccount.type === 'checking'
+        ? monthlyCheckingBalances.find(
+            (b) =>
+              b.account_id === fallbackAccount.id && b.period === input.period
+          )?.initial_balance
+        : undefined;
+
+    const result = await toggleProjectTranchePayment(projectId, trancheId, {
+      ...input,
+      fallback_account: input.fallback_account ?? fallbackAccount,
+      fallback_current_user_id: user?.id,
+      fallback_monthly_checking_balance:
+        input.fallback_monthly_checking_balance ?? fallbackMonthlyBal,
+    });
+    await loadAllData();
+    return result;
+  };
+
   const currentBasePeriod = getCurrentPeriod();
   const isCurrentPeriod = period === currentBasePeriod;
 
@@ -1057,6 +1089,7 @@ export default function DashboardScreen() {
           onCreateProjectTranche={handleCreateProjectTranche}
           onUpdateProjectTranche={handleUpdateProjectTranche}
           onDeleteProjectTranche={handleDeleteProjectTranche}
+          onToggleProjectTranchePayment={handleToggleProjectTranchePayment}
         />
       ),
     },

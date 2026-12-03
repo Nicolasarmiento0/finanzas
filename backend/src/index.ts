@@ -203,6 +203,21 @@ export interface ProjectTrancheRow {
   updated_at: string;
 }
 
+export interface ProjectTranchePaymentRow {
+  id: string;
+  tranche_id: string;
+  project_id: string;
+  user_id: string;
+  period: string;
+  installment_number: number;
+  amount: number;
+  returned_amount: number;
+  account_id: string | null;
+  account_type: ProjectAccountType;
+  returned_to_account: number;
+  paid_at: string;
+}
+
 let projectsTablesEnsured = false;
 
 async function ensureProjectsTables(db: D1Database): Promise<void> {
@@ -269,6 +284,41 @@ async function ensureProjectsTables(db: D1Database): Promise<void> {
   await db
     .prepare(
       `CREATE INDEX IF NOT EXISTS idx_project_tranches_user_id ON project_tranches(user_id)`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS project_tranche_payments (
+        id TEXT PRIMARY KEY,
+        tranche_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        period TEXT NOT NULL,
+        installment_number INTEGER NOT NULL DEFAULT 1,
+        amount INTEGER NOT NULL DEFAULT 0,
+        returned_amount INTEGER NOT NULL DEFAULT 0,
+        account_id TEXT,
+        account_type TEXT NOT NULL DEFAULT 'checking',
+        returned_to_account INTEGER NOT NULL DEFAULT 0,
+        paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (tranche_id) REFERENCES project_tranches(id) ON DELETE CASCADE,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(tranche_id, period)
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_tranche ON project_tranche_payments(tranche_id)`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_user ON project_tranche_payments(user_id, project_id)`
     )
     .run();
 
@@ -2591,11 +2641,136 @@ async function createAndMaybeApplyProjectTranche(
   return created;
 }
 
-function serializeProjectTranche(row: ProjectTrancheRow) {
+interface BackendScheduleRow {
+  installmentNumber: number;
+  period: string;
+  quota: number;
+  principalPart: number;
+  interestPart: number;
+}
+
+function buildBackendTrancheSchedule(params: {
+  principalAmount: number;
+  installmentsCount: number;
+  interestMode: ProjectInterestMode;
+  monthlyInterestRate: number;
+  includeIte: boolean;
+  startPeriod: string;
+  explicitMonthlyInstallment?: number;
+}): BackendScheduleRow[] {
+  const P = Math.max(0, Math.round(params.principalAmount));
+  const N = Math.max(1, Math.min(60, Math.round(params.installmentsCount)));
+  const iteRate = params.includeIte ? Math.min(0.008, N * 0.00066) : 0;
+  const principalWithIte = Math.round(P * (1 + iteRate));
+  const explicitQuota =
+    params.interestMode === 'bank_quota' &&
+    params.explicitMonthlyInstallment &&
+    params.explicitMonthlyInstallment > 0
+      ? Math.round(params.explicitMonthlyInstallment)
+      : null;
+
+  const r =
+    params.interestMode === 'none'
+      ? 0
+      : Math.max(0, Number(params.monthlyInterestRate || 0)) / 100;
+
+  const rows: BackendScheduleRow[] = [];
+  let remaining = principalWithIte;
+
+  if (explicitQuota !== null) {
+    for (let k = 1; k <= N; k++) {
+      const period = shiftProjectPeriodYM(params.startPeriod, k - 1);
+      const interestPart = r > 0 ? Math.round(remaining * r) : 0;
+      const principalPart =
+        k === N ? remaining : Math.max(0, Math.min(remaining, explicitQuota - interestPart));
+      const quota = k === N ? Math.max(principalPart, explicitQuota) : explicitQuota;
+      remaining = Math.max(0, remaining - principalPart);
+      rows.push({
+        installmentNumber: k,
+        period,
+        quota,
+        principalPart,
+        interestPart: Math.max(0, quota - principalPart),
+      });
+    }
+    return rows;
+  }
+
+  if (r <= 0 || principalWithIte <= 0) {
+    const baseQuota = N > 0 ? Math.round(principalWithIte / N) : principalWithIte;
+    for (let k = 1; k <= N; k++) {
+      const period = shiftProjectPeriodYM(params.startPeriod, k - 1);
+      const principalPart = k === N ? remaining : Math.min(remaining, baseQuota);
+      remaining = Math.max(0, remaining - principalPart);
+      rows.push({
+        installmentNumber: k,
+        period,
+        quota: principalPart,
+        principalPart,
+        interestPart: 0,
+      });
+    }
+    return rows;
+  }
+
+  const factor = Math.pow(1 + r, -N);
+  const monthlyInstallment = Math.round((principalWithIte * r) / (1 - factor));
+
+  for (let k = 1; k <= N; k++) {
+    const period = shiftProjectPeriodYM(params.startPeriod, k - 1);
+    const interestPart = Math.round(remaining * r);
+    let principalPart = 0;
+    let quota = monthlyInstallment;
+    if (k === N) {
+      principalPart = remaining;
+      quota = principalPart + interestPart;
+      remaining = 0;
+    } else {
+      principalPart = Math.max(0, Math.min(remaining, monthlyInstallment - interestPart));
+      quota = principalPart + interestPart;
+      remaining = Math.max(0, remaining - principalPart);
+    }
+    rows.push({
+      installmentNumber: k,
+      period,
+      quota,
+      principalPart,
+      interestPart,
+    });
+  }
+  return rows;
+}
+
+function serializeProjectTranchePayment(row: ProjectTranchePaymentRow) {
   return {
     ...row,
+    returned_to_account: Boolean(row.returned_to_account),
+  };
+}
+
+function serializeProjectTranche(
+  row: ProjectTrancheRow,
+  paymentRows: ProjectTranchePaymentRow[] = []
+) {
+  const sortedPayments = [...paymentRows].sort((a, b) => a.period.localeCompare(b.period));
+  const paidPeriods = sortedPayments.map((p) => p.period);
+  const returnedAmountTotal = sortedPayments.reduce(
+    (sum, p) => sum + (p.returned_to_account ? Math.max(0, p.returned_amount || 0) : 0),
+    0
+  );
+  const syncedPaidCount =
+    paidPeriods.length > 0
+      ? Math.min(row.installments_count, paidPeriods.length)
+      : Math.min(row.installments_count, row.paid_installments);
+
+  return {
+    ...row,
+    paid_installments: syncedPaidCount,
     include_ite: Boolean(row.include_ite),
     apply_to_finances: Boolean(row.apply_to_finances),
+    paid_periods: paidPeriods,
+    tranche_payments: sortedPayments.map(serializeProjectTranchePayment),
+    returned_amount_total: returnedAmountTotal,
   };
 }
 
@@ -2621,9 +2796,27 @@ async function fetchProjectWithTranches(
     .bind(projectId, userId)
     .all<ProjectTrancheRow>();
 
+  const { results: paymentRows } = await db
+    .prepare(
+      `SELECT * FROM project_tranche_payments
+       WHERE project_id = ? AND user_id = ?
+       ORDER BY period ASC`
+    )
+    .bind(projectId, userId)
+    .all<ProjectTranchePaymentRow>();
+
+  const paymentsByTranche = new Map<string, ProjectTranchePaymentRow[]>();
+  for (const p of paymentRows ?? []) {
+    const arr = paymentsByTranche.get(p.tranche_id) ?? [];
+    arr.push(p);
+    paymentsByTranche.set(p.tranche_id, arr);
+  }
+
   return {
     ...project,
-    tranches: (trancheRows ?? []).map(serializeProjectTranche),
+    tranches: (trancheRows ?? []).map((tr) =>
+      serializeProjectTranche(tr, paymentsByTranche.get(tr.id) ?? [])
+    ),
   };
 }
 
@@ -2656,10 +2849,25 @@ app.get('/projects', async (c) => {
     .bind(user.id)
     .all<ProjectTrancheRow>();
 
+  const { results: paymentRows } = await c.env.DB.prepare(
+    `SELECT * FROM project_tranche_payments
+     WHERE user_id = ?
+     ORDER BY period ASC`
+  )
+    .bind(user.id)
+    .all<ProjectTranchePaymentRow>();
+
+  const paymentsByTranche = new Map<string, ProjectTranchePaymentRow[]>();
+  for (const p of paymentRows ?? []) {
+    const arr = paymentsByTranche.get(p.tranche_id) ?? [];
+    arr.push(p);
+    paymentsByTranche.set(p.tranche_id, arr);
+  }
+
   const byProject = new Map<string, ReturnType<typeof serializeProjectTranche>[]>();
   for (const row of trancheRows ?? []) {
     const arr = byProject.get(row.project_id) ?? [];
-    arr.push(serializeProjectTranche(row));
+    arr.push(serializeProjectTranche(row, paymentsByTranche.get(row.id) ?? []));
     byProject.set(row.project_id, arr);
   }
 
@@ -2928,9 +3136,62 @@ app.put('/projects/:id/tranches/:trancheId', async (c) => {
     return c.json({ error: 'Tramo de proyecto no encontrado' }, 404);
   }
 
+  const parentProject = await c.env.DB.prepare(
+    `SELECT * FROM projects WHERE id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .first<ProjectRow>();
+
   const body = await c.req.json<ProjectTranchePayload>();
 
   const title = body.title !== undefined ? body.title.trim() || existing.title : existing.title;
+
+  let resolvedAccountId: string | null = existing.account_id;
+  let accountTypeSnapshot: ProjectAccountType = existing.account_type_snapshot;
+  let resolvedAccount: {
+    id: string;
+    name: string;
+    type: AccountType;
+    current_balance: number;
+  } | null = null;
+
+  if (body.account_id !== undefined) {
+    const rawAccId = body.account_id ? body.account_id.trim() : null;
+    if (rawAccId) {
+      resolvedAccount = await c.env.DB.prepare(
+        `SELECT id, name, type, current_balance
+         FROM accounts
+         WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
+      )
+        .bind(rawAccId, user.id, user.id)
+        .first<{
+          id: string;
+          name: string;
+          type: AccountType;
+          current_balance: number;
+        }>();
+      if (resolvedAccount) {
+        resolvedAccountId = resolvedAccount.id;
+        if (VALID_PROJECT_ACCOUNT_TYPES.includes(resolvedAccount.type as ProjectAccountType)) {
+          accountTypeSnapshot = resolvedAccount.type as ProjectAccountType;
+        }
+      }
+    } else {
+      resolvedAccountId = null;
+      if (
+        body.account_type_snapshot &&
+        VALID_PROJECT_ACCOUNT_TYPES.includes(body.account_type_snapshot)
+      ) {
+        accountTypeSnapshot = body.account_type_snapshot;
+      }
+    }
+  } else if (
+    body.account_type_snapshot &&
+    VALID_PROJECT_ACCOUNT_TYPES.includes(body.account_type_snapshot)
+  ) {
+    accountTypeSnapshot = body.account_type_snapshot;
+  }
+
   const principalAmount =
     body.principal_amount !== undefined
       ? Math.max(0, Math.round(Number(body.principal_amount)))
@@ -2994,14 +3255,16 @@ app.put('/projects/:id/tranches/:trancheId', async (c) => {
 
   await c.env.DB.prepare(
     `UPDATE project_tranches
-     SET title = ?, principal_amount = ?, installments_count = ?, interest_mode = ?,
-         monthly_interest_rate = ?, include_ite = ?, monthly_installment = ?,
-         total_with_interest = ?, start_period = ?, paid_installments = ?,
-         updated_at = datetime('now')
+     SET title = ?, account_id = ?, account_type_snapshot = ?, principal_amount = ?,
+         installments_count = ?, interest_mode = ?, monthly_interest_rate = ?,
+         include_ite = ?, monthly_installment = ?, total_with_interest = ?,
+         start_period = ?, paid_installments = ?, updated_at = datetime('now')
      WHERE id = ? AND project_id = ? AND user_id = ?`
   )
     .bind(
       title,
+      resolvedAccountId,
+      accountTypeSnapshot,
       principalAmount,
       installmentsCount,
       interestMode,
@@ -3017,6 +3280,63 @@ app.put('/projects/:id/tranches/:trancheId', async (c) => {
     )
     .run();
 
+  // Sincronizar total del proyecto con la suma actual de sus tramos
+  const sumRow = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(principal_amount), 0) AS total FROM project_tranches WHERE project_id = ?`
+  )
+    .bind(projectId)
+    .first<{ total: number }>();
+  if (sumRow) {
+    await c.env.DB.prepare(
+      `UPDATE projects SET total_amount = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`
+    )
+      .bind(sumRow.total, projectId, user.id)
+      .run();
+  }
+
+  // Si el tramo está vinculado a un recurring_item, mantenerlo sincronizado al editar
+  if (existing.linked_recurring_item_id) {
+    await ensureRecurringInstallmentColumns(c.env.DB);
+    const projectTitle = parentProject?.title || title;
+    const endPeriod =
+      installmentsCount <= 1
+        ? startPeriod
+        : shiftProjectPeriodYM(startPeriod, installmentsCount - 1);
+    const recTitle =
+      accountTypeSnapshot === 'savings'
+        ? `Reposición ${projectTitle}${title !== projectTitle ? ` · ${title}` : ''}`
+        : accountTypeSnapshot === 'checking'
+          ? `Cuota Proyecto: ${projectTitle}${title !== projectTitle ? ` · ${title}` : ''}`
+          : title.toLowerCase() === projectTitle.toLowerCase()
+            ? projectTitle
+            : `${projectTitle} · ${title}`;
+
+    await c.env.DB.prepare(
+      `UPDATE recurring_items
+       SET account_id = COALESCE(?, account_id),
+           title = ?,
+           amount = ?,
+           start_date = ?,
+           end_date = ?,
+           installments_count = ?,
+           total_purchase_amount = ?,
+           updated_at = datetime('now')
+       WHERE id = ? AND user_id = ?`
+    )
+      .bind(
+        resolvedAccountId,
+        recTitle,
+        monthlyInstallment,
+        startPeriod,
+        endPeriod,
+        installmentsCount,
+        totalWithInterest,
+        existing.linked_recurring_item_id,
+        user.id
+      )
+      .run();
+  }
+
   const updated = await c.env.DB.prepare(
     `SELECT pt.*, a.name AS account_name
      FROM project_tranches pt
@@ -3026,7 +3346,425 @@ app.put('/projects/:id/tranches/:trancheId', async (c) => {
     .bind(trancheId)
     .first<ProjectTrancheRow>();
 
-  return c.json({ tranche: updated ? serializeProjectTranche(updated) : null });
+  const { results: paymentRows } = await c.env.DB.prepare(
+    `SELECT * FROM project_tranche_payments WHERE tranche_id = ? ORDER BY period ASC`
+  )
+    .bind(trancheId)
+    .all<ProjectTranchePaymentRow>();
+
+  return c.json({
+    tranche: updated ? serializeProjectTranche(updated, paymentRows ?? []) : null,
+  });
+});
+
+app.post('/projects/:id/tranches/:trancheId/toggle-payment', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureProjectsTables(c.env.DB);
+
+  const projectId = c.req.param('id');
+  const trancheId = c.req.param('trancheId');
+
+  const tranche = await c.env.DB.prepare(
+    `SELECT * FROM project_tranches WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(trancheId, projectId, user.id)
+    .first<ProjectTrancheRow>();
+
+  if (!tranche) {
+    return c.json({ error: 'Tramo de proyecto no encontrado' }, 404);
+  }
+
+  const body = await c.req.json<{
+    period?: string;
+    installment_number?: number;
+    amount?: number;
+    is_paid?: boolean;
+  }>();
+
+  const period = body.period?.trim() || '';
+  if (!/^\d{4}-\d{2}$/.test(period)) {
+    return c.json({ error: 'El período (YYYY-MM) es obligatorio' }, 400);
+  }
+
+  const schedule = buildBackendTrancheSchedule({
+    principalAmount: tranche.principal_amount,
+    installmentsCount: tranche.installments_count,
+    interestMode: tranche.interest_mode,
+    monthlyInterestRate: tranche.monthly_interest_rate,
+    includeIte: Boolean(tranche.include_ite),
+    startPeriod: tranche.start_period,
+    explicitMonthlyInstallment:
+      tranche.interest_mode === 'bank_quota' ? tranche.monthly_installment : undefined,
+  });
+
+  // Migrar contador heredado paid_installments a filas de pago sin devolución retroactiva
+  // la primera vez que se interactúa con el calendario mensual de este tramo.
+  const existingCountRow = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS cnt FROM project_tranche_payments WHERE tranche_id = ?`
+  )
+    .bind(trancheId)
+    .first<{ cnt: number }>();
+  if ((existingCountRow?.cnt || 0) === 0 && tranche.paid_installments > 0) {
+    const legacyRows = schedule.slice(0, tranche.paid_installments);
+    for (const lr of legacyRows) {
+      await c.env.DB.prepare(
+        `INSERT OR IGNORE INTO project_tranche_payments (
+          id, tranche_id, project_id, user_id, period, installment_number,
+          amount, returned_amount, account_id, account_type, returned_to_account
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0)`
+      )
+        .bind(
+          crypto.randomUUID(),
+          trancheId,
+          projectId,
+          user.id,
+          lr.period,
+          lr.installmentNumber,
+          lr.quota,
+          tranche.account_id,
+          tranche.account_type_snapshot
+        )
+        .run();
+    }
+  }
+
+  const matchedRow = schedule.find((r) => r.period === period);
+  const installmentNumber =
+    matchedRow?.installmentNumber ||
+    Math.max(1, Math.min(tranche.installments_count, Math.round(Number(body.installment_number || 1))));
+  const quotaAmount =
+    matchedRow?.quota && matchedRow.quota > 0
+      ? matchedRow.quota
+      : body.amount && Number(body.amount) > 0
+        ? Math.round(Number(body.amount))
+        : Math.max(0, tranche.monthly_installment);
+
+  const existingPayment = await c.env.DB.prepare(
+    `SELECT * FROM project_tranche_payments WHERE tranche_id = ? AND period = ?`
+  )
+    .bind(trancheId, period)
+    .first<ProjectTranchePaymentRow>();
+
+  const nextPaid = body.is_paid !== undefined ? Boolean(body.is_paid) : !existingPayment;
+
+  let actionReturnedToAccount = false;
+  let actionReturnedAmount = 0;
+  let actionAccountId: string | null = tranche.account_id;
+  let actionAccountName: string | null = null;
+  let actionAccountType: ProjectAccountType = tranche.account_type_snapshot;
+
+  if (nextPaid && !existingPayment) {
+    // MARCAR MES COMO PAGADO -> DEVOLVER DINERO A LA CUENTA ORIGEN
+    const account = tranche.account_id
+      ? await c.env.DB.prepare(
+          `SELECT id, user_id, partner_user_id, name, type, current_balance, is_shared, partner_initial_balance
+           FROM accounts
+           WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
+        )
+          .bind(tranche.account_id, user.id, user.id)
+          .first<{
+            id: string;
+            user_id: string;
+            partner_user_id: string | null;
+            name: string;
+            type: AccountType;
+            current_balance: number;
+            is_shared: number;
+            partner_initial_balance: number;
+          }>()
+      : null;
+
+    if (account) {
+      actionAccountId = account.id;
+      actionAccountName = account.name;
+      if (VALID_PROJECT_ACCOUNT_TYPES.includes(account.type as ProjectAccountType)) {
+        actionAccountType = account.type as ProjectAccountType;
+      }
+
+      if (quotaAmount > 0) {
+        if (actionAccountType === 'savings') {
+          const isInvitedPartner = Boolean(
+            account.is_shared &&
+              account.partner_user_id === user.id &&
+              account.user_id !== user.id
+          );
+          if (isInvitedPartner) {
+            await c.env.DB.prepare(
+              `UPDATE accounts
+               SET current_balance = current_balance + ?,
+                   partner_initial_balance = partner_initial_balance + ?,
+                   updated_at = datetime('now')
+               WHERE id = ?`
+            )
+              .bind(quotaAmount, quotaAmount, account.id)
+              .run();
+          } else {
+            await c.env.DB.prepare(
+              `UPDATE accounts
+               SET current_balance = current_balance + ?,
+                   updated_at = datetime('now')
+               WHERE id = ?`
+            )
+              .bind(quotaAmount, account.id)
+              .run();
+          }
+          actionReturnedToAccount = true;
+          actionReturnedAmount = quotaAmount;
+        } else if (actionAccountType === 'checking') {
+          await c.env.DB.prepare(
+            `UPDATE accounts
+             SET current_balance = current_balance + ?,
+                 updated_at = datetime('now')
+             WHERE id = ? AND user_id = ?`
+          )
+            .bind(quotaAmount, account.id, user.id)
+            .run();
+
+          await ensureMonthlyCheckingBalancesTable(c.env.DB);
+          await c.env.DB.prepare(
+            `INSERT INTO monthly_checking_balances (id, user_id, account_id, period, initial_balance)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(user_id, account_id, period) DO UPDATE SET
+               initial_balance = monthly_checking_balances.initial_balance + excluded.initial_balance,
+               updated_at = datetime('now')`
+          )
+            .bind(crypto.randomUUID(), user.id, account.id, period, quotaAmount)
+            .run();
+
+          actionReturnedToAccount = true;
+          actionReturnedAmount = quotaAmount;
+        } else if (actionAccountType === 'credit_card') {
+          if (tranche.linked_recurring_item_id) {
+            // Al marcar pagada la cuota en monthly_payments, calculateCreditCardMetrics libera el cupo automáticamente
+            actionReturnedToAccount = true;
+            actionReturnedAmount = quotaAmount;
+          } else {
+            const currentDebt = Math.max(0, account.current_balance || 0);
+            const reduction = Math.min(currentDebt, quotaAmount);
+            if (reduction > 0) {
+              await c.env.DB.prepare(
+                `UPDATE accounts
+                 SET current_balance = MAX(0, current_balance - ?),
+                     updated_at = datetime('now')
+                 WHERE id = ? AND user_id = ?`
+              )
+                .bind(reduction, account.id, user.id)
+                .run();
+              actionReturnedToAccount = true;
+              actionReturnedAmount = reduction;
+            }
+          }
+        }
+      }
+    }
+
+    if (tranche.linked_recurring_item_id) {
+      await c.env.DB.prepare(
+        `INSERT INTO monthly_payments (id, user_id, target_type, target_id, period, is_paid)
+         VALUES (?, ?, 'recurring_item', ?, ?, 1)
+         ON CONFLICT(user_id, target_type, target_id, period) DO UPDATE SET
+           is_paid = 1,
+           paid_at = datetime('now')`
+      )
+        .bind(crypto.randomUUID(), user.id, tranche.linked_recurring_item_id, period)
+        .run();
+    }
+
+    await c.env.DB.prepare(
+      `INSERT INTO project_tranche_payments (
+        id, tranche_id, project_id, user_id, period, installment_number,
+        amount, returned_amount, account_id, account_type, returned_to_account
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        crypto.randomUUID(),
+        trancheId,
+        projectId,
+        user.id,
+        period,
+        installmentNumber,
+        quotaAmount,
+        actionReturnedAmount,
+        actionAccountId,
+        actionAccountType,
+        actionReturnedToAccount ? 1 : 0
+      )
+      .run();
+  } else if (!nextPaid && existingPayment) {
+    // DESMARCAR MES -> REVERTIR EXACTAMENTE EL MONTO DEVUELTO A LA CUENTA
+    actionAccountId = existingPayment.account_id;
+    actionAccountType = existingPayment.account_type;
+    actionReturnedAmount = existingPayment.returned_amount || 0;
+    actionReturnedToAccount = Boolean(existingPayment.returned_to_account);
+
+    await c.env.DB.prepare(`DELETE FROM project_tranche_payments WHERE id = ?`)
+      .bind(existingPayment.id)
+      .run();
+
+    if (
+      existingPayment.returned_to_account &&
+      existingPayment.account_id &&
+      existingPayment.returned_amount > 0
+    ) {
+      const account = await c.env.DB.prepare(
+        `SELECT id, user_id, partner_user_id, name, type, is_shared
+         FROM accounts
+         WHERE id = ? AND (user_id = ? OR partner_user_id = ?)`
+      )
+        .bind(existingPayment.account_id, user.id, user.id)
+        .first<{
+          id: string;
+          user_id: string;
+          partner_user_id: string | null;
+          name: string;
+          type: AccountType;
+          is_shared: number;
+        }>();
+
+      if (account) {
+        actionAccountName = account.name;
+        const revAmount = existingPayment.returned_amount;
+        if (existingPayment.account_type === 'savings') {
+          const isInvitedPartner = Boolean(
+            account.is_shared &&
+              account.partner_user_id === user.id &&
+              account.user_id !== user.id
+          );
+          if (isInvitedPartner) {
+            await c.env.DB.prepare(
+              `UPDATE accounts
+               SET current_balance = MAX(0, current_balance - ?),
+                   partner_initial_balance = MAX(0, partner_initial_balance - ?),
+                   updated_at = datetime('now')
+               WHERE id = ?`
+            )
+              .bind(revAmount, revAmount, account.id)
+              .run();
+          } else {
+            await c.env.DB.prepare(
+              `UPDATE accounts
+               SET current_balance = MAX(0, current_balance - ?),
+                   updated_at = datetime('now')
+               WHERE id = ?`
+            )
+              .bind(revAmount, account.id)
+              .run();
+          }
+        } else if (existingPayment.account_type === 'checking') {
+          await c.env.DB.prepare(
+            `UPDATE accounts
+             SET current_balance = MAX(0, current_balance - ?),
+                 updated_at = datetime('now')
+             WHERE id = ? AND user_id = ?`
+          )
+            .bind(revAmount, account.id, user.id)
+            .run();
+
+          await ensureMonthlyCheckingBalancesTable(c.env.DB);
+          await c.env.DB.prepare(
+            `UPDATE monthly_checking_balances
+             SET initial_balance = MAX(0, initial_balance - ?),
+                 updated_at = datetime('now')
+             WHERE user_id = ? AND account_id = ? AND period = ?`
+          )
+            .bind(revAmount, user.id, account.id, period)
+            .run();
+        } else if (existingPayment.account_type === 'credit_card' && !tranche.linked_recurring_item_id) {
+          await c.env.DB.prepare(
+            `UPDATE accounts
+             SET current_balance = current_balance + ?,
+                 updated_at = datetime('now')
+             WHERE id = ? AND user_id = ?`
+          )
+            .bind(revAmount, account.id, user.id)
+            .run();
+        }
+      }
+    }
+
+    if (tranche.linked_recurring_item_id) {
+      await c.env.DB.prepare(
+        `UPDATE monthly_payments
+         SET is_paid = 0, paid_at = datetime('now')
+         WHERE user_id = ? AND target_type = 'recurring_item' AND target_id = ? AND period = ?`
+      )
+        .bind(user.id, tranche.linked_recurring_item_id, period)
+        .run();
+    }
+  }
+
+  // Sincronizar paid_installments del tramo y estado global del proyecto
+  const paidCountRow = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS cnt FROM project_tranche_payments WHERE tranche_id = ?`
+  )
+    .bind(trancheId)
+    .first<{ cnt: number }>();
+  const nextPaidCount = Math.min(tranche.installments_count, paidCountRow?.cnt || 0);
+
+  await c.env.DB.prepare(
+    `UPDATE project_tranches
+     SET paid_installments = ?, updated_at = datetime('now')
+     WHERE id = ? AND project_id = ? AND user_id = ?`
+  )
+    .bind(nextPaidCount, trancheId, projectId, user.id)
+    .run();
+
+  const { results: allProjectTranches } = await c.env.DB.prepare(
+    `SELECT installments_count, paid_installments FROM project_tranches WHERE project_id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .all<{ installments_count: number; paid_installments: number }>();
+
+  const projectRow = await c.env.DB.prepare(
+    `SELECT status FROM projects WHERE id = ? AND user_id = ?`
+  )
+    .bind(projectId, user.id)
+    .first<{ status: ProjectStatus }>();
+
+  if (projectRow && allProjectTranches && allProjectTranches.length > 0) {
+    const allDone = allProjectTranches.every(
+      (t) => t.paid_installments >= t.installments_count
+    );
+    const anyPaid = allProjectTranches.some((t) => t.paid_installments > 0);
+    let nextProjectStatus: ProjectStatus = projectRow.status;
+
+    if (allDone) {
+      nextProjectStatus = 'completed';
+    } else if (projectRow.status === 'completed' || (anyPaid && projectRow.status === 'planning')) {
+      nextProjectStatus = 'active';
+    }
+
+    if (nextProjectStatus !== projectRow.status) {
+      await c.env.DB.prepare(
+        `UPDATE projects SET status = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`
+      )
+        .bind(nextProjectStatus, projectId, user.id)
+        .run();
+    }
+  }
+
+  const updatedProject = await fetchProjectWithTranches(c.env.DB, projectId, user.id);
+  const updatedTranche =
+    updatedProject?.tranches.find((t) => t.id === trancheId) ?? null;
+
+  return c.json({
+    tranche: updatedTranche,
+    project: updatedProject,
+    payment_action: {
+      period,
+      is_paid: nextPaid,
+      amount: quotaAmount,
+      returned_amount: actionReturnedAmount,
+      returned_to_account: actionReturnedToAccount,
+      account_id: actionAccountId,
+      account_name: actionAccountName,
+      account_type: actionAccountType,
+    },
+  });
 });
 
 app.delete('/projects/:id/tranches/:trancheId', async (c) => {
@@ -3061,6 +3799,17 @@ app.delete('/projects/:id/tranches/:trancheId', async (c) => {
     `DELETE FROM project_tranches WHERE id = ? AND project_id = ? AND user_id = ?`
   )
     .bind(trancheId, projectId, user.id)
+    .run();
+
+  const sumRow = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(principal_amount), 0) AS total FROM project_tranches WHERE project_id = ?`
+  )
+    .bind(projectId)
+    .first<{ total: number }>();
+  await c.env.DB.prepare(
+    `UPDATE projects SET total_amount = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`
+  )
+    .bind(sumRow?.total || 0, projectId, user.id)
     .run();
 
   return c.json({ success: true });

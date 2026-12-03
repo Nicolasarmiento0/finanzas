@@ -205,5 +205,28 @@ CREATE TABLE IF NOT EXISTS project_tranches (
 CREATE INDEX IF NOT EXISTS idx_project_tranches_project_id ON project_tranches(project_id);
 CREATE INDEX IF NOT EXISTS idx_project_tranches_user_id ON project_tranches(user_id);
 
+-- Tabla de pagos mensuales marcados (check) por tramo de proyecto, con registro exacto del dinero devuelto a la cuenta origen
+CREATE TABLE IF NOT EXISTS project_tranche_payments (
+  id TEXT PRIMARY KEY,
+  tranche_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  period TEXT NOT NULL,
+  installment_number INTEGER NOT NULL DEFAULT 1,
+  amount INTEGER NOT NULL DEFAULT 0,
+  returned_amount INTEGER NOT NULL DEFAULT 0,
+  account_id TEXT,
+  account_type TEXT NOT NULL DEFAULT 'checking',
+  returned_to_account INTEGER NOT NULL DEFAULT 0,
+  paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (tranche_id) REFERENCES project_tranches(id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  UNIQUE(tranche_id, period)
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_tranche ON project_tranche_payments(tranche_id);
+CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_user ON project_tranche_payments(user_id, project_id);
+
 
 

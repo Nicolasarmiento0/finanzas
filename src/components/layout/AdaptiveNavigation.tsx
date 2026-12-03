@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Eye,
   EyeOff,
-  LayoutDashboard,
   Lightbulb,
   LogOut,
   LucideIcon,
@@ -33,7 +32,8 @@ export interface NavItem {
   label: string;
   href: Href;
   matchPath: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  useBrandLogo?: boolean;
 }
 
 // Lista extensible de secciones principales
@@ -43,7 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Dashboard',
     href: '/(main)/dashboard',
     matchPath: '/dashboard',
-    icon: LayoutDashboard,
+    useBrandLogo: true,
   },
   {
     key: 'tips',
@@ -181,33 +181,7 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
             ) : null}
 
             <View style={styles.railDockContent}>
-              {/* Marca compacta */}
-              <View style={styles.railItemSlot}>
-                <Pressable
-                  onPress={() => router.push('/(main)/dashboard')}
-                  onHoverIn={isWeb ? () => setHoveredKey('brand') : undefined}
-                  onHoverOut={
-                    isWeb
-                      ? () => setHoveredKey((k) => (k === 'brand' ? null : k))
-                      : undefined
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="FinanzApp Inicio"
-                  style={({ pressed }) => [
-                    styles.railBrandBtn,
-                    hoveredKey === 'brand' && styles.railIconBtnHover,
-                    webInteractiveStyle,
-                    pressed && styles.itemPressed,
-                  ]}
-                >
-                  <BrandLogo size={28} />
-                </Pressable>
-                {renderRailTooltip('brand', 'FinanzApp · CLP')}
-              </View>
-
-              <View style={styles.railDivider} />
-
-              {/* Navegación Principal: Dashboard, Consejos, Perfil */}
+              {/* Navegación Principal: Dashboard (icono de la app), Consejos, Perfil */}
               <View style={styles.railGroup}>
                 {NAV_ITEMS.map((item) => {
                   const isActive =
@@ -249,17 +223,28 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                             style={styles.activeLensTopGlint}
                           />
                         ) : null}
-                        <IconComponent
-                          size={19}
-                          color={
-                            isActive
-                              ? theme.colors.accent
-                              : isHovered
-                                ? hoverIconColor
-                                : inactiveIconColor
-                          }
-                          strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
-                        />
+                        {item.useBrandLogo ? (
+                          <BrandLogo
+                            size={24}
+                            style={
+                              !isActive && !isHovered
+                                ? styles.railBrandIconInactive
+                                : undefined
+                            }
+                          />
+                        ) : IconComponent ? (
+                          <IconComponent
+                            size={19}
+                            color={
+                              isActive
+                                ? theme.colors.accent
+                                : isHovered
+                                  ? hoverIconColor
+                                  : inactiveIconColor
+                            }
+                            strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
+                          />
+                        ) : null}
                       </Pressable>
                       {renderRailTooltip(item.key, item.label)}
                     </View>
@@ -478,11 +463,20 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                       />
                     ) : null}
 
-                    <IconComponent
-                      size={19}
-                      color={isActive ? theme.colors.accent : inactiveIconColor}
-                      strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
-                    />
+                    {item.useBrandLogo ? (
+                      <BrandLogo
+                        size={20}
+                        style={
+                          !isActive ? styles.bottomBrandIconInactive : undefined
+                        }
+                      />
+                    ) : IconComponent ? (
+                      <IconComponent
+                        size={19}
+                        color={isActive ? theme.colors.accent : inactiveIconColor}
+                        strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
+                      />
+                    ) : null}
                     <Text
                       numberOfLines={1}
                       style={[
@@ -514,10 +508,13 @@ const createStyles = (theme: AppTheme) => ({
   },
   railColumn: {
     width: 86,
+    height: '100%' as const,
+    alignSelf: 'stretch' as const,
     paddingLeft: 16,
     paddingRight: 8,
-    paddingTop: 28,
+    paddingVertical: 16,
     alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     zIndex: 60,
   },
   railDockOuter: {
@@ -582,12 +579,11 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  railBrandBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: theme.radius.pill,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
+  railBrandIconInactive: {
+    opacity: 0.78,
+  },
+  bottomBrandIconInactive: {
+    opacity: 0.72,
   },
   railDivider: {
     width: 24,
