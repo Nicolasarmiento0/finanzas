@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, Text, View, ViewStyle } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { usePrivacy } from '@/context/PrivacyContext';
-import { colors, radius } from '@/theme/tokens';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { AppTheme } from '@/theme/tokens';
 
 interface PrivacyToggleButtonProps {
   /**
@@ -13,8 +14,13 @@ interface PrivacyToggleButtonProps {
   style?: ViewStyle;
 }
 
-export function PrivacyToggleButton({ variant = 'pill', style }: PrivacyToggleButtonProps) {
+export function PrivacyToggleButton({
+  variant = 'pill',
+  style,
+}: PrivacyToggleButtonProps) {
   const { isPrivacyEnabled, togglePrivacy } = usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   if (variant === 'icon') {
     return (
@@ -34,9 +40,17 @@ export function PrivacyToggleButton({ variant = 'pill', style }: PrivacyToggleBu
         }
       >
         {isPrivacyEnabled ? (
-          <EyeOff size={15} color="#34D399" />
+          <EyeOff
+            size={15}
+            color={theme.colors.accentLink}
+            strokeWidth={theme.icons.strokeWidth}
+          />
         ) : (
-          <Eye size={15} color={colors.textSecondary} />
+          <Eye
+            size={15}
+            color={theme.colors.textSecondary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
         )}
       </Pressable>
     );
@@ -60,16 +74,21 @@ export function PrivacyToggleButton({ variant = 'pill', style }: PrivacyToggleBu
     >
       <View style={styles.iconWrap}>
         {isPrivacyEnabled ? (
-          <EyeOff size={14} color="#34D399" />
+          <EyeOff
+            size={14}
+            color={theme.colors.accentLink}
+            strokeWidth={theme.icons.strokeWidth}
+          />
         ) : (
-          <Eye size={14} color={colors.textSecondary} />
+          <Eye
+            size={14}
+            color={theme.colors.textSecondary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
         )}
       </View>
       <Text
-        style={[
-          styles.pillText,
-          isPrivacyEnabled && styles.pillTextActive,
-        ]}
+        style={[styles.pillText, isPrivacyEnabled && styles.pillTextActive]}
       >
         {isPrivacyEnabled ? 'Privado' : 'Ocultar'}
       </Text>
@@ -78,59 +97,58 @@ export function PrivacyToggleButton({ variant = 'pill', style }: PrivacyToggleBu
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   pillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    paddingVertical: 7,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
     flexShrink: 0,
   },
   pillBtnActive: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.38)',
+    backgroundColor: theme.colors.accentSoft,
+    borderColor: theme.colors.accentBorder,
   },
   iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 34,
+    height: 34,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   iconBtnActive: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.38)',
+    backgroundColor: theme.colors.accentSoft,
+    borderColor: theme.colors.accentBorder,
   },
   btnPressed: {
     opacity: 0.75,
     transform: [{ scale: 0.96 }],
   },
   iconWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   pillText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    ...theme.typography.bodySemiBold,
   },
   pillTextActive: {
-    color: '#34D399',
-    fontWeight: '700',
+    color: theme.colors.accentLink,
+    ...theme.typography.bodyBold,
   },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#34D399',
+    backgroundColor: theme.colors.accent,
   },
 });

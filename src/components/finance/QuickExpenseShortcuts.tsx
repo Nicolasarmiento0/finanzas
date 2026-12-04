@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -13,17 +13,13 @@ import {
   Car,
   Check,
   CheckCircle2,
-  ChevronRight,
   Coffee,
   Cookie,
   Croissant,
   CupSoda,
-  Minus,
   Pencil,
   Pill,
-  Plus,
   RotateCcw,
-  Settings2,
   ShoppingCart,
   SlidersHorizontal,
   Sparkles,
@@ -32,35 +28,44 @@ import {
   Wallet,
   X,
 } from 'lucide-react-native';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { usePrivacy } from '@/context/PrivacyContext';
-import { GlassInput } from '@/components/ui/GlassInput';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { TeslaButton } from '@/components/ui/TeslaButton';
 import { Account, CreateVariableExpenseInput } from '@/lib/api';
 import { formatCLP } from '@/lib/currency';
+import { getDefaultDateForPeriod } from '@/lib/finance';
 import { getStoredItem, saveStoredItem } from '@/lib/storage';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 export interface QuickShortcutItem {
   id: string;
   label: string;
   defaultAmount: number;
   category: string;
-  iconName: 'Croissant' | 'CupSoda' | 'Cookie' | 'Coffee' | 'Bus' | 'UtensilsCrossed' | 'ShoppingCart' | 'Pill' | 'Car';
+  iconName:
+    | 'Croissant'
+    | 'CupSoda'
+    | 'Cookie'
+    | 'Coffee'
+    | 'Bus'
+    | 'UtensilsCrossed'
+    | 'ShoppingCart'
+    | 'Pill'
+    | 'Car';
   color: string;
   isCustom?: boolean;
 }
 
 export const DEFAULT_QUICK_SHORTCUTS: QuickShortcutItem[] = [
-  { id: 'pan', label: 'Pan Diario', defaultAmount: 2000, category: 'alimentacion', iconName: 'Croissant', color: '#10B981' },
-  { id: 'bebida', label: 'Bebida / Jugo', defaultAmount: 1500, category: 'bebidas', iconName: 'CupSoda', color: '#F59E0B' },
-  { id: 'snack', label: 'Snack / Kiosko', defaultAmount: 1200, category: 'alimentacion', iconName: 'Cookie', color: '#EC4899' },
-  { id: 'cafe', label: 'Café / Desayuno', defaultAmount: 2500, category: 'bebidas', iconName: 'Coffee', color: '#EAB308' },
-  { id: 'metro', label: 'Metro / Bip!', defaultAmount: 840, category: 'transporte', iconName: 'Bus', color: '#38BDF8' },
-  { id: 'almuerzo', label: 'Almuerzo Menú', defaultAmount: 6500, category: 'alimentacion', iconName: 'UtensilsCrossed', color: '#10B981' },
-  { id: 'super', label: 'Supermercado Exprés', defaultAmount: 15000, category: 'alimentacion', iconName: 'ShoppingCart', color: '#34D399' },
-  { id: 'farmacia', label: 'Farmacia / Salud', defaultAmount: 8000, category: 'general', iconName: 'Pill', color: '#F43F5E' },
-  { id: 'auto', label: 'Estacionamiento / Peaje', defaultAmount: 2500, category: 'transporte', iconName: 'Car', color: '#64748B' },
+  { id: 'pan', label: 'Pan Diario', defaultAmount: 2000, category: 'alimentacion', iconName: 'Croissant', color: '#3FB984' },
+  { id: 'bebida', label: 'Bebida / Jugo', defaultAmount: 1500, category: 'bebidas', iconName: 'CupSoda', color: '#D4A054' },
+  { id: 'snack', label: 'Snack / Kiosko', defaultAmount: 1200, category: 'alimentacion', iconName: 'Cookie', color: '#FA6B6B' },
+  { id: 'cafe', label: 'Café / Desayuno', defaultAmount: 2500, category: 'bebidas', iconName: 'Coffee', color: '#D4A054' },
+  { id: 'metro', label: 'Metro / Bip!', defaultAmount: 840, category: 'transporte', iconName: 'Bus', color: '#60A5FA' },
+  { id: 'almuerzo', label: 'Almuerzo Menú', defaultAmount: 6500, category: 'alimentacion', iconName: 'UtensilsCrossed', color: '#3FB984' },
+  { id: 'super', label: 'Supermercado Exprés', defaultAmount: 15000, category: 'alimentacion', iconName: 'ShoppingCart', color: '#3FB984' },
+  { id: 'farmacia', label: 'Farmacia / Salud', defaultAmount: 8000, category: 'general', iconName: 'Pill', color: '#FA6B6B' },
+  { id: 'auto', label: 'Estacionamiento / Peaje', defaultAmount: 2500, category: 'transporte', iconName: 'Car', color: '#949AA6' },
 ];
 
 const STORAGE_KEY = '@finanzapp_quick_shortcuts_v1';
@@ -74,18 +79,18 @@ interface QuickExpenseShortcutsProps {
 }
 
 export function QuickExpenseShortcuts({
-  accounts,
   checkingAccounts,
   period,
   onQuickLog,
   isMobile,
 }: QuickExpenseShortcutsProps) {
-  const { isPrivacyEnabled } = usePrivacy();
-  // Lista de atajos configurados
-  const [shortcuts, setShortcuts] = useState<QuickShortcutItem[]>(DEFAULT_QUICK_SHORTCUTS);
-  const [loadedStorage, setLoadedStorage] = useState(false);
+  usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-  // Modal de registro rápido (al vuelo con edición)
+  const [shortcuts, setShortcuts] = useState<QuickShortcutItem[]>(DEFAULT_QUICK_SHORTCUTS);
+  const [, setLoadedStorage] = useState(false);
+
   const [activeItem, setActiveItem] = useState<QuickShortcutItem | null>(null);
   const [amountInput, setAmountInput] = useState<string>('0');
   const [dateInput, setDateInput] = useState<string>('');
@@ -94,13 +99,11 @@ export function QuickExpenseShortcuts({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
-  // Modal de configuración / edición de valores predeterminados
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [editingShortcutId, setEditingShortcutId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [editAmount, setEditAmount] = useState('');
 
-  // Cargar atajos personalizados desde almacenamiento local
   useEffect(() => {
     (async () => {
       try {
@@ -119,7 +122,6 @@ export function QuickExpenseShortcuts({
     })();
   }, []);
 
-  // Guardar en almacenamiento
   const persistShortcuts = async (updated: QuickShortcutItem[]) => {
     setShortcuts(updated);
     try {
@@ -129,12 +131,11 @@ export function QuickExpenseShortcuts({
     }
   };
 
-  // Abrir modal de registro rápido
   const handleOpenQuickLog = (item: QuickShortcutItem) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const defaultDate = getDefaultDateForPeriod(period);
     setActiveItem(item);
     setAmountInput(String(item.defaultAmount));
-    setDateInput(todayStr);
+    setDateInput(defaultDate);
     setSelectedAccountId(checkingAccounts[0]?.id || '');
     setRememberAsDefault(false);
   };
@@ -144,14 +145,12 @@ export function QuickExpenseShortcuts({
     setIsSubmitting(false);
   };
 
-  // Ajustes de monto en saltos de $100, $500, etc.
   const handleAdjustAmount = (delta: number) => {
     const current = Number(amountInput.replace(/\D/g, '') || 0);
     const next = Math.max(0, current + delta);
     setAmountInput(String(next));
   };
 
-  // Confirmar y registrar gasto variable
   const handleConfirmQuickLog = async () => {
     if (!activeItem) return;
     const finalAmount = Math.round(Number(amountInput.replace(/\D/g, '') || 0));
@@ -169,7 +168,6 @@ export function QuickExpenseShortcuts({
         deduct_from_balance: false,
       });
 
-      // Si el usuario marcó recordar este monto como nuevo valor base
       if (rememberAsDefault && finalAmount !== activeItem.defaultAmount) {
         const updated = shortcuts.map((s) =>
           s.id === activeItem.id ? { ...s, defaultAmount: finalAmount } : s
@@ -187,33 +185,32 @@ export function QuickExpenseShortcuts({
     }
   };
 
-  // Renderizador de iconos Lucide
   const renderIcon = (name: QuickShortcutItem['iconName'], size: number, color: string) => {
+    const sw = theme.icons.strokeWidth;
     switch (name) {
       case 'Croissant':
-        return <Croissant size={size} color={color} />;
+        return <Croissant size={size} color={color} strokeWidth={sw} />;
       case 'CupSoda':
-        return <CupSoda size={size} color={color} />;
+        return <CupSoda size={size} color={color} strokeWidth={sw} />;
       case 'Cookie':
-        return <Cookie size={size} color={color} />;
+        return <Cookie size={size} color={color} strokeWidth={sw} />;
       case 'Coffee':
-        return <Coffee size={size} color={color} />;
+        return <Coffee size={size} color={color} strokeWidth={sw} />;
       case 'Bus':
-        return <Bus size={size} color={color} />;
+        return <Bus size={size} color={color} strokeWidth={sw} />;
       case 'UtensilsCrossed':
-        return <UtensilsCrossed size={size} color={color} />;
+        return <UtensilsCrossed size={size} color={color} strokeWidth={sw} />;
       case 'ShoppingCart':
-        return <ShoppingCart size={size} color={color} />;
+        return <ShoppingCart size={size} color={color} strokeWidth={sw} />;
       case 'Pill':
-        return <Pill size={size} color={color} />;
+        return <Pill size={size} color={color} strokeWidth={sw} />;
       case 'Car':
-        return <Car size={size} color={color} />;
+        return <Car size={size} color={color} strokeWidth={sw} />;
       default:
-        return <Tag size={size} color={color} />;
+        return <Tag size={size} color={color} strokeWidth={sw} />;
     }
   };
 
-  // Guardar edición de un atajo individual en el configurador
   const handleSaveShortcutConfig = async (id: string) => {
     const amountNum = Math.round(Number(editAmount.replace(/\D/g, '') || 0));
     if (!editLabel.trim() || amountNum <= 0) return;
@@ -230,13 +227,20 @@ export function QuickExpenseShortcuts({
     setEditingShortcutId(null);
   };
 
+  const webInputReset =
+    Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as any) : null;
+
   return (
     <View style={styles.container}>
       {/* Cabecera de la Barra de Atajos Rápidos */}
       <View style={styles.headerRow}>
         <View style={styles.headerTitleWrap}>
           <View style={styles.badgeRow}>
-            <Sparkles size={13} color="#34D399" />
+            <Sparkles
+              size={13}
+              color={theme.colors.accentLink}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.badgeText}>MICRO-GASTOS CHILENOS</Text>
           </View>
           <Text style={styles.sectionTitle}>Acciones Rápidas (1 Toque + Edición)</Text>
@@ -249,20 +253,26 @@ export function QuickExpenseShortcuts({
           onPress={() => setShowConfigModal(true)}
           style={styles.configBtn}
         >
-          <SlidersHorizontal size={14} color={colors.textSecondary} />
+          <SlidersHorizontal
+            size={14}
+            color={theme.colors.textSecondary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
           <Text style={styles.configBtnText}>Configurar Atajos</Text>
         </Pressable>
       </View>
 
-      {/* Toast sutil de confirmación inmediata */}
       {feedbackMessage ? (
         <View style={styles.toastBox}>
-          <CheckCircle2 size={14} color="#34D399" />
+          <CheckCircle2
+            size={14}
+            color={theme.colors.success}
+            strokeWidth={theme.icons.strokeWidth}
+          />
           <Text style={styles.toastText}>{feedbackMessage}</Text>
         </View>
       ) : null}
 
-      {/* Carrusel Horizontal de Atajos Rápidos */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -274,11 +284,10 @@ export function QuickExpenseShortcuts({
             onPress={() => handleOpenQuickLog(item)}
             style={({ pressed }) => [
               styles.shortcutCard,
-              { borderColor: `${item.color}35` },
               pressed && styles.shortcutCardPressed,
             ]}
           >
-            <View style={[styles.iconWrap, { backgroundColor: `${item.color}18` }]}>
+            <View style={[styles.iconWrap, { backgroundColor: `${item.color}1C` }]}>
               {renderIcon(item.iconName, 18, item.color)}
             </View>
 
@@ -286,7 +295,7 @@ export function QuickExpenseShortcuts({
               <Text style={styles.cardLabel} numberOfLines={1}>
                 {item.label}
               </Text>
-              <Text style={[styles.cardAmount, { color: item.color }]}>
+              <Text style={styles.cardAmount}>
                 {formatCLP(item.defaultAmount)}
               </Text>
             </View>
@@ -294,9 +303,6 @@ export function QuickExpenseShortcuts({
         ))}
       </ScrollView>
 
-      {/* =====================================================================
-          MODAL DE REGISTRO RÁPIDO CON MONTO EDITABLE EN SALTOS DE $100
-         ===================================================================== */}
       {activeItem ? (
         <Modal
           visible={Boolean(activeItem)}
@@ -306,10 +312,9 @@ export function QuickExpenseShortcuts({
         >
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalBox, isMobile && styles.modalBoxMobile]}>
-              {/* Header Modal */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderLeft}>
-                  <View style={[styles.modalIconWrap, { backgroundColor: `${activeItem.color}22` }]}>
+                  <View style={[styles.modalIconWrap, { backgroundColor: `${activeItem.color}20` }]}>
                     {renderIcon(activeItem.iconName, 18, activeItem.color)}
                   </View>
                   <View>
@@ -321,11 +326,14 @@ export function QuickExpenseShortcuts({
                 </View>
 
                 <Pressable onPress={handleCloseQuickLog} style={styles.closeBtn}>
-                  <X size={16} color={colors.textSecondary} />
+                  <X
+                    size={16}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                 </Pressable>
               </View>
 
-              {/* Input Principal de Monto CLP con Foco */}
               <View style={styles.amountDisplayBox}>
                 <Text style={styles.amountLabel}>MONTO A REGISTRAR (CLP)</Text>
                 <View style={styles.amountInputRow}>
@@ -334,7 +342,7 @@ export function QuickExpenseShortcuts({
                     value={amountInput}
                     onChangeText={setAmountInput}
                     keyboardType="numeric"
-                    style={styles.amountTextInput}
+                    style={[styles.amountTextInput, webInputReset]}
                     selectTextOnFocus
                     autoFocus
                   />
@@ -344,7 +352,6 @@ export function QuickExpenseShortcuts({
                 </Text>
               </View>
 
-              {/* Botones de Ajuste Rápido de Precio (Requerimiento: saltos de a $100 pesos) */}
               <View style={styles.stepsSection}>
                 <Text style={styles.stepsSectionLabel}>AJUSTAR MONTO AL VUELO</Text>
                 <View style={styles.stepsRow}>
@@ -355,7 +362,6 @@ export function QuickExpenseShortcuts({
                     <Text style={styles.stepBtnText}>-$500</Text>
                   </Pressable>
 
-                  {/* Salto solicitado de $100 pesos hacia abajo */}
                   <Pressable
                     onPress={() => handleAdjustAmount(-100)}
                     style={[styles.stepBtn, styles.stepBtnEmphasis]}
@@ -363,7 +369,6 @@ export function QuickExpenseShortcuts({
                     <Text style={[styles.stepBtnText, styles.stepBtnTextEmphasis]}>-$100</Text>
                   </Pressable>
 
-                  {/* Salto solicitado de $100 pesos hacia arriba */}
                   <Pressable
                     onPress={() => handleAdjustAmount(100)}
                     style={[styles.stepBtn, styles.stepBtnEmphasis]}
@@ -387,7 +392,6 @@ export function QuickExpenseShortcuts({
                 </View>
               </View>
 
-              {/* Selector de Cuenta Débito de Pago */}
               {checkingAccounts.length > 0 ? (
                 <View style={styles.accountSection}>
                   <Text style={styles.stepsSectionLabel}>DESCONTAR DE CUENTA</Text>
@@ -402,7 +406,10 @@ export function QuickExpenseShortcuts({
                         >
                           <Wallet
                             size={12}
-                            color={isSelected ? colors.buttonPrimaryText : colors.textSecondary}
+                            color={
+                              isSelected ? theme.colors.voltText : theme.colors.textSecondary
+                            }
+                            strokeWidth={theme.icons.strokeWidth}
                           />
                           <Text
                             style={[
@@ -420,20 +427,20 @@ export function QuickExpenseShortcuts({
                 </View>
               ) : null}
 
-              {/* Checkbox para recordar nuevo valor predeterminado */}
               <Pressable
                 onPress={() => setRememberAsDefault(!rememberAsDefault)}
                 style={styles.rememberRow}
               >
                 <View style={[styles.checkbox, rememberAsDefault && styles.checkboxActive]}>
-                  {rememberAsDefault ? <Check size={11} color="#050505" strokeWidth={3} /> : null}
+                  {rememberAsDefault ? (
+                    <Check size={11} color={theme.colors.accentText} strokeWidth={3} />
+                  ) : null}
                 </View>
                 <Text style={styles.rememberText}>
                   Recordar este monto como mi nuevo valor base para {activeItem.label}
                 </Text>
               </Pressable>
 
-              {/* Acciones de Guardar / Cancelar */}
               <View style={styles.modalActions}>
                 <TeslaButton
                   title="Cancelar"
@@ -442,6 +449,7 @@ export function QuickExpenseShortcuts({
                 />
                 <TeslaButton
                   title={`Registrar ${formatCLP(Number(amountInput.replace(/\D/g, '') || 0))}`}
+                  variant="accent"
                   onPress={handleConfirmQuickLog}
                   loading={isSubmitting}
                 />
@@ -451,9 +459,6 @@ export function QuickExpenseShortcuts({
         </Modal>
       ) : null}
 
-      {/* =====================================================================
-          MODAL DE CONFIGURACIÓN DEL CATÁLOGO DE ATAJOS
-         ===================================================================== */}
       {showConfigModal ? (
         <Modal
           visible={showConfigModal}
@@ -465,7 +470,11 @@ export function QuickExpenseShortcuts({
             <View style={[styles.configModalBox, isMobile && styles.modalBoxMobile]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderLeft}>
-                  <SlidersHorizontal size={18} color="#34D399" />
+                  <SlidersHorizontal
+                    size={18}
+                    color={theme.colors.accentLink}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <View>
                     <Text style={styles.modalTitle}>Configurar Atajos Rápidos</Text>
                     <Text style={styles.modalSub}>
@@ -474,7 +483,11 @@ export function QuickExpenseShortcuts({
                   </View>
                 </View>
                 <Pressable onPress={() => setShowConfigModal(false)} style={styles.closeBtn}>
-                  <X size={16} color={colors.textSecondary} />
+                  <X
+                    size={16}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                 </Pressable>
               </View>
 
@@ -483,7 +496,7 @@ export function QuickExpenseShortcuts({
                   const isEditingThis = editingShortcutId === s.id;
                   return (
                     <View key={s.id} style={styles.configItemRow}>
-                      <View style={[styles.modalIconWrap, { backgroundColor: `${s.color}22` }]}>
+                      <View style={[styles.modalIconWrap, { backgroundColor: `${s.color}20` }]}>
                         {renderIcon(s.iconName, 15, s.color)}
                       </View>
 
@@ -493,16 +506,16 @@ export function QuickExpenseShortcuts({
                             value={editLabel}
                             onChangeText={setEditLabel}
                             placeholder="Nombre del atajo"
-                            placeholderTextColor={colors.textMuted}
-                            style={styles.configEditInput}
+                            placeholderTextColor={theme.colors.textMuted}
+                            style={[styles.configEditInput, webInputReset]}
                           />
                           <TextInput
                             value={editAmount}
                             onChangeText={setEditAmount}
                             placeholder="Monto CLP"
-                            placeholderTextColor={colors.textMuted}
+                            placeholderTextColor={theme.colors.textMuted}
                             keyboardType="numeric"
-                            style={styles.configEditInput}
+                            style={[styles.configEditInput, webInputReset]}
                           />
                           <View style={styles.configActionMiniRow}>
                             <Pressable
@@ -535,7 +548,11 @@ export function QuickExpenseShortcuts({
                             }}
                             style={styles.configEditIconBtn}
                           >
-                            <Pencil size={13} color={colors.textSecondary} />
+                            <Pencil
+                              size={14}
+                              color={theme.colors.textSecondary}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                           </Pressable>
                         </View>
                       )}
@@ -546,7 +563,11 @@ export function QuickExpenseShortcuts({
 
               <View style={styles.configFooterRow}>
                 <Pressable onPress={handleResetToDefaults} style={styles.resetBtn}>
-                  <RotateCcw size={13} color={colors.textSecondary} />
+                  <RotateCcw
+                    size={13}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.resetBtnText}>Restablecer Valores de Fábrica</Text>
                 </Pressable>
                 <TeslaButton
@@ -562,16 +583,16 @@ export function QuickExpenseShortcuts({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   container: {
-    width: '100%',
-    gap: 12,
+    width: '100%' as const,
+    gap: theme.spacing.md,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   headerTitleWrap: {
@@ -580,405 +601,401 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   badgeText: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    color: theme.colors.textPrimary,
+    fontSize: 16,
+    ...theme.typography.cardTitle,
   },
   sectionSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 17,
+    ...theme.typography.caption,
   },
   configBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   configBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   toastBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   toastText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   scrollContent: {
     gap: 10,
-    paddingVertical: 4,
+    paddingVertical: theme.spacing.xs,
   },
   shortcutCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     paddingVertical: 10,
-    paddingHorizontal: 13,
-    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.035)',
-    minWidth: 145,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    minWidth: 148,
   },
   shortcutCardPressed: {
-    opacity: 0.75,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    opacity: 0.78,
+    backgroundColor: theme.colors.pillHover,
   },
   iconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   cardInfoCol: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
     gap: 2,
   },
   cardLabel: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    fontSize: 12.5,
+    ...theme.typography.bodySemiBold,
   },
   cardAmount: {
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
-
-  // Modal Backdrop
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
+    backgroundColor: theme.colors.overlayBackdrop,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
+    padding: theme.spacing.base,
   },
   modalBox: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 480,
-    borderRadius: radius.lg,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: '#0C0C0E',
-    padding: 20,
-    gap: 16,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.lg,
+    gap: theme.spacing.base,
+    ...theme.shadows.modal,
   },
   modalBoxMobile: {
-    maxWidth: '100%',
-    padding: 16,
+    maxWidth: '100%' as const,
+    padding: theme.spacing.base,
   },
   configModalBox: {
-    width: '100%',
+    width: '100%' as const,
     maxWidth: 520,
-    maxHeight: '85%',
-    borderRadius: radius.lg,
+    maxHeight: '85%' as const,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: '#0C0C0E',
-    padding: 20,
-    gap: 16,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.lg,
+    gap: theme.spacing.base,
+    ...theme.shadows.modal,
   },
   modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: 10,
   },
   modalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     flex: 1,
   },
   modalIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: theme.icons.badgeSize,
+    height: theme.icons.badgeSize,
+    borderRadius: theme.icons.badgeRadius,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   modalTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
   },
   modalSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
     marginTop: 1,
+    ...theme.typography.caption,
   },
   closeBtn: {
     padding: 6,
   },
-
-  // Amount Display & Input
   amountDisplayBox: {
-    padding: 16,
-    borderRadius: radius.md,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
-    alignItems: 'center',
-    gap: 4,
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.inputBg,
+    alignItems: 'center' as const,
+    gap: theme.spacing.xs,
   },
   amountLabel: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   amountInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   amountCurrencyPrefix: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 26,
-    fontWeight: '800',
-    marginRight: 4,
+    ...theme.typography.kpi,
+    marginRight: theme.spacing.xs,
   },
   amountTextInput: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 32,
-    fontWeight: '800',
-    textAlign: 'center',
+    ...theme.typography.kpi,
+    textAlign: 'center' as const,
     minWidth: 140,
     padding: 0,
   },
   amountFormattedHint: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
-
-  // Steps Row ($100 jumps)
   stepsSection: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   stepsSectionLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.9,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   stepsRow: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 6,
-    justifyContent: 'space-between',
+    justifyContent: 'space-between' as const,
   },
   stepBtn: {
     flex: 1,
     paddingVertical: 9,
-    paddingHorizontal: 4,
-    borderRadius: radius.sm,
+    paddingHorizontal: theme.spacing.xs,
+    borderRadius: theme.radius.xs,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   stepBtnEmphasis: {
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   stepBtnText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   stepBtnTextEmphasis: {
-    color: '#34D399',
-    fontWeight: '800',
+    color: theme.colors.accentLink,
   },
-
-  // Account Chips
   accountSection: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   accountsChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   accountChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   accountChipSelected: {
-    borderColor: colors.buttonPrimaryBg,
-    backgroundColor: colors.buttonPrimaryBg,
+    borderColor: theme.colors.voltBg,
+    backgroundColor: theme.colors.voltBg,
   },
   accountChipText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   accountChipTextSelected: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
-
-  // Remember as default checkbox
   rememberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 9,
-    paddingVertical: 4,
+    paddingVertical: theme.spacing.xs,
   },
   checkbox: {
     width: 18,
     height: 18,
-    borderRadius: 4,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.inputBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   checkboxActive: {
-    borderColor: '#34D399',
-    backgroundColor: '#34D399',
+    borderColor: theme.colors.accent,
+    backgroundColor: theme.colors.accent,
   },
   rememberText: {
-    color: colors.textSecondary,
-    fontSize: 11,
+    color: theme.colors.textSecondary,
+    fontSize: 11.5,
+    ...theme.typography.caption,
     flex: 1,
   },
-
   modalActions: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 10,
-    marginTop: 4,
+    marginTop: theme.spacing.xs,
   },
-
-  // Config Modal List
   configList: {
     maxHeight: 380,
   },
   configItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    borderBottomColor: theme.colors.divider,
   },
   configItemInfoRow: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   configItemTexts: {
     flex: 1,
   },
   configItemLabel: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   configItemAmount: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
     marginTop: 2,
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
   },
   configEditIconBtn: {
-    padding: 8,
+    padding: theme.spacing.sm,
   },
   configEditForm: {
     flex: 1,
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   configEditInput: {
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: radius.sm,
+    borderRadius: theme.radius.xs,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    color: colors.textPrimary,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.inputBg,
+    color: theme.colors.textPrimary,
     fontSize: 12,
+    ...theme.typography.body,
   },
   configActionMiniRow: {
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'flex-end',
+    flexDirection: 'row' as const,
+    gap: theme.spacing.sm,
+    justifyContent: 'flex-end' as const,
   },
   configMiniBtnCancel: {
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: radius.sm,
+    borderRadius: theme.radius.xs,
   },
   configMiniBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.bodyMedium,
   },
   configMiniBtnSave: {
     paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: radius.sm,
-    backgroundColor: colors.buttonPrimaryBg,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.xs,
+    backgroundColor: theme.colors.voltBg,
   },
   configMiniBtnSaveText: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
     fontSize: 11,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   configFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
     gap: 10,
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
   },
   resetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     padding: 6,
   },
   resetBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
   },
 });

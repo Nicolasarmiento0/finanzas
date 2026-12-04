@@ -1,15 +1,22 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useId, useState } from 'react';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
-import { GlassCard } from '@/components/ui/GlassCard';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { registerUser } from '@/lib/api';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,106 +51,201 @@ export default function RegisterScreen() {
 
   return (
     <ScreenContainer maxWidth={440}>
-      <GlassCard>
-        <Text style={styles.brand}>FinanzApp</Text>
-        <Text style={styles.title}>Crear cuenta</Text>
-        <Text style={styles.subtitle}>
-          Regístrate para sincronizar tus finanzas en CLP en todos tus dispositivos.
-        </Text>
+      <View style={styles.heroOuter}>
+        <View style={styles.heroShell}>
+          <View pointerEvents="none" style={styles.topSpecular} />
 
-        {errorMessage ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{errorMessage}</Text>
+          <View style={styles.backdropSvgWrap} pointerEvents="none">
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 400 320"
+              preserveAspectRatio="none"
+            >
+              <Defs>
+                <RadialGradient
+                  id={`registerCoralGlow-${rawId}`}
+                  cx="55%"
+                  cy="24%"
+                  rx="62%"
+                  ry="55%"
+                >
+                  <Stop
+                    offset="0%"
+                    stopColor="#FA6B6B"
+                    stopOpacity={theme.isDark ? '0.14' : '0.07'}
+                  />
+                  <Stop
+                    offset="100%"
+                    stopColor={theme.colors.card}
+                    stopOpacity="0"
+                  />
+                </RadialGradient>
+              </Defs>
+              <Rect
+                x="0"
+                y="0"
+                width="400"
+                height="320"
+                fill={`url(#registerCoralGlow-${rawId})`}
+              />
+            </Svg>
           </View>
-        ) : null}
 
-        <GlassInput
-          label="Nombre"
-          placeholder="Tu nombre"
-          autoCapitalize="words"
-          value={name}
-          onChangeText={setName}
-        />
+          <View style={styles.topBar}>
+            <View style={styles.brandPill}>
+              <BrandLogo size={18} />
+              <Text style={styles.brand}>FinanzApp</Text>
+            </View>
+            <ThemeToggleButton variant="icon" />
+          </View>
 
-        <GlassInput
-          label="Correo electrónico"
-          placeholder="tu@correo.cl"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          value={email}
-          onChangeText={setEmail}
-        />
+          <Text style={styles.title}>Crear cuenta</Text>
+          <Text style={styles.subtitle}>
+            Regístrate para sincronizar tus finanzas en CLP en todos tus dispositivos.
+          </Text>
 
-        <GlassInput
-          label="Contraseña"
-          placeholder="Mínimo 6 caracteres"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-          onSubmitEditing={handleRegister}
-        />
+          {errorMessage ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
+          ) : null}
 
-        <TeslaButton
-          title="Registrarme"
-          onPress={handleRegister}
-          loading={loading}
-          style={styles.registerButton}
-        />
+          <GlassInput
+            label="Nombre"
+            placeholder="Tu nombre"
+            autoCapitalize="words"
+            value={name}
+            onChangeText={setName}
+          />
 
-        <View style={styles.divider} />
+          <GlassInput
+            label="Correo electrónico"
+            placeholder="tu@correo.cl"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={email}
+            onChangeText={setEmail}
+          />
 
-        <TeslaButton
-          title="Volver a Iniciar sesión"
-          variant="secondary"
-          onPress={() => router.back()}
-        />
-      </GlassCard>
+          <GlassInput
+            label="Contraseña"
+            placeholder="Mínimo 6 caracteres"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+            onSubmitEditing={handleRegister}
+          />
+
+          <TeslaButton
+            title="Registrarme"
+            variant="accent"
+            onPress={handleRegister}
+            loading={loading}
+            style={styles.registerButton}
+          />
+
+          <View style={styles.divider} />
+
+          <TeslaButton
+            title="Volver a Iniciar sesión"
+            variant="secondary"
+            onPress={() => router.back()}
+          />
+        </View>
+      </View>
     </ScreenContainer>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
+  heroOuter: {
+    width: '100%' as const,
+    borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
+    ...theme.shadows.card,
+  },
+  heroShell: {
+    width: '100%' as const,
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
+    borderRadius: theme.radius.xl - 1,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: 24,
+  },
+  topSpecular: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: theme.colors.topHighlight,
+    zIndex: 2,
+  },
+  backdropSvgWrap: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  topBar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginBottom: 14,
+  },
+  brandPill: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorderStrong,
+  },
   brand: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: 8,
+    color: theme.colors.textPrimary,
+    ...theme.typography.eyebrow,
   },
   title: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    marginBottom: 8,
+    ...theme.typography.docTitle,
+    marginBottom: theme.spacing.sm,
   },
   subtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
+    ...theme.typography.body,
     marginBottom: 24,
   },
   errorBox: {
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radius.sm,
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSoft,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: theme.spacing.md,
     marginBottom: 18,
   },
   errorText: {
-    color: colors.textPrimary,
+    color: theme.colors.danger,
     fontSize: 13,
+    ...theme.typography.bodyMedium,
   },
   registerButton: {
     marginTop: 6,
   },
   divider: {
     height: 1,
-    backgroundColor: colors.divider,
+    backgroundColor: theme.colors.divider,
     marginVertical: 24,
   },
 });

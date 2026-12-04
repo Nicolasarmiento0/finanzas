@@ -1,56 +1,45 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
   Download,
   FileSpreadsheet,
-  Landmark,
-  Pencil,
   PieChart,
-  PiggyBank,
-  Plus,
-  Sparkles,
-  Trash2,
   TrendingUp,
-  Wallet,
 } from 'lucide-react-native';
 import { GlassCard } from '@/components/ui/GlassCard';
-import { GlassInput } from '@/components/ui/GlassInput';
+import {
+  AmbientHeroCard,
+  FintechCheckIcon,
+  FintechExportIcon,
+  FintechGoalsIcon,
+  FintechWalletIcon,
+} from '@/components/ui/AmbientHeroCard';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   Account,
-  CreateAccountInput,
   RecurringItem,
-  UpdateAccountInput,
   VariableExpense,
 } from '@/lib/api';
 import { formatCLP } from '@/lib/currency';
-import { usePrivacy } from '@/context/PrivacyContext';
 import {
   exportForecastReportToCsv,
   exportMonthlyReportToCsv,
 } from '@/lib/exportCsv';
 import {
-  calculateProjectedPosition,
   formatPeriodFull,
   getCategoryColor,
   getCategoryLabel,
   getCurrentPeriod,
+  getEffectiveRecurringMonthlyAmount,
   isItemActiveInMonth,
   shiftPeriod,
 } from '@/lib/finance';
-import { colors, radius } from '@/theme/tokens';
+import { AppTheme } from '@/theme/tokens';
 
 interface ExecutiveSummarySectionProps {
   period: string;
@@ -72,15 +61,15 @@ export function ExecutiveSummarySection({
   onNavigateTab,
 }: ExecutiveSummarySectionProps) {
   const { isMobile } = useResponsive();
-  const { isPrivacyEnabled } = usePrivacy();
+  usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-  // Estado de exportación CSV/Excel
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exportingMonth, setExportingMonth] = useState(false);
   const [exportingForecast, setExportingForecast] = useState(false);
   const [forecastExportMonths, setForecastExportMonths] = useState<number>(12);
 
-  // Ítems recurrentes activos en el mes seleccionado
   const activeItems = useMemo(
     () => recurringItems.filter((item) => isItemActiveInMonth(item, period)),
     [recurringItems, period]
@@ -95,14 +84,26 @@ export function ExecutiveSummarySection({
     [activeItems]
   );
 
-  // Flujo de Caja Libre Mensual Estimado
+  const creditCardIdSet = useMemo(
+    () => new Set(accounts.filter((a) => a.type === 'credit_card').map((a) => a.id)),
+    [accounts]
+  );
+
   const monthlyIncome = useMemo(
     () => activeIncomes.reduce((sum, i) => sum + i.amount, 0),
     [activeIncomes]
   );
   const monthlyExpense = useMemo(
-    () => activeExpenses.reduce((sum, e) => sum + e.amount, 0),
-    [activeExpenses]
+    () =>
+      activeExpenses.reduce(
+        (sum, e) =>
+          sum +
+          getEffectiveRecurringMonthlyAmount(e, {
+            isCreditCard: Boolean(e.account_id && creditCardIdSet.has(e.account_id)),
+          }),
+        0
+      ),
+    [activeExpenses, creditCardIdSet]
   );
   const monthlyFreeCash = monthlyIncome - monthlyExpense;
   const expenseRatioPercent =
@@ -119,7 +120,6 @@ export function ExecutiveSummarySection({
     [activeExpenses, paidItemIdsInPeriod]
   );
 
-  // 3. Distribución de Gastos por Categoría
   const categoryBreakdown = useMemo(() => {
     const map = new Map<
       string,
@@ -135,7 +135,9 @@ export function ExecutiveSummarySection({
         count: 0,
         items: [],
       };
-      current.amount += exp.amount;
+      current.amount += getEffectiveRecurringMonthlyAmount(exp, {
+        isCreditCard: Boolean(exp.account_id && creditCardIdSet.has(exp.account_id)),
+      });
       current.count += 1;
       current.items.push(exp.title);
       map.set(rawKey, current);
@@ -150,9 +152,8 @@ export function ExecutiveSummarySection({
           : 0,
       color: getCategoryColor(cat.key, idx),
     }));
-  }, [activeExpenses, monthlyExpense]);
+  }, [activeExpenses, monthlyExpense, creditCardIdSet]);
 
-  // Handlers de Exportación CSV / Excel
   const handleExportMonth = async () => {
     setExportingMonth(true);
     setExportStatus(null);
@@ -188,14 +189,130 @@ export function ExecutiveSummarySection({
 
   return (
     <View style={styles.container}>
-      {/* =====================================================================
-          OPERATIVA DEL MES: FLUJO DE CAJA LIBRE MENSUAL ESTIMADO
-         ===================================================================== */}
+      <AmbientHeroCard
+        capsuleLabel={`Operativa · ${formatPeriodFull(period)}`}
+        capsuleIcon={
+          <PieChart
+            size={12}
+            color={theme.colors.textPrimary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
+        }
+        onPressCapsule={() => onChangePeriod(getCurrentPeriod())}
+        onPrevPeriod={() => onChangePeriod(shiftPeriod(period, -1))}
+        onNextPeriod={() => onChangePeriod(shiftPeriod(period, 1))}
+        flameCount={`${paidExpensesCount}/${activeExpenses.length}`}
+        flameAlert={paidExpensesCount < activeExpenses.length}
+        onPressFlame={() => onNavigateTab('fixed')}
+        ringPercent={savingsCapacityPercent}
+        ringAlert={monthlyFreeCash < 0}
+        eyebrowLabel="Flujo de caja libre estimado"
+        badgeText={`${savingsCapacityPercent}% disponible`}
+        badgeArrow={monthlyFreeCash >= 0 ? '↑' : '↓'}
+        badgeNegative={monthlyFreeCash < 0}
+        heroValue={formatCLP(monthlyFreeCash)}
+        subtitle={`Ingresos fijos ${formatCLP(monthlyIncome)} · Gastos fijos ${formatCLP(monthlyExpense)}`}
+        actions={[
+          {
+            id: 'fixed',
+            label: 'Checklist',
+            icon: <FintechCheckIcon />,
+            onPress: () => onNavigateTab('fixed'),
+          },
+          {
+            id: 'wallet',
+            label: 'Billetera',
+            icon: <FintechWalletIcon />,
+            onPress: () => onNavigateTab('wallet'),
+          },
+          {
+            id: 'savings',
+            label: 'Metas',
+            icon: <FintechGoalsIcon />,
+            onPress: () => onNavigateTab('savings'),
+          },
+          {
+            id: 'export',
+            label: exportingMonth ? 'CSV...' : 'Reporte',
+            icon: <FintechExportIcon />,
+            onPress: handleExportMonth,
+            disabled: exportingMonth,
+          },
+        ]}
+      />
+
+      <View style={[styles.bentoPairRow, isMobile && styles.bentoPairColMobile]}>
+        <View style={styles.bentoLeftWidget}>
+          <View style={styles.bentoWidgetTopRow}>
+            <Text style={styles.bentoWidgetTitle}>Ingresos Fijos</Text>
+            <ArrowUpRight
+              size={18}
+              color={theme.colors.success}
+              strokeWidth={theme.icons.strokeWidth}
+            />
+          </View>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.bentoWidgetBigValue}
+          >
+            {formatCLP(monthlyIncome)}
+          </Text>
+          <View style={styles.bentoTrendBlock}>
+            <Text style={[styles.bentoTrendBadgeText, styles.bentoTrendGood]}>
+              ↑ {activeIncomes.length} fuente(s) activas
+            </Text>
+            <Text style={styles.bentoTrendSubtext}>
+              Período {formatPeriodFull(period)}
+            </Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => onNavigateTab('fixed')}
+          style={({ pressed }) => [
+            styles.bentoRightWidget,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.bentoWidgetTopRow}>
+            <Text style={styles.bentoWidgetTitle}>Gastos Comprometidos</Text>
+            <ArrowDownRight
+              size={18}
+              color={theme.colors.textSecondary}
+              strokeWidth={theme.icons.strokeWidth}
+            />
+          </View>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.bentoWidgetBigValue}
+          >
+            -{formatCLP(monthlyExpense)}
+          </Text>
+          <View style={styles.bentoTrendBlock}>
+            <Text
+              style={[
+                styles.bentoTrendBadgeText,
+                expenseRatioPercent > 75
+                  ? styles.bentoTrendWarn
+                  : styles.bentoTrendGood,
+              ]}
+            >
+              {expenseRatioPercent}% del ingreso · Ver checklist →
+            </Text>
+            <Text style={styles.bentoTrendSubtext}>
+              {paidExpensesCount} de {activeExpenses.length} pagados este mes
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
       <GlassCard>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleWrap}>
-            <Text style={styles.sectionEyebrow}>OPERATIVA DEL MES ({period})</Text>
-            <Text style={styles.sectionTitle}>Flujo de Caja Libre Mensual Estimado</Text>
+            <Text style={styles.sectionEyebrow}>RATIO DE COMPROMISO ({period})</Text>
+            <Text style={styles.sectionTitle}>Capacidad Libre vs. Gastos Fijos</Text>
           </View>
           <Pressable
             onPress={() => onNavigateTab('fixed')}
@@ -205,57 +322,6 @@ export function ExecutiveSummarySection({
           </Pressable>
         </View>
 
-        <View style={[styles.cashFlowGrid, isMobile && styles.cashFlowGridMobile]}>
-          <View style={[styles.cashFlowBox, isMobile && styles.cashFlowBoxMobile]}>
-            <View style={styles.cashFlowIconRow}>
-              <ArrowUpRight size={15} color="#34D399" />
-              <Text style={styles.cashFlowLabel}>INGRESOS FIJOS ACTIVOS</Text>
-            </View>
-            <Text style={styles.cashFlowValue}>{formatCLP(monthlyIncome)}</Text>
-            <Text style={styles.cashFlowSub}>
-              {activeIncomes.length} fuente(s) de ingreso en {period}
-            </Text>
-          </View>
-
-          <View style={[styles.cashFlowBox, isMobile && styles.cashFlowBoxMobile]}>
-            <View style={styles.cashFlowIconRow}>
-              <ArrowDownRight size={15} color={colors.textSecondary} />
-              <Text style={styles.cashFlowLabel}>GASTOS FIJOS ACTIVOS</Text>
-            </View>
-            <Text style={styles.cashFlowValue}>-{formatCLP(monthlyExpense)}</Text>
-            <Text style={styles.cashFlowSub}>
-              {paidExpensesCount} de {activeExpenses.length} pagados este mes
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.cashFlowBox,
-              styles.cashFlowBoxHighlight,
-              isMobile && styles.cashFlowBoxMobile,
-            ]}
-          >
-            <View style={styles.cashFlowIconRow}>
-              <Sparkles size={15} color={colors.textPrimary} />
-              <Text style={styles.cashFlowLabel}>FLUJO DE CAJA LIBRE</Text>
-            </View>
-            <Text
-              style={[
-                styles.cashFlowValueLarge,
-                monthlyFreeCash < 0 && { color: '#F87171' },
-              ]}
-            >
-              {formatCLP(monthlyFreeCash)}
-            </Text>
-            <Text style={styles.cashFlowSub}>
-              {savingsCapacityPercent > 0
-                ? `${savingsCapacityPercent}% del ingreso queda libre para ahorro/inversión`
-                : 'Sin margen libre en este período'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Barra de Proporción Ingresos vs. Gastos */}
         <View style={styles.ratioBarSection}>
           <View style={styles.ratioBarLabels}>
             <Text style={styles.ratioBarLabelText}>
@@ -269,16 +335,19 @@ export function ExecutiveSummarySection({
             <View
               style={[
                 styles.ratioFillExpense,
-                { width: `${Math.min(100, expenseRatioPercent)}%` },
+                {
+                  width: `${Math.min(100, expenseRatioPercent)}%`,
+                  backgroundColor:
+                    expenseRatioPercent > 80
+                      ? theme.colors.danger
+                      : theme.colors.accent,
+                },
               ]}
             />
           </View>
         </View>
       </GlassCard>
 
-      {/* =====================================================================
-          TAREA 4.1: GRÁFICO DE DISTRIBUCIÓN DE GASTOS POR CATEGORÍA
-         ===================================================================== */}
       <GlassCard>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleWrap}>
@@ -288,7 +357,11 @@ export function ExecutiveSummarySection({
             </Text>
           </View>
           <View style={styles.totalExpenseBadge}>
-            <PieChart size={14} color={colors.textSecondary} />
+            <PieChart
+              size={14}
+              color={theme.colors.textSecondary}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.totalExpenseBadgeText}>
               Total: {formatCLP(monthlyExpense)}
             </Text>
@@ -303,7 +376,6 @@ export function ExecutiveSummarySection({
           </View>
         ) : (
           <View style={styles.categorySectionBody}>
-            {/* Barra Apilada Multicapa de Categorías */}
             <View style={styles.stackedCategoryBar}>
               {categoryBreakdown.map((cat) => (
                 <View
@@ -319,7 +391,6 @@ export function ExecutiveSummarySection({
               ))}
             </View>
 
-            {/* Desglose detallado con barras de progreso por categoría */}
             <View style={styles.categoryList}>
               {categoryBreakdown.map((cat) => (
                 <View
@@ -334,12 +405,7 @@ export function ExecutiveSummarySection({
                       <View
                         style={[
                           styles.categoryDot,
-                          {
-                            backgroundColor: cat.color,
-                            shadowColor: cat.color,
-                            shadowOpacity: 0.8,
-                            shadowRadius: 5,
-                          },
+                          { backgroundColor: cat.color },
                         ]}
                       />
                       <View style={styles.categoryTitleCol}>
@@ -358,8 +424,8 @@ export function ExecutiveSummarySection({
                         style={[
                           styles.categoryPercentPill,
                           {
-                            backgroundColor: `${cat.color}1E`,
-                            borderColor: `${cat.color}50`,
+                            backgroundColor: `${cat.color}1C`,
+                            borderColor: `${cat.color}48`,
                           },
                         ]}
                       >
@@ -393,9 +459,6 @@ export function ExecutiveSummarySection({
         )}
       </GlassCard>
 
-      {/* =====================================================================
-          TAREA 4.2: EXPORTACIÓN Y RESPALDOS A EXCEL / CSV
-         ===================================================================== */}
       <GlassCard>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleWrap}>
@@ -403,7 +466,11 @@ export function ExecutiveSummarySection({
             <Text style={styles.sectionTitle}>Exportar a Excel / CSV</Text>
           </View>
           <View style={styles.csvFormatBadge}>
-            <FileSpreadsheet size={14} color="#34D399" />
+            <FileSpreadsheet
+              size={14}
+              color={theme.colors.success}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.csvFormatBadgeText}>UTF-8 Excel (.CSV)</Text>
           </View>
         </View>
@@ -413,10 +480,13 @@ export function ExecutiveSummarySection({
         </Text>
 
         <View style={[styles.exportCardsGrid, isMobile && styles.exportCardsGridMobile]}>
-          {/* Opción 1: Exportar Mes Actual */}
           <View style={[styles.exportOptionCard, isMobile && styles.exportOptionCardMobile]}>
             <View style={styles.exportOptionHeader}>
-              <Download size={16} color={colors.textPrimary} />
+              <Download
+                size={18}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.exportOptionTitle}>
                 Reporte Mensual ({formatPeriodFull(period)})
               </Text>
@@ -431,10 +501,13 @@ export function ExecutiveSummarySection({
             />
           </View>
 
-          {/* Opción 2: Exportar Pronóstico de Ahorro */}
           <View style={[styles.exportOptionCard, isMobile && styles.exportOptionCardMobile]}>
             <View style={styles.exportOptionHeader}>
-              <TrendingUp size={16} color="#34D399" />
+              <TrendingUp
+                size={18}
+                color={theme.colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.exportOptionTitle}>
                 Pronóstico de Ahorro e Interés Compuesto
               </Text>
@@ -487,578 +560,131 @@ export function ExecutiveSummarySection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   container: {
-    width: '100%',
-    alignSelf: 'stretch',
-    gap: 20,
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
+    gap: theme.spacing.lg,
   },
   sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 12,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
     marginBottom: 18,
   },
   sectionTitleWrap: {
-    gap: 4,
+    gap: theme.spacing.xs,
     flexShrink: 1,
   },
   sectionEyebrow: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   sectionTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-  },
-  periodPicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  periodIconBtn: {
-    padding: 4,
-  },
-  periodText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-    minWidth: 110,
-    textAlign: 'center',
-  },
-  todayChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
-  },
-  todayChipText: {
-    color: colors.buttonPrimaryText,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  netWorthHeroBox: {
-    padding: 20,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    marginBottom: 16,
-    gap: 8,
-  },
-  netWorthTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  netWorthLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-  },
-  netWorthStatusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  pillPositive: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-  },
-  pillNegative: {
-    borderColor: 'rgba(248, 113, 113, 0.4)',
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
-  },
-  netWorthStatusText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  pillPositiveText: {
-    color: '#34D399',
-  },
-  pillNegativeText: {
-    color: '#F87171',
-  },
-  netWorthValue: {
-    color: colors.textPrimary,
-    fontSize: 38,
-    fontWeight: '700',
-    letterSpacing: -1,
-    fontVariant: ['tabular-nums'],
-  },
-  netWorthValueMobile: {
-    fontSize: 28,
-  },
-  netWorthFormulaText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  dualNetWorthGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 6,
-  },
-  dualNetWorthGridMobile: {
-    flexDirection: 'column',
-  },
-  dualCard: {
-    flex: 1,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    gap: 6,
-  },
-  dualCardEmerald: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
-  },
-  dualCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dualCardLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-  },
-  dualCardLabelEmerald: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-  },
-  dualBadgeEmerald: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-  },
-  dualBadgeTextEmerald: {
-    color: '#34D399',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  dualBadgeNeutral: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  dualBadgeTextNeutral: {
-    color: colors.textSecondary,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  dualBadgeNegative: {
-    borderColor: 'rgba(248, 113, 113, 0.4)',
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
-  },
-  dualBadgeTextNegative: {
-    color: '#F87171',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  dualCardValue: {
-    color: colors.textPrimary,
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  dualCardValueMobile: {
-    fontSize: 22,
-  },
-  dualValueNegative: {
-    color: '#F87171',
-  },
-  dualCardFormula: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-  },
-  pillarsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  pillarsGridMobile: {
-    flexDirection: 'column',
-  },
-  pillarCard: {
-    flex: 1,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  pillarCardEmerald: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
-  },
-  pillarCardBlue: {
-    borderColor: 'rgba(56, 189, 248, 0.35)',
-    backgroundColor: 'rgba(56, 189, 248, 0.06)',
-  },
-  pillarHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  pillarIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  pillarIconEmerald: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-  },
-  pillarIconBlue: {
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-  },
-  pillarLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    flexShrink: 1,
-  },
-  pillarLabelEmerald: {
-    color: '#34D399',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    flexShrink: 1,
-  },
-  pillarLabelBlue: {
-    color: '#38BDF8',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    flexShrink: 1,
-  },
-  pillarAmount: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  pillarAmountEmerald: {
-    color: '#34D399',
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  pillarAmountBlue: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  pillarHint: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  pillarActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  pillarActionText: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  checkingListWrap: {
-    marginTop: 16,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    gap: 8,
-  },
-  checkingListTitle: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginBottom: 4,
-  },
-  checkingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-  },
-  checkingRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
-  checkingRowName: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  checkingRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  checkingRowBalance: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  iconSmallBtn: {
-    padding: 6,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  inlineFormBox: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    gap: 14,
-  },
-  inlineFormTitle: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  formGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  formGridMobile: {
-    flexDirection: 'column',
-  },
-  formCol: {
-    flex: 1,
-  },
-  inlineFormActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+    ...theme.typography.screenTitle,
   },
   linkPillBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 7,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   linkPillBtnText: {
-    color: colors.textPrimary,
+    color: theme.colors.accentLink,
     fontSize: 12,
-    fontWeight: '600',
-  },
-  cashFlowGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  cashFlowGridMobile: {
-    flexDirection: 'column',
-    gap: 12,
-  },
-  cashFlowBox: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    flexDirection: 'column',
-    justifyContent: 'flex-start',
-    gap: 6,
-    minHeight: 104,
-  },
-  cashFlowBoxMobile: {
-    flex: 0,
-    width: '100%',
-    minHeight: 'auto',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 6,
-  },
-  cashFlowBoxHighlight: {
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  cashFlowIconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  cashFlowLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    lineHeight: 16,
-  },
-  cashFlowValue: {
-    color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 28,
-  },
-  cashFlowValueLarge: {
-    color: colors.textPrimary,
-    fontSize: 24,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 30,
-  },
-  cashFlowSub: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-    flexShrink: 1,
+    ...theme.typography.bodySemiBold,
   },
   ratioBarSection: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   ratioBarLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   ratioBarLabelText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '500',
+    ...theme.typography.bodyMedium,
+    ...theme.typography.tabular,
   },
   ratioTrack: {
     height: 10,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(52, 211, 153, 0.22)',
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    overflow: 'hidden' as const,
   },
   ratioFillExpense: {
-    height: '100%',
-    backgroundColor: colors.textPrimary,
-    borderRadius: radius.pill,
+    height: '100%' as const,
+    borderRadius: theme.radius.pill,
   },
   totalExpenseBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   totalExpenseBadgeText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   emptyCategoryBox: {
-    paddingVertical: 28,
-    alignItems: 'center',
+    paddingVertical: theme.spacing.xl,
+    alignItems: 'center' as const,
   },
   emptyCategoryText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
+    ...theme.typography.body,
   },
   categorySectionBody: {
     gap: 18,
   },
   stackedCategoryBar: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     height: 14,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    overflow: 'hidden' as const,
     gap: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: theme.colors.surfaceTonal,
   },
   stackedCategorySegment: {
-    height: '100%',
+    height: '100%' as const,
   },
   categoryList: {
-    gap: 12,
+    gap: theme.spacing.md,
   },
   categoryItemCard: {
-    padding: 14,
-    borderRadius: radius.md,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.025)',
-    gap: 10,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.sm,
   },
   categoryItemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.md,
   },
   categoryNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     flex: 1,
   },
@@ -1072,147 +698,224 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   categoryNameText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    flexShrink: 1,
   },
   categoryItemsPreview: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
+    ...theme.typography.caption,
+    flexShrink: 1,
   },
   categoryNumbersCol: {
-    alignItems: 'flex-end',
+    alignItems: 'flex-end' as const,
     gap: 4,
   },
   categoryAmountText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   categoryPercentPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   categoryPercentText: {
     fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   categoryProgressTrack: {
     height: 6,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    overflow: 'hidden' as const,
   },
   categoryProgressFill: {
-    height: '100%',
-    borderRadius: radius.pill,
+    height: '100%' as const,
+    borderRadius: theme.radius.pill,
   },
   csvFormatBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   csvFormatBadgeText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 11,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   exportDescription: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
-    marginBottom: 16,
+    ...theme.typography.body,
+    marginBottom: theme.spacing.base,
   },
   exportCardsGrid: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 14,
   },
   exportCardsGridMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   exportOptionCard: {
     flex: 1,
-    padding: 16,
-    borderRadius: radius.md,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    gap: 12,
-    justifyContent: 'space-between',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
+    gap: theme.spacing.md,
+    justifyContent: 'space-between' as const,
   },
   exportOptionCardMobile: {
     flex: 0,
-    width: '100%',
-    minHeight: 'auto',
-    justifyContent: 'flex-start',
+    width: '100%' as const,
+    minHeight: 'auto' as const,
+    justifyContent: 'flex-start' as const,
     gap: 14,
   },
   exportOptionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   exportOptionTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     flexShrink: 1,
   },
   exportOptionDesc: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 18,
+    ...theme.typography.body,
   },
   horizonChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   horizonChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   horizonChipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   horizonChipText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   horizonChipTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
+  },
+  bentoPairRow: {
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
+  },
+  bentoPairColMobile: {
+    flexDirection: 'column' as const,
+  },
+  bentoLeftWidget: {
+    flex: 1,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: 14,
+    justifyContent: 'space-between' as const,
+    minHeight: 124,
+    gap: theme.spacing.sm,
+    ...theme.shadows.card,
+  },
+  bentoRightWidget: {
+    flex: 1,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.cardElevated,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: 14,
+    justifyContent: 'space-between' as const,
+    minHeight: 124,
+    gap: theme.spacing.sm,
+    ...theme.shadows.card,
+  },
+  bentoWidgetTopRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.sm,
+  },
+  bentoWidgetTitle: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    ...theme.typography.bodySemiBold,
+  },
+  bentoWidgetBigValue: {
+    color: theme.colors.textPrimary,
+    fontSize: 26,
+    ...theme.typography.kpi,
+  },
+  bentoTrendBlock: {
+    gap: 2,
+  },
+  bentoTrendBadgeText: {
+    fontSize: 11.5,
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
+  },
+  bentoTrendWarn: {
+    color: theme.colors.danger,
+  },
+  bentoTrendGood: {
+    color: theme.colors.success,
+  },
+  bentoTrendSubtext: {
+    color: theme.colors.textSecondary,
+    fontSize: 11,
+    lineHeight: 15,
+    ...theme.typography.caption,
+  },
+  pressed: {
+    opacity: 0.82,
   },
   exportSuccessBanner: {
     marginTop: 14,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   exportSuccessText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
+    ...theme.typography.bodySemiBold,
+    textAlign: 'center' as const,
   },
 });

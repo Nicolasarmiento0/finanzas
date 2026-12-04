@@ -49,6 +49,22 @@ export function getCurrentPeriod(): string {
 }
 
 /**
+ * Devuelve una fecha YYYY-MM-DD por defecto coherente con el periodo seleccionado
+ * (hoy en hora local si es el mes vigente, o el primer día del mes si es pasado/futuro).
+ */
+export function getDefaultDateForPeriod(period: string): string {
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
+  const now = new Date();
+  if (targetYM === getCurrentPeriod()) {
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return `${targetYM}-01`;
+}
+
+/**
  * Normaliza una fecha ISO (YYYY-MM-DD o YYYY-MM) a formato YYYY-MM
  */
 export function toYearMonth(dateStr: string | null | undefined): string | null {
@@ -82,52 +98,90 @@ export function diffPeriodsInMonths(fromPeriod: string, toPeriod: string): numbe
   return Math.max(1, (y2 - y1) * 12 + (m2 - m1));
 }
 
+export type SharedExpenseCategoryIcon =
+  | 'Utensils'
+  | 'Coffee'
+  | 'Tag'
+  | 'Sparkles'
+  | 'HandCoins'
+  | 'Receipt';
+
+export interface SharedExpenseCategory {
+  id: string;
+  label: string;
+  color: string;
+  iconName: SharedExpenseCategoryIcon;
+}
+
 /**
- * Etiquetas legibles para categorías de gastos
+ * Catálogo unificado de categorías para Gastos Variables del Mes y Gastos en Tarjetas de Crédito
+ */
+export const SHARED_EXPENSE_CATEGORIES: SharedExpenseCategory[] = [
+  { id: 'alimentacion', label: 'Almuerzo / Comida', iconName: 'Utensils', color: '#3FB984' },
+  { id: 'bebidas', label: 'Bebida / Café', iconName: 'Coffee', color: '#D4A054' },
+  { id: 'transporte', label: 'Transporte / Uber', iconName: 'Tag', color: '#5DA0A8' },
+  { id: 'entretenimiento', label: 'Ocio / Salidas', iconName: 'Sparkles', color: '#C77D98' },
+  { id: 'prestamo', label: 'Préstamo / Deuda', iconName: 'HandCoins', color: '#FA6B6B' },
+  { id: 'general', label: 'Compras / Varios', iconName: 'Receipt', color: '#8C93A0' },
+];
+
+export const SHARED_EXPENSE_CATEGORY_IDS = new Set(
+  SHARED_EXPENSE_CATEGORIES.map((c) => c.id)
+);
+
+/**
+ * Etiquetas legibles para categorías de gastos (unificadas + compatibilidad retroactiva)
  */
 export const CATEGORY_LABELS: Record<string, string> = {
+  alimentacion: 'Almuerzo / Comida',
+  bebidas: 'Bebida / Café',
+  transporte: 'Transporte / Uber',
+  entretenimiento: 'Ocio / Salidas',
+  prestamo: 'Préstamo / Deuda',
+  general: 'Compras / Varios',
   educacion: 'Educación & Cursos',
   vivienda: 'Vivienda & Arriendo',
-  transporte: 'Transporte & Vehículo',
-  alimentacion: 'Alimentación & Supermercado',
   salud: 'Salud & Seguros',
   suscripciones: 'Suscripciones & Apps',
-  prestamo: 'Préstamos & Créditos',
+  tecnologia: 'Tecnología',
   servicios: 'Servicios Básicos',
-  entretenimiento: 'Entretenimiento',
   fijo: 'Gastos Fijos Generales',
-  general: 'Otros / General',
 };
 
 /**
- * Paleta semántica fija de alto contraste y diseño Apple/Tesla para categorías
+ * Paleta semántica fija "Titanium & Coral Editorial" alineada al sistema visual
+ * Titanium Monochrome + Coral Red
  */
 export const CATEGORY_COLORS: Record<string, string> = {
-  educacion: '#38BDF8',       // Azul Eléctrico
-  vivienda: '#A855F7',        // Púrpura Violeta
-  transporte: '#F59E0B',      // Ámbar Dorado
-  alimentacion: '#10B981',    // Verde Esmeralda
-  salud: '#F43F5E',           // Rojo Coral
-  suscripciones: '#818CF8',   // Índigo Neón
-  prestamo: '#FB923C',        // Naranja Intenso
-  servicios: '#06B6D4',       // Cian Aqua
-  entretenimiento: '#EC4899', // Rosa Fucsia
-  fijo: '#2DD4BF',            // Menta Turquesa
-  general: '#94A3B8',         // Gris Plata Platino
+  alimentacion: '#3FB984',    // Esmeralda Salvia (token success)
+  bebidas: '#D4A054',         // Oro Champaña (token warning)
+  transporte: '#5DA0A8',      // Teal Pizarra
+  entretenimiento: '#C77D98', // Rosa Polvoriento
+  prestamo: '#FA6B6B',        // Rojo Coral (acento marca)
+  general: '#8C93A0',         // Titanio Neutro
+  educacion: '#7C93B0',       // Azul Acero Titanio
+  vivienda: '#D97A64',        // Terracota Coral
+  salud: '#CF6A7E',           // Frambuesa Mate
+  suscripciones: '#9F88C4',   // Lavanda Ahumada
+  tecnologia: '#7A8EC2',      // Índigo Acero
+  servicios: '#6B8E9B',       // Azul Petróleo Suave
+  fijo: '#8FA1B3',            // Plata Azulada
 };
 
 export const FALLBACK_CATEGORY_PALETTE = [
-  '#38BDF8',
-  '#A855F7',
-  '#F59E0B',
-  '#10B981',
-  '#F43F5E',
-  '#818CF8',
-  '#FB923C',
-  '#06B6D4',
-  '#EC4899',
-  '#2DD4BF',
-  '#94A3B8',
+  '#FA6B6B',
+  '#7C93B0',
+  '#3FB984',
+  '#D4A054',
+  '#9F88C4',
+  '#5DA0A8',
+  '#D97A64',
+  '#C77D98',
+  '#7A8EC2',
+  '#6B8E9B',
+  '#CF6A7E',
+  '#8FA1B3',
+  '#8C93A0',
 ];
 
 export function getCategoryLabel(categoryKey: string): string {
@@ -141,16 +195,17 @@ export function getCategoryColor(categoryKey: string, fallbackIdx = 0): string {
   if (CATEGORY_COLORS[clean]) {
     return CATEGORY_COLORS[clean];
   }
-  if (clean.includes('educ') || clean.includes('colegio') || clean.includes('univers')) return '#38BDF8';
-  if (clean.includes('viv') || clean.includes('arriend') || clean.includes('depa')) return '#A855F7';
-  if (clean.includes('transp') || clean.includes('auto') || clean.includes('vehic') || clean.includes('bencina') || clean.includes('tag')) return '#F59E0B';
-  if (clean.includes('alim') || clean.includes('super') || clean.includes('comida')) return '#10B981';
-  if (clean.includes('salud') || clean.includes('medic') || clean.includes('segur') || clean.includes('isapre') || clean.includes('fonasa')) return '#F43F5E';
-  if (clean.includes('suscrip') || clean.includes('app') || clean.includes('stream') || clean.includes('spotify') || clean.includes('netflix') || clean.includes('apple')) return '#818CF8';
-  if (clean.includes('prest') || clean.includes('cred') || clean.includes('cuota') || clean.includes('deuda')) return '#FB923C';
-  if (clean.includes('serv') || clean.includes('luz') || clean.includes('agua') || clean.includes('gas') || clean.includes('inter')) return '#06B6D4';
-  if (clean.includes('entret') || clean.includes('ocio') || clean.includes('cine') || clean.includes('juego')) return '#EC4899';
-  if (clean.includes('fijo')) return '#2DD4BF';
+  if (clean.includes('educ') || clean.includes('colegio') || clean.includes('univers')) return CATEGORY_COLORS.educacion;
+  if (clean.includes('viv') || clean.includes('arriend') || clean.includes('depa')) return CATEGORY_COLORS.vivienda;
+  if (clean.includes('bebid') || clean.includes('cafe') || clean.includes('café') || clean.includes('jugo')) return CATEGORY_COLORS.bebidas;
+  if (clean.includes('transp') || clean.includes('auto') || clean.includes('vehic') || clean.includes('bencina') || clean.includes('tag') || clean.includes('uber')) return CATEGORY_COLORS.transporte;
+  if (clean.includes('alim') || clean.includes('super') || clean.includes('comida') || clean.includes('almuerz')) return CATEGORY_COLORS.alimentacion;
+  if (clean.includes('salud') || clean.includes('medic') || clean.includes('segur') || clean.includes('isapre') || clean.includes('fonasa')) return CATEGORY_COLORS.salud;
+  if (clean.includes('suscrip') || clean.includes('app') || clean.includes('stream') || clean.includes('spotify') || clean.includes('netflix') || clean.includes('apple')) return CATEGORY_COLORS.suscripciones;
+  if (clean.includes('prest') || clean.includes('cred') || clean.includes('cuota') || clean.includes('deuda')) return CATEGORY_COLORS.prestamo;
+  if (clean.includes('serv') || clean.includes('luz') || clean.includes('agua') || clean.includes('gas') || clean.includes('inter')) return CATEGORY_COLORS.servicios;
+  if (clean.includes('entret') || clean.includes('ocio') || clean.includes('cine') || clean.includes('juego')) return CATEGORY_COLORS.entretenimiento;
+  if (clean.includes('fijo')) return CATEGORY_COLORS.fijo;
 
   return FALLBACK_CATEGORY_PALETTE[fallbackIdx % FALLBACK_CATEGORY_PALETTE.length];
 }
@@ -201,14 +256,307 @@ export function isItemActiveInMonth(item: RecurringItem, period: string): boolea
   return true;
 }
 
+export interface InstallmentSchedule {
+  totalInstallments: number;
+  installmentAmount: number;
+  totalPurchaseAmount: number;
+  startPeriod: string;
+  endPeriod: string;
+  periods: string[];
+}
+
+export interface InstallmentProgress {
+  isInstallment: boolean;
+  totalInstallments: number;
+  currentInstallmentNumber: number | null;
+  installmentAmount: number;
+  totalPurchaseAmount: number;
+  paidInstallmentsCount: number;
+  remainingInstallmentsCount: number;
+  committedAmount: number;
+  recoveredAmount: number;
+  isPaidInCurrentPeriod: boolean;
+  startPeriod: string;
+  endPeriod: string;
+}
+
+export interface InstallmentCommittedSummary {
+  hasInstallments: boolean;
+  committedTotal: number;
+  recoveredTotal: number;
+  originalTotal: number;
+  paidInstallmentsCount: number;
+  totalInstallmentsCount: number;
+}
+
+function getMonthDifference(fromPeriod: string, toPeriod: string): number {
+  const [y1, m1] = fromPeriod.split('-').map(Number);
+  const [y2, m2] = toPeriod.split('-').map(Number);
+  if (!y1 || !m1 || !y2 || !m2) return 0;
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
 /**
- * Tarea 2.2: Cálculo dinámico de cupo disponible y alerta de corte de facturación mensual.
- * Cupo Disponible = Cupo Total - Monto Facturado/Utilizado
+ * Obtiene el calendario de cuotas de una compra en cuotas.
+ * Soporta metadatos explícitos (`installments_count` / `total_purchase_amount`) y también
+ * compras heredadas en tarjetas con `"N cuotas"` en el título.
+ * Un cargo recurrente con `end_date` finito pero sin metadatos de cuotas se mantiene como
+ * cobro mensual íntegro (nunca se divide su monto entre la cantidad de meses).
+ */
+export function getInstallmentSchedule(
+  item: RecurringItem,
+  options?: { isCreditCard?: boolean }
+): InstallmentSchedule | null {
+  const hasExplicitCount =
+    typeof item.installments_count === 'number' && item.installments_count >= 1;
+  const hasExplicitTotal =
+    typeof item.total_purchase_amount === 'number' && item.total_purchase_amount > 0;
+
+  const startPeriod = toYearMonth(item.start_date) || getCurrentPeriod();
+  const endYM = toYearMonth(item.end_date);
+
+  let inferredFromTitle: number | null = null;
+  if (
+    options?.isCreditCard === true &&
+    !hasExplicitCount &&
+    !hasExplicitTotal &&
+    item.title
+  ) {
+    const match = item.title.match(/(?:\(|^|\s)(\d+)\s*cuotas?(?:\)|$|\s)/i);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 60) {
+        inferredFromTitle = n;
+      }
+    }
+  }
+
+  if (!hasExplicitCount && !hasExplicitTotal && !inferredFromTitle) {
+    return null;
+  }
+
+  const totalInstallments = hasExplicitCount
+    ? Math.max(1, Math.round(item.installments_count!))
+    : inferredFromTitle
+    ? inferredFromTitle
+    : endYM
+    ? Math.max(1, getMonthDifference(startPeriod, endYM) + 1)
+    : 1;
+  const endPeriod = shiftPeriod(startPeriod, totalInstallments - 1);
+  const rawAmount = Math.max(0, Math.round(item.amount || 0));
+
+  let totalPurchaseAmount = 0;
+  let installmentAmount = 0;
+
+  if (hasExplicitTotal) {
+    totalPurchaseAmount = Math.round(item.total_purchase_amount!);
+    if (totalInstallments === 1) {
+      installmentAmount = rawAmount > 0 ? rawAmount : totalPurchaseAmount;
+      totalPurchaseAmount = installmentAmount;
+    } else if (rawAmount > 0 && rawAmount < totalPurchaseAmount) {
+      installmentAmount = rawAmount;
+    } else {
+      installmentAmount = Math.round(totalPurchaseAmount / totalInstallments);
+    }
+  } else if (hasExplicitCount) {
+    installmentAmount = rawAmount;
+    totalPurchaseAmount = rawAmount * totalInstallments;
+  } else {
+    totalPurchaseAmount = rawAmount;
+    installmentAmount = Math.round(totalPurchaseAmount / totalInstallments);
+  }
+
+  const periods: string[] = [];
+  for (let i = 0; i < totalInstallments; i++) {
+    periods.push(shiftPeriod(startPeriod, i));
+  }
+
+  return {
+    totalInstallments,
+    installmentAmount,
+    totalPurchaseAmount,
+    startPeriod,
+    endPeriod,
+    periods,
+  };
+}
+
+/**
+ * Devuelve el monto mensual efectivo de un ítem recurrente:
+ * si es una compra en cuotas (explícita o legacy en tarjeta), devuelve el valor de la cuota mensual (`installmentAmount`);
+ * de lo contrario, devuelve `item.amount`.
+ */
+export function getEffectiveRecurringMonthlyAmount(
+  item: RecurringItem,
+  options?: { isCreditCard?: boolean }
+): number {
+  const schedule = getInstallmentSchedule(item, {
+    isCreditCard: options?.isCreditCard,
+  });
+  return schedule
+    ? schedule.installmentAmount
+    : Math.max(0, Math.round(item.amount || 0));
+}
+
+/**
+ * Calcula el progreso de cuotas, capital pendiente en cupo y cupo recuperado para un ítem en `period`.
+ */
+export function getInstallmentProgress(
+  item: RecurringItem,
+  period: string,
+  payments?: MonthlyPayment[],
+  cardId?: string,
+  options?: { isCreditCard?: boolean }
+): InstallmentProgress | null {
+  const schedule = getInstallmentSchedule(item, {
+    isCreditCard: options?.isCreditCard ?? Boolean(cardId),
+  });
+  if (!schedule) return null;
+
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
+  const targetCardId = cardId || item.account_id;
+
+  const paidPeriods = new Set<string>();
+  if (payments && payments.length > 0) {
+    for (const p of payments) {
+      if (!p.is_paid) continue;
+      const pYM = toYearMonth(p.period);
+      if (!pYM) continue;
+      if (
+        (p.target_type === 'credit_card' && p.target_id === targetCardId) ||
+        (p.target_type === 'recurring_item' && p.target_id === item.id)
+      ) {
+        paidPeriods.add(pYM);
+      }
+    }
+  }
+
+  if (targetYM < schedule.startPeriod) {
+    return {
+      isInstallment: true,
+      totalInstallments: schedule.totalInstallments,
+      currentInstallmentNumber: null,
+      installmentAmount: schedule.installmentAmount,
+      totalPurchaseAmount: schedule.totalPurchaseAmount,
+      paidInstallmentsCount: 0,
+      remainingInstallmentsCount: schedule.totalInstallments,
+      committedAmount: 0,
+      recoveredAmount: 0,
+      isPaidInCurrentPeriod: false,
+      startPeriod: schedule.startPeriod,
+      endPeriod: schedule.endPeriod,
+    };
+  }
+
+  let paidInstallmentsCount = 0;
+  for (const m of schedule.periods) {
+    if (m <= targetYM && paidPeriods.has(m)) {
+      paidInstallmentsCount += 1;
+    }
+  }
+
+  const remainingInstallmentsCount = Math.max(
+    0,
+    schedule.totalInstallments - paidInstallmentsCount
+  );
+  const recoveredAmount =
+    paidInstallmentsCount >= schedule.totalInstallments
+      ? schedule.totalPurchaseAmount
+      : Math.min(
+          schedule.totalPurchaseAmount,
+          paidInstallmentsCount * schedule.installmentAmount
+        );
+  const committedAmount = Math.max(0, schedule.totalPurchaseAmount - recoveredAmount);
+
+  const monthOffset = getMonthDifference(schedule.startPeriod, targetYM);
+  const currentInstallmentNumber =
+    monthOffset >= 0 && monthOffset < schedule.totalInstallments
+      ? monthOffset + 1
+      : null;
+
+  return {
+    isInstallment: true,
+    totalInstallments: schedule.totalInstallments,
+    currentInstallmentNumber,
+    installmentAmount: schedule.installmentAmount,
+    totalPurchaseAmount: schedule.totalPurchaseAmount,
+    paidInstallmentsCount,
+    remainingInstallmentsCount,
+    committedAmount,
+    recoveredAmount,
+    isPaidInCurrentPeriod: paidPeriods.has(targetYM),
+    startPeriod: schedule.startPeriod,
+    endPeriod: schedule.endPeriod,
+  };
+}
+
+/**
+ * Consolida el capital comprometido en cuotas pendientes y el cupo recuperado para una tarjeta.
+ */
+export function calculateInstallmentCommittedBalance(
+  card: Account,
+  cardRecurringExpenses: RecurringItem[],
+  period: string,
+  payments?: MonthlyPayment[]
+): InstallmentCommittedSummary {
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
+  let hasInstallments = false;
+  let committedTotal = 0;
+  let recoveredTotal = 0;
+  let originalTotal = 0;
+  let paidInstallmentsCount = 0;
+  let totalInstallmentsCount = 0;
+
+  for (const item of cardRecurringExpenses) {
+    if (!item.is_active || item.type !== 'expense') continue;
+    if (item.account_id && item.account_id !== card.id) continue;
+
+    const progress = getInstallmentProgress(item, period, payments, card.id, {
+      isCreditCard: true,
+    });
+    if (!progress || targetYM < progress.startPeriod) continue;
+
+    hasInstallments = true;
+    committedTotal += progress.committedAmount;
+    recoveredTotal += progress.recoveredAmount;
+    originalTotal += progress.totalPurchaseAmount;
+    paidInstallmentsCount += progress.paidInstallmentsCount;
+    totalInstallmentsCount += progress.totalInstallments;
+  }
+
+  return {
+    hasInstallments,
+    committedTotal,
+    recoveredTotal,
+    originalTotal,
+    paidInstallmentsCount,
+    totalInstallmentsCount,
+  };
+}
+
+/**
+ * Tarea 2.2 + v4.5: Cálculo dinámico de cupo disponible, facturación del mes y recuperación de cupo.
+ * - `monthlyBilledCharges` / `recurringCharges`: solo lo facturable en el mes (cuota del mes + suscripciones).
+ * - `installmentCommittedTotal`: capital pendiente de todas las cuotas por pagar (evidenciado solo en la tarjeta).
+ * - `usedAmount`: saldo base pendiente + cargos continuos impagos del mes + capital pendiente en cuotas.
  */
 export interface CreditCardMetrics {
   creditLimit: number;
   baseBalance: number;
+  effectiveBaseBalance: number;
+  pendingBaseBalance: number;
   recurringCharges: number;
+  monthlyBilledCharges: number;
+  monthlyBilledTotal: number;
+  pendingBilledTotal: number;
+  nonInstallmentCharges: number;
+  unpaidNonInstallmentCharges: number;
+  installmentMonthlyCharges: number;
+  installmentCommittedTotal: number;
+  recoveredCredit: number;
+  paidInstallmentsCount: number;
+  totalInstallmentsCount: number;
+  isPaidInPeriod: boolean;
   usedAmount: number;
   availableCredit: number;
   usagePercent: number;
@@ -223,14 +571,109 @@ export interface CreditCardMetrics {
 export function calculateCreditCardMetrics(
   card: Account,
   cardRecurringExpenses: RecurringItem[],
-  period: string
+  period: string,
+  payments?: MonthlyPayment[]
 ): CreditCardMetrics {
-  const activeExpenses = cardRecurringExpenses.filter(
-    (item) => item.type === 'expense' && isItemActiveInMonth(item, period)
+  const targetYM = toYearMonth(period) || getCurrentPeriod();
+  const cardExpenses = cardRecurringExpenses.filter(
+    (item) => item.type === 'expense' && (!item.account_id || item.account_id === card.id)
   );
-  const recurringCharges = activeExpenses.reduce((sum, item) => sum + item.amount, 0);
+  const activeExpenses = cardExpenses.filter((item) =>
+    isItemActiveInMonth(item, targetYM)
+  );
+
+  const isPaidInPeriod = Boolean(
+    payments?.some(
+      (p) =>
+        p.target_type === 'credit_card' &&
+        p.target_id === card.id &&
+        toYearMonth(p.period) === targetYM &&
+        p.is_paid
+    )
+  );
+
+  const paidRecurringItemIds = new Set(
+    (payments || [])
+      .filter(
+        (p) =>
+          p.target_type === 'recurring_item' &&
+          toYearMonth(p.period) === targetYM &&
+          p.is_paid
+      )
+      .map((p) => p.target_id)
+  );
+
+  let installmentMonthlyCharges = 0;
+  let unpaidInstallmentMonthlyCharges = 0;
+  let nonInstallmentCharges = 0;
+  let unpaidNonInstallmentCharges = 0;
+
+  for (const item of activeExpenses) {
+    const schedule = getInstallmentSchedule(item, { isCreditCard: true });
+    if (schedule) {
+      installmentMonthlyCharges += schedule.installmentAmount;
+      if (!isPaidInPeriod && !paidRecurringItemIds.has(item.id)) {
+        unpaidInstallmentMonthlyCharges += schedule.installmentAmount;
+      }
+    } else {
+      nonInstallmentCharges += item.amount;
+      if (!isPaidInPeriod && !paidRecurringItemIds.has(item.id)) {
+        unpaidNonInstallmentCharges += item.amount;
+      }
+    }
+  }
+
+  const recurringCharges = installmentMonthlyCharges + nonInstallmentCharges;
   const baseBalance = Math.max(0, card.current_balance || 0);
-  const usedAmount = baseBalance + recurringCharges;
+  const currentBasePeriod = getCurrentPeriod();
+  const settledBasePriorToTarget =
+    targetYM > currentBasePeriod &&
+    Boolean(
+      payments?.some((p) => {
+        if (
+          !p.is_paid ||
+          p.target_type !== 'credit_card' ||
+          p.target_id !== card.id
+        ) {
+          return false;
+        }
+        const pYM = toYearMonth(p.period);
+        return Boolean(pYM && pYM >= currentBasePeriod && pYM < targetYM);
+      })
+    );
+  const effectiveBaseBalance = settledBasePriorToTarget ? 0 : baseBalance;
+  const pendingBaseBalance = isPaidInPeriod ? 0 : effectiveBaseBalance;
+  const monthlyBilledTotal = effectiveBaseBalance + recurringCharges;
+  const pendingBilledTotal = isPaidInPeriod
+    ? 0
+    : Math.max(
+        0,
+        pendingBaseBalance +
+          unpaidNonInstallmentCharges +
+          unpaidInstallmentMonthlyCharges
+      );
+
+  const installmentSummary = calculateInstallmentCommittedBalance(
+    card,
+    cardExpenses,
+    targetYM,
+    payments
+  );
+
+  const usedAmount =
+    pendingBaseBalance +
+    unpaidNonInstallmentCharges +
+    installmentSummary.committedTotal;
+
+  const paidNonInstallment = Math.max(
+    0,
+    nonInstallmentCharges - unpaidNonInstallmentCharges
+  );
+  const recoveredCredit =
+    installmentSummary.recoveredTotal +
+    (settledBasePriorToTarget || isPaidInPeriod ? baseBalance : 0) +
+    paidNonInstallment;
+
   const creditLimit = Math.max(0, card.credit_limit || 0);
   const availableCredit = Math.max(0, creditLimit - usedAmount);
   const usagePercent =
@@ -266,7 +709,20 @@ export function calculateCreditCardMetrics(
   return {
     creditLimit,
     baseBalance,
+    effectiveBaseBalance,
+    pendingBaseBalance,
     recurringCharges,
+    monthlyBilledCharges: recurringCharges,
+    monthlyBilledTotal,
+    pendingBilledTotal,
+    nonInstallmentCharges,
+    unpaidNonInstallmentCharges,
+    installmentMonthlyCharges,
+    installmentCommittedTotal: installmentSummary.committedTotal,
+    recoveredCredit,
+    paidInstallmentsCount: installmentSummary.paidInstallmentsCount,
+    totalInstallmentsCount: installmentSummary.totalInstallmentsCount,
+    isPaidInPeriod,
     usedAmount,
     availableCredit,
     usagePercent,
@@ -523,7 +979,14 @@ export function buildMonthlySurplusList(
       .reduce((sum, i) => sum + i.amount, 0);
     const monthExpense = activeItems
       .filter((i) => i.type === 'expense')
-      .reduce((sum, i) => sum + i.amount, 0);
+      .reduce(
+        (sum, i) =>
+          sum +
+          getEffectiveRecurringMonthlyAmount(i, {
+            isCreditCard: false,
+          }),
+        0
+      );
 
     surplusList.push(monthIncome - monthExpense);
   }
@@ -556,7 +1019,9 @@ export function getExpiringExpensesInHorizon(
     if (endYM >= basePeriod && endYM < horizonEndPeriod) {
       results.push({
         title: item.title,
-        amount: item.amount,
+        amount: getEffectiveRecurringMonthlyAmount(item, {
+          isCreditCard: false,
+        }),
         endPeriod: endYM,
         endLabel: formatPeriodShort(endYM),
       });
@@ -875,6 +1340,7 @@ export function calculateProjectedPosition(
   options?: {
     applyTenPercentSurplusRule?: boolean;
     variableExpenses?: VariableExpense[];
+    payments?: MonthlyPayment[];
   }
 ): ProjectedPosition {
   const checkingAccounts = accounts.filter((a) => a.type === 'checking');
@@ -927,6 +1393,9 @@ export function calculateProjectedPosition(
     0
   );
 
+  const creditCardAccountIds = new Set(creditCardAccounts.map((c) => c.id));
+  const loanAccountIds = new Set(loanAccounts.map((l) => l.id));
+
   // Calcular diferencia en meses entre basePeriod y targetPeriod
   const [by, bm] = basePeriod.split('-').map(Number);
   const [ty, tm] = targetPeriod.split('-').map(Number);
@@ -944,7 +1413,16 @@ export function calculateProjectedPosition(
         .reduce((sum, i) => sum + i.amount, 0);
       const mExpense = monthItems
         .filter((i) => i.type === 'expense')
-        .reduce((sum, i) => sum + i.amount, 0);
+        .reduce(
+          (sum, i) =>
+            sum +
+            getEffectiveRecurringMonthlyAmount(i, {
+              isCreditCard: Boolean(
+                i.account_id && creditCardAccountIds.has(i.account_id)
+              ),
+            }),
+          0
+        );
       const mSurplus = mIncome - mExpense;
 
       for (const s of savingsState) {
@@ -977,7 +1455,16 @@ export function calculateProjectedPosition(
         .reduce((sum, i) => sum + i.amount, 0);
       const mExpense = monthItems
         .filter((i) => i.type === 'expense')
-        .reduce((sum, i) => sum + i.amount, 0);
+        .reduce(
+          (sum, i) =>
+            sum +
+            getEffectiveRecurringMonthlyAmount(i, {
+              isCreditCard: Boolean(
+                i.account_id && creditCardAccountIds.has(i.account_id)
+              ),
+            }),
+          0
+        );
       const mSurplus = mIncome - mExpense;
 
       for (const s of savingsState) {
@@ -1002,20 +1489,16 @@ export function calculateProjectedPosition(
     }
   }
 
-  const creditCardAccountIds = new Set(creditCardAccounts.map((c) => c.id));
-  const loanAccountIds = new Set(loanAccounts.map((l) => l.id));
-
-  // 1. Deuda de Tarjetas de Crédito: saldo base + cargos activos en targetPeriod
+  // 1. Deuda de Tarjetas de Crédito: considera saldo base, cargos activos y cuotas pendientes de pago
   const targetCreditCardsDebt = creditCardAccounts.reduce((sum, card) => {
-    const cardCharges = recurringItems
-      .filter(
-        (item) =>
-          item.account_id === card.id &&
-          item.type === 'expense' &&
-          isItemActiveInMonth(item, targetPeriod)
-      )
-      .reduce((s, item) => s + item.amount, 0);
-    return sum + (card.current_balance || 0) + cardCharges;
+    const cardExpenses = recurringItems.filter(
+      (item) => item.account_id === card.id && item.type === 'expense'
+    );
+    return (
+      sum +
+      calculateCreditCardMetrics(card, cardExpenses, targetPeriod, options?.payments)
+        .usedAmount
+    );
   }, 0);
 
   // 2. Deuda de Cuentas tipo Préstamo
@@ -1056,15 +1539,14 @@ export function calculateProjectedPosition(
 
   // Cálculo en basePeriod para diffFromCurrentNetWorth
   const baseCreditCardsDebt = creditCardAccounts.reduce((sum, card) => {
-    const cardCharges = recurringItems
-      .filter(
-        (item) =>
-          item.account_id === card.id &&
-          item.type === 'expense' &&
-          isItemActiveInMonth(item, basePeriod)
-      )
-      .reduce((s, item) => s + item.amount, 0);
-    return sum + (card.current_balance || 0) + cardCharges;
+    const cardExpenses = recurringItems.filter(
+      (item) => item.account_id === card.id && item.type === 'expense'
+    );
+    return (
+      sum +
+      calculateCreditCardMetrics(card, cardExpenses, basePeriod, options?.payments)
+        .usedAmount
+    );
   }, 0);
 
   const baseFixedLoansDebt = recurringItems
@@ -1287,13 +1769,23 @@ export function evaluateFuturePurchase(
     paymentMode === 'recurring_subscription' || item.category === 'suscripcion';
 
   // 1. Flujo de caja y liquidez del período
+  const creditCardIdSet = new Set(
+    accounts.filter((a) => a.type === 'credit_card').map((a) => a.id)
+  );
   const activeRecurring = recurringItems.filter((r) => isItemActiveInMonth(r, period));
   const monthlyIncome = activeRecurring
     .filter((r) => r.type === 'income')
     .reduce((sum, r) => sum + r.amount, 0);
   const monthlyFixedExpenses = activeRecurring
     .filter((r) => r.type === 'expense')
-    .reduce((sum, r) => sum + r.amount, 0);
+    .reduce(
+      (sum, r) =>
+        sum +
+        getEffectiveRecurringMonthlyAmount(r, {
+          isCreditCard: Boolean(r.account_id && creditCardIdSet.has(r.account_id)),
+        }),
+      0
+    );
 
   const periodVariables = variableExpenses.filter(
     (v) => (v.period || v.date?.slice(0, 7)) === period
@@ -1367,7 +1859,7 @@ export function evaluateFuturePurchase(
   if (preferredCard) {
     cardName = preferredCard.name;
     const cardRecurring = recurringItems.filter((r) => r.account_id === preferredCard.id);
-    const metrics = calculateCreditCardMetrics(preferredCard, cardRecurring, period);
+    const metrics = calculateCreditCardMetrics(preferredCard, cardRecurring, period, payments);
     availableCredit = metrics.availableCredit;
     currentUsagePercent = metrics.usagePercent;
     const newUsed = metrics.usedAmount + amount;
@@ -1769,4 +2261,421 @@ export function evaluateFuturePurchasesCart(
     cartVerdictLabel,
   };
 }
+
+// ============================================================================
+// FASE 6: MÓDULO DE PROYECTOS & VACACIONES (CUOTAS CON/SIN INTERÉS MULTICUENTA)
+// ============================================================================
+
+export interface ChileCreditCardRatePreset {
+  id: 'none' | 'card_avg' | 'card_tmc_mid' | 'card_tmc_short';
+  label: string;
+  shortLabel: string;
+  monthlyRatePercent: number;
+  description: string;
+}
+
+/**
+ * Tasas referenciales de tarjetas de crédito en Chile (CMF Chile · Certificado Nov 2026)
+ * Siempre editables por el usuario según su estado de cuenta o simulador bancario.
+ */
+export const CHILE_CREDIT_CARD_INTEREST_PRESETS: ChileCreditCardRatePreset[] = [
+  {
+    id: 'none',
+    label: 'Sin Interés (0%)',
+    shortLabel: '0% Contado',
+    monthlyRatePercent: 0,
+    description: 'Cuotas precio contado sin recargo financiero',
+  },
+  {
+    id: 'card_avg',
+    label: 'Promedio TC Chile (~2,1%/mes)',
+    shortLabel: '2,1%/mes',
+    monthlyRatePercent: 2.1,
+    description: 'Referencia promedio bancario/retail (~25,2% anual lineal)',
+  },
+  {
+    id: 'card_tmc_mid',
+    label: 'Tope Ref. CMF ≤ 50 UF (~2,9%/mes)',
+    shortLabel: '2,9%/mes',
+    monthlyRatePercent: 2.9,
+    description: 'Referencial bajo TMC CMF Nov 2026 (41,12% anual ≥ 90 días)',
+  },
+  {
+    id: 'card_tmc_short',
+    label: 'Corto Plazo < 90d CMF (~3,5%/mes)',
+    shortLabel: '3,5%/mes',
+    monthlyRatePercent: 3.5,
+    description: 'Referencial operaciones < 90 días (TMC 46,89% anual)',
+  },
+];
+
+export interface ProjectAmortizationRow {
+  installmentNumber: number;
+  period: string;
+  periodLabel: string;
+  quota: number;
+  principalPart: number;
+  interestPart: number;
+  remainingBalance: number;
+}
+
+export interface ProjectInstallmentPlan {
+  principalAmount: number;
+  iteTaxAmount: number;
+  financedPrincipal: number;
+  installmentsCount: number;
+  interestMode: 'none' | 'card_reference' | 'savings_yield' | 'custom' | 'bank_quota';
+  monthlyInterestRatePercent: number;
+  annualLinearRatePercent: number;
+  caeEquivalentPercent: number;
+  monthlyInstallment: number;
+  totalWithInterest: number;
+  totalInterestPaid: number;
+  zeroInterestMonthlyQuota: number;
+  extraMonthlyVsNoInterest: number;
+  extraTotalVsNoInterest: number;
+  startPeriod: string;
+  endPeriod: string;
+  schedule: ProjectAmortizationRow[];
+}
+
+function solveImpliedMonthlyRate(
+  principal: number,
+  installments: number,
+  targetQuota: number
+): number {
+  if (principal <= 0 || installments <= 1 || targetQuota * installments <= principal) {
+    return 0;
+  }
+  let low = 0;
+  let high = 0.25;
+  for (let iter = 0; iter < 40; iter++) {
+    const mid = (low + high) / 2;
+    const est = (principal * mid) / (1 - Math.pow(1 + mid, -installments));
+    if (est < targetQuota) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return (low + high) / 2;
+}
+
+/**
+ * Calcula el plan de cuotas y tabla de amortización francesa (con o sin interés)
+ * para un tramo de Proyecto / Vacaciones en CLP.
+ */
+export function calculateProjectInstallmentPlan(params: {
+  principalAmount: number;
+  installmentsCount: number;
+  interestMode: 'none' | 'card_reference' | 'savings_yield' | 'custom' | 'bank_quota';
+  monthlyInterestRatePercent?: number;
+  startPeriod?: string;
+  includeIte?: boolean;
+  explicitBankQuota?: number;
+}): ProjectInstallmentPlan {
+  const principalAmount = Math.max(0, Math.round(params.principalAmount || 0));
+  const installmentsCount = Math.max(
+    1,
+    Math.min(60, Math.round(params.installmentsCount || 1))
+  );
+  const startPeriod = toYearMonth(params.startPeriod) || getCurrentPeriod();
+  const endPeriod =
+    installmentsCount === 1
+      ? startPeriod
+      : shiftPeriod(startPeriod, installmentsCount - 1);
+
+  const includeIte = Boolean(params.includeIte);
+  const iteRate = includeIte ? Math.min(0.008, installmentsCount * 0.00066) : 0;
+  const iteTaxAmount = Math.round(principalAmount * iteRate);
+  const financedPrincipal = principalAmount + iteTaxAmount;
+
+  const zeroInterestMonthlyQuota =
+    installmentsCount > 0
+      ? Math.round(principalAmount / installmentsCount)
+      : principalAmount;
+
+  let monthlyRateDecimal = 0;
+  let explicitQuota: number | null = null;
+
+  if (params.interestMode === 'bank_quota' && (params.explicitBankQuota || 0) > 0) {
+    explicitQuota = Math.round(params.explicitBankQuota!);
+    monthlyRateDecimal = solveImpliedMonthlyRate(
+      financedPrincipal,
+      installmentsCount,
+      explicitQuota
+    );
+  } else if (params.interestMode !== 'none') {
+    monthlyRateDecimal =
+      Math.max(0, Number(params.monthlyInterestRatePercent || 0)) / 100;
+  }
+
+  const schedule: ProjectAmortizationRow[] = [];
+  let remaining = financedPrincipal;
+  let monthlyInstallment = 0;
+
+  if (monthlyRateDecimal <= 0 || financedPrincipal <= 0) {
+    const baseQuota =
+      explicitQuota !== null
+        ? explicitQuota
+        : installmentsCount > 0
+          ? Math.round(financedPrincipal / installmentsCount)
+          : financedPrincipal;
+    monthlyInstallment = baseQuota;
+
+    for (let k = 1; k <= installmentsCount; k++) {
+      const pPeriod = shiftPeriod(startPeriod, k - 1);
+      const principalPart =
+        k === installmentsCount
+          ? remaining
+          : Math.min(remaining, baseQuota);
+      const quota =
+        explicitQuota !== null && k < installmentsCount
+          ? explicitQuota
+          : principalPart;
+      remaining = Math.max(0, remaining - principalPart);
+      schedule.push({
+        installmentNumber: k,
+        period: pPeriod,
+        periodLabel: formatPeriodShort(pPeriod),
+        quota,
+        principalPart,
+        interestPart: Math.max(0, quota - principalPart),
+        remainingBalance: remaining,
+      });
+    }
+  } else {
+    const rawQuota =
+      explicitQuota !== null
+        ? explicitQuota
+        : (financedPrincipal * monthlyRateDecimal) /
+          (1 - Math.pow(1 + monthlyRateDecimal, -installmentsCount));
+    monthlyInstallment = Math.round(rawQuota);
+
+    for (let k = 1; k <= installmentsCount; k++) {
+      const pPeriod = shiftPeriod(startPeriod, k - 1);
+      const interestPart = Math.round(remaining * monthlyRateDecimal);
+      let principalPart = 0;
+      let quota = monthlyInstallment;
+
+      if (k === installmentsCount) {
+        principalPart = remaining;
+        quota =
+          explicitQuota !== null
+            ? Math.max(principalPart, explicitQuota)
+            : principalPart + interestPart;
+        remaining = 0;
+      } else {
+        principalPart = Math.max(
+          0,
+          Math.min(remaining, monthlyInstallment - interestPart)
+        );
+        quota = principalPart + interestPart;
+        remaining = Math.max(0, remaining - principalPart);
+      }
+
+      schedule.push({
+        installmentNumber: k,
+        period: pPeriod,
+        periodLabel: formatPeriodShort(pPeriod),
+        quota,
+        principalPart,
+        interestPart: Math.max(0, quota - principalPart),
+        remainingBalance: remaining,
+      });
+    }
+  }
+
+  const totalWithInterest = schedule.reduce((sum, r) => sum + r.quota, 0);
+  const totalInterestPaid = Math.max(
+    0,
+    totalWithInterest - principalAmount - iteTaxAmount
+  );
+  const monthlyInterestRatePercent = Number((monthlyRateDecimal * 100).toFixed(2));
+  const annualLinearRatePercent = Number(
+    (monthlyInterestRatePercent * 12).toFixed(1)
+  );
+  const caeEquivalentPercent = Number(
+    ((Math.pow(1 + monthlyRateDecimal, 12) - 1) * 100).toFixed(1)
+  );
+
+  return {
+    principalAmount,
+    iteTaxAmount,
+    financedPrincipal,
+    installmentsCount,
+    interestMode: params.interestMode,
+    monthlyInterestRatePercent,
+    annualLinearRatePercent,
+    caeEquivalentPercent,
+    monthlyInstallment,
+    totalWithInterest,
+    totalInterestPaid,
+    zeroInterestMonthlyQuota,
+    extraMonthlyVsNoInterest: Math.max(
+      0,
+      monthlyInstallment - zeroInterestMonthlyQuota
+    ),
+    extraTotalVsNoInterest: Math.max(0, totalWithInterest - principalAmount),
+    startPeriod,
+    endPeriod,
+    schedule,
+  };
+}
+
+export interface ProjectTrancheAccountImpact {
+  accountId: string;
+  accountName: string;
+  accountType: 'checking' | 'credit_card' | 'savings';
+  currentAvailable: number;
+  currentLimitOrBalance: number;
+  currentUsagePercent: number;
+  projectedUsagePercent: number;
+  fitsLimit: boolean;
+  fitsComfortably: boolean;
+  isSharedSavings: boolean;
+  savingsAnnualRatePercent: number;
+  billingDay: number | null;
+  statusMessage: string;
+}
+
+/**
+ * Evalúa el impacto real de un tramo de proyecto sobre la cuenta origen seleccionada
+ * (cupo disponible de tarjeta, saldo disponible de cuenta de ahorro o liquidez mensual en vista/corriente).
+ */
+export function evaluateProjectTrancheAccountImpact(params: {
+  account: Account;
+  principalAmount: number;
+  totalWithInterest: number;
+  period: string;
+  recurringItems: RecurringItem[];
+  payments?: MonthlyPayment[];
+  variableExpenses?: VariableExpense[];
+  monthlyCheckingBalance?: number | null;
+}): ProjectTrancheAccountImpact {
+  const {
+    account,
+    principalAmount,
+    totalWithInterest,
+    period,
+    recurringItems,
+    payments,
+    variableExpenses = [],
+    monthlyCheckingBalance,
+  } = params;
+  const cleanPrincipal = Math.max(0, Math.round(principalAmount || 0));
+  const cleanTotal = Math.max(cleanPrincipal, Math.round(totalWithInterest || 0));
+
+  if (account.type === 'credit_card') {
+    const cardExpenses = recurringItems.filter(
+      (r) => r.account_id === account.id && r.type === 'expense'
+    );
+    const metrics = calculateCreditCardMetrics(account, cardExpenses, period, payments);
+    const newUsed = metrics.usedAmount + cleanTotal;
+    const projectedUsagePercent =
+      metrics.creditLimit > 0
+        ? Math.min(100, Math.round((newUsed / metrics.creditLimit) * 100))
+        : 100;
+    const fitsLimit = cleanTotal <= metrics.availableCredit;
+    const fitsComfortably = fitsLimit && projectedUsagePercent <= 65;
+
+    let statusMessage = '';
+    if (!fitsLimit) {
+      statusMessage = `El total comprometido (${formatCLP(cleanTotal)}) supera tu cupo disponible actual (${formatCLP(metrics.availableCredit)}).`;
+    } else if (!fitsComfortably) {
+      statusMessage = `Cabe en tu cupo (${formatCLP(metrics.availableCredit)}), pero elevaría el uso al ${projectedUsagePercent}%.`;
+    } else {
+      statusMessage = `Cupo suficiente: quedarían ${formatCLP(Math.max(0, metrics.availableCredit - cleanTotal))} libres (${projectedUsagePercent}% uso).`;
+    }
+
+    return {
+      accountId: account.id,
+      accountName: account.name,
+      accountType: 'credit_card',
+      currentAvailable: metrics.availableCredit,
+      currentLimitOrBalance: metrics.creditLimit,
+      currentUsagePercent: metrics.usagePercent,
+      projectedUsagePercent,
+      fitsLimit,
+      fitsComfortably,
+      isSharedSavings: false,
+      savingsAnnualRatePercent: 0,
+      billingDay: account.billing_day,
+      statusMessage,
+    };
+  }
+
+  if (account.type === 'savings') {
+    const currentBal = Math.max(0, account.current_balance || 0);
+    const fitsLimit = cleanPrincipal <= currentBal;
+    const remaining = Math.max(0, currentBal - cleanPrincipal);
+    const pctUsed =
+      currentBal > 0 ? Math.min(100, Math.round((cleanPrincipal / currentBal) * 100)) : 100;
+    const isShared = Boolean(account.is_shared);
+
+    let statusMessage = '';
+    if (!fitsLimit) {
+      statusMessage = `Supera el saldo actual de ${account.name} (${formatCLP(currentBal)}).`;
+    } else if (isShared) {
+      statusMessage = `Cuenta compartida en pareja: quedarían ${formatCLP(remaining)}. Considera si corresponde reponer cuotas solo desde tu parte.`;
+    } else {
+      statusMessage = `Saldo suficiente: quedarían ${formatCLP(remaining)} en ${account.name} (${pctUsed}% utilizado).`;
+    }
+
+    return {
+      accountId: account.id,
+      accountName: account.name,
+      accountType: 'savings',
+      currentAvailable: currentBal,
+      currentLimitOrBalance: currentBal,
+      currentUsagePercent: 0,
+      projectedUsagePercent: pctUsed,
+      fitsLimit,
+      fitsComfortably: fitsLimit && pctUsed <= 80,
+      isSharedSavings: isShared,
+      savingsAnnualRatePercent: Number(account.interest_rate_annual || 0),
+      billingDay: null,
+      statusMessage,
+    };
+  }
+
+  // Cuenta Vista / Corriente
+  const baseInMonth =
+    monthlyCheckingBalance !== undefined && monthlyCheckingBalance !== null
+      ? monthlyCheckingBalance
+      : account.current_balance || 0;
+  const spentInMonth = variableExpenses
+    .filter(
+      (e) =>
+        (e.period || e.date?.slice(0, 7)) === period &&
+        e.account_id === account.id
+    )
+    .reduce((sum, e) => sum + e.amount, 0);
+  const currentAvailable = Math.max(0, baseInMonth - spentInMonth);
+  const fitsLimit = cleanPrincipal <= currentAvailable;
+  const remaining = Math.max(0, currentAvailable - cleanPrincipal);
+  const pctUsed =
+    currentAvailable > 0
+      ? Math.min(100, Math.round((cleanPrincipal / currentAvailable) * 100))
+      : 100;
+
+  return {
+    accountId: account.id,
+    accountName: account.name,
+    accountType: 'checking',
+    currentAvailable,
+    currentLimitOrBalance: baseInMonth,
+    currentUsagePercent: 0,
+    projectedUsagePercent: pctUsed,
+    fitsLimit,
+    fitsComfortably: fitsLimit && pctUsed <= 85,
+    isSharedSavings: false,
+    savingsAnnualRatePercent: 0,
+    billingDay: null,
+    statusMessage: fitsLimit
+      ? `Disponible en ${formatPeriodShort(period)}: quedarían ${formatCLP(remaining)} libres en esta cuenta.`
+      : `El monto (${formatCLP(cleanPrincipal)}) excede el disponible de ${formatPeriodShort(period)} (${formatCLP(currentAvailable)}).`,
+  };
+}
+
 

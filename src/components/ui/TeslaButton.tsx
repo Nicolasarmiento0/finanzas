@@ -2,19 +2,20 @@ import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  StyleSheet,
+  StyleProp,
   Text,
   ViewStyle,
 } from 'react-native';
-import { colors, radius } from '@/theme/tokens';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { AppTheme } from '@/theme/tokens';
 
 interface TeslaButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'accent' | 'ghost';
   loading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function TeslaButton({
@@ -25,7 +26,35 @@ export function TeslaButton({
   disabled = false,
   style,
 }: TeslaButtonProps) {
-  const isPrimary = variant === 'primary';
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const variantStyle =
+    variant === 'accent'
+      ? styles.accent
+      : variant === 'secondary'
+      ? styles.secondary
+      : variant === 'ghost'
+      ? styles.ghost
+      : styles.primary;
+
+  const textStyle =
+    variant === 'accent'
+      ? styles.accentText
+      : variant === 'secondary'
+      ? styles.secondaryText
+      : variant === 'ghost'
+      ? styles.ghostText
+      : styles.primaryText;
+
+  const spinnerColor =
+    variant === 'accent'
+      ? theme.colors.accentText
+      : variant === 'secondary'
+      ? theme.colors.textPrimary
+      : variant === 'ghost'
+      ? theme.colors.accentLink
+      : theme.colors.voltText;
 
   return (
     <Pressable
@@ -33,45 +62,42 @@ export function TeslaButton({
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.base,
-        isPrimary ? styles.primary : styles.secondary,
+        variantStyle,
         (disabled || loading) && styles.disabled,
         pressed && !disabled && !loading && styles.pressed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          color={isPrimary ? colors.buttonPrimaryText : colors.buttonSecondaryText}
-        />
+        <ActivityIndicator color={spinnerColor} />
       ) : (
-        <Text
-          style={[
-            styles.text,
-            isPrimary ? styles.primaryText : styles.secondaryText,
-          ]}
-        >
-          {title}
-        </Text>
+        <Text style={[styles.text, textStyle]}>{title}</Text>
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   base: {
     height: 54,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: theme.spacing.xl,
   },
   primary: {
-    backgroundColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+  },
+  accent: {
+    backgroundColor: theme.colors.accent,
   },
   secondary: {
-    backgroundColor: colors.buttonSecondaryBg,
+    backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorderStrong,
+  },
+  ghost: {
+    backgroundColor: 'transparent',
   },
   pressed: {
     opacity: 0.84,
@@ -82,13 +108,18 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.4,
+    ...theme.typography.bodySemiBold,
   },
   primaryText: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
+  },
+  accentText: {
+    color: theme.colors.accentText,
   },
   secondaryText: {
-    color: colors.buttonSecondaryText,
+    color: theme.colors.textPrimary,
+  },
+  ghostText: {
+    color: theme.colors.accentLink,
   },
 });

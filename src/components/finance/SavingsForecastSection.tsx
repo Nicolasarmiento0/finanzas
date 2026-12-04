@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import {
   Calendar,
   CheckCircle2,
@@ -12,13 +12,20 @@ import {
   Target,
   Trash2,
   TrendingUp,
-  User,
   Users,
   X,
 } from 'lucide-react-native';
 import { GlassCard } from '@/components/ui/GlassCard';
+import {
+  AmbientHeroCard,
+  FintechAddIcon,
+  FintechExportIcon,
+  FintechSparklesIcon,
+} from '@/components/ui/AmbientHeroCard';
 import { GlassInput } from '@/components/ui/GlassInput';
 import { TeslaButton } from '@/components/ui/TeslaButton';
+import { usePrivacy } from '@/context/PrivacyContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   Account,
@@ -28,7 +35,6 @@ import {
   UpdateAccountInput,
 } from '@/lib/api';
 import { formatCLP } from '@/lib/currency';
-import { usePrivacy } from '@/context/PrivacyContext';
 import { exportForecastReportToCsv } from '@/lib/exportCsv';
 import {
   accountToSavingsAccount,
@@ -43,11 +49,7 @@ import {
   savingsAccountToAccountInput,
   shiftPeriod,
 } from '@/lib/finance';
-import { colors, radius } from '@/theme/tokens';
-
-const ACCENT_GREEN = '#34D399';
-const ACCENT_GREEN_BG = 'rgba(52, 211, 153, 0.12)';
-const ACCENT_GREEN_BORDER = 'rgba(52, 211, 153, 0.38)';
+import { AppTheme } from '@/theme/tokens';
 
 interface SavingsForecastSectionProps {
   period: string;
@@ -69,19 +71,18 @@ export function SavingsForecastSection({
   onDeleteAccount,
 }: SavingsForecastSectionProps) {
   const { isDesktop } = useResponsive();
-  const { isPrivacyEnabled } = usePrivacy();
+  usePrivacy();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-  // Convertir todas las cuentas de tipo 'savings' a SavingsAccount
   const savingsAccounts: SavingsAccount[] = useMemo(() => {
     return accounts
       .filter((a) => a.type === 'savings')
       .map((acc) => accountToSavingsAccount(acc, currentUserId));
   }, [accounts, currentUserId]);
 
-  // ID de cuenta seleccionada o 'CONSOLIDATED' para ver el Consolidado Total
   const [selectedTabId, setSelectedTabId] = useState<string>('CONSOLIDATED');
 
-  // Si hay cuentas y el tab actual no existe, seleccionar la primera cuenta por defecto
   useEffect(() => {
     if (savingsAccounts.length > 0) {
       const exists =
@@ -93,7 +94,6 @@ export function SavingsForecastSection({
     }
   }, [savingsAccounts, selectedTabId]);
 
-  // Seleccionar la primera cuenta automáticamente la primera vez que cargan
   const [didAutoSelect, setDidAutoSelect] = useState(false);
   useEffect(() => {
     if (!didAutoSelect && savingsAccounts.length > 0) {
@@ -102,15 +102,9 @@ export function SavingsForecastSection({
     }
   }, [didAutoSelect, savingsAccounts]);
 
-  // Horizonte de proyección en meses (1 a 60)
   const [monthsAhead, setMonthsAhead] = useState<number>(12);
+  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
 
-  // Índice de punto seleccionado en el gráfico para inspección interactiva
-  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(
-    null
-  );
-
-  // Estado para formulario de Crear Nueva Cuenta o Editar Cuenta Existente
   const [showEditor, setShowEditor] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [formName, setFormName] = useState('');
@@ -173,7 +167,6 @@ export function SavingsForecastSection({
     }
   };
 
-  // Cuando se agrega una nueva cuenta de ahorro, seleccionarla automáticamente
   useEffect(() => {
     if (savingsAccounts.length > prevCount && savingsAccounts.length > 0) {
       const newest = savingsAccounts[savingsAccounts.length - 1];
@@ -182,25 +175,21 @@ export function SavingsForecastSection({
     setPrevCount(savingsAccounts.length);
   }, [savingsAccounts, prevCount]);
 
-  // Cuenta actualmente seleccionada (si no está en modo Consolidado Total)
   const selectedAccount = useMemo(
     () => savingsAccounts.find((a) => a.id === selectedTabId) || null,
     [savingsAccounts, selectedTabId]
   );
 
-  // Construir la lista de superávit mensual futuro considerando vigencia temporal de gastos y préstamos
   const monthlySurplusList = useMemo(
     () => buildMonthlySurplusList(recurringItems, period, monthsAhead),
     [recurringItems, period, monthsAhead]
   );
 
-  // Compromisos que expiran dentro del horizonte seleccionado y liberan superávit
   const expiringCommitments = useMemo(
     () => getExpiringExpensesInHorizon(recurringItems, period, monthsAhead),
     [recurringItems, period, monthsAhead]
   );
 
-  // Agrupar compromisos que finalizan mes a mes (sin sumar distintos meses entre sí)
   const expiringByMonth = useMemo(() => {
     const groupsMap = new Map<
       string,
@@ -234,17 +223,14 @@ export function SavingsForecastSection({
     );
   }, [expiringCommitments]);
 
-  // Fecha base a partir de `period` (YYYY-MM)
   const baseDate = useMemo(() => {
     const [y, m] = period.split('-').map(Number);
     return new Date(y || 2026, (m || 1) - 1, 15);
   }, [period]);
 
-  // Regla inteligente de Ahorro Acelerado: Destinar el 10% del remanente libre del checklist
   const [applyTenPercentSurplus, setApplyTenPercentSurplus] =
     useState<boolean>(false);
 
-  // Calcular pronóstico para la cuenta seleccionada o para el Consolidado Total
   const activeForecast = useMemo(() => {
     const opts = { applyTenPercentSurplusRule: applyTenPercentSurplus };
     if (selectedAccount) {
@@ -272,7 +258,6 @@ export function SavingsForecastSection({
     applyTenPercentSurplus,
   ]);
 
-  // Pronóstico base sin regla del 10% para fines comparativos
   const baselineForecast = useMemo(() => {
     if (!applyTenPercentSurplus) return activeForecast;
     const opts = { applyTenPercentSurplusRule: false };
@@ -326,7 +311,6 @@ export function SavingsForecastSection({
     ? `+${(selectedAccount.annualRate * 100).toFixed(2).replace(/\.00$/, '')}% anual`
     : 'Interés Compuesto';
 
-  // Abrir formulario para CREAR una nueva cuenta de ahorro
   const openCreateForm = () => {
     setEditingAccountId(null);
     setFormName('');
@@ -349,7 +333,6 @@ export function SavingsForecastSection({
     setShowEditor(true);
   };
 
-  // Abrir formulario para EDITAR una cuenta existente
   const openEditForm = (acc: SavingsAccount) => {
     const ratePct = Math.round(acc.annualRate * 10000) / 100;
     const isShared = Boolean(acc.isShared);
@@ -382,7 +365,6 @@ export function SavingsForecastSection({
     setShowEditor(true);
   };
 
-  // Crear cuentas iniciales de ejemplo si aún no tiene ninguna
   const handleInitDefaultAccounts = async () => {
     setSaving(true);
     try {
@@ -484,7 +466,6 @@ export function SavingsForecastSection({
     }
   };
 
-  // Muestreo de puntos para el gráfico (máximo 16 columnas para visualización limpia en móvil y web)
   const chartPoints = useMemo(() => {
     const pts = activeForecast.points;
     if (pts.length <= 16) return pts;
@@ -508,7 +489,85 @@ export function SavingsForecastSection({
 
   return (
     <View style={styles.container}>
-      {/* Cabecera del Módulo con Botón para Agregar Nueva Cuenta de Ahorro */}
+      <AmbientHeroCard
+        capsuleLabel={
+          selectedAccount
+            ? `${selectedAccount.name} (${activeRateLabel})`
+            : `Ahorro Consolidado (${savingsAccounts.length})`
+        }
+        capsuleIcon={
+          <PiggyBank
+            size={13}
+            color={theme.colors.textPrimary}
+            strokeWidth={theme.icons.strokeWidth}
+          />
+        }
+        onPressCapsule={() => {
+          if (savingsAccounts.length === 0) return;
+          if (!selectedAccount) {
+            setSelectedTabId(savingsAccounts[0].id);
+          } else {
+            const idx = savingsAccounts.findIndex((a) => a.id === selectedAccount.id);
+            if (idx + 1 < savingsAccounts.length) {
+              setSelectedTabId(savingsAccounts[idx + 1].id);
+            } else {
+              setSelectedTabId('CONSOLIDATED');
+            }
+          }
+        }}
+        flameCount={expiringCommitments.length}
+        ringPercent={
+          activeForecast.finalBalance > 0
+            ? Math.min(
+                100,
+                Math.round(
+                  (activeForecast.totalDeposited /
+                    Math.max(1, activeForecast.finalBalance)) *
+                    100
+                )
+              )
+            : 0
+        }
+        eyebrowLabel={`Proyección a ${monthsAhead} meses (${formatPeriodFull(targetFullPeriod)})`}
+        badgeText={
+          activeForecast.totalInterest > 0
+            ? `+${formatCLP(activeForecast.totalInterest)} interés`
+            : `${monthsAhead} meses`
+        }
+        badgeArrow="↑"
+        heroValue={formatCLP(activeForecast.finalBalance)}
+        subtitle={`Capital depositado ${formatCLP(activeForecast.totalDeposited)} · Intereses ganados ${formatCLP(activeForecast.totalInterest)}`}
+        actions={[
+          {
+            id: 'new-savings',
+            label: 'Nueva',
+            icon: <FintechAddIcon active={showEditor && !editingAccountId} />,
+            onPress: openCreateForm,
+            active: showEditor && !editingAccountId,
+          },
+          {
+            id: 'ten-percent',
+            label: '+10% IA',
+            icon: <FintechSparklesIcon active={applyTenPercentSurplus} />,
+            onPress: () => setApplyTenPercentSurplus((prev) => !prev),
+            active: applyTenPercentSurplus,
+          },
+          {
+            id: 'export-csv',
+            label: 'Reporte',
+            icon: <FintechExportIcon />,
+            onPress: () =>
+              exportForecastReportToCsv({
+                period,
+                monthsAhead,
+                accounts,
+                recurringItems,
+                selectedAccountId: selectedTabId,
+              }),
+          },
+        ]}
+      />
+
       <View style={styles.headerRow}>
         <View style={styles.headerTextCol}>
           <Text style={styles.sectionTitle}>
@@ -528,7 +587,11 @@ export function SavingsForecastSection({
                 pressed && styles.pressed,
               ]}
             >
-              <Sparkles size={14} color={colors.textPrimary} />
+              <Sparkles
+                size={14}
+                color={theme.colors.textPrimary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.initDualBtnText}>
                 {saving ? 'Creando...' : 'Cargar Cuentas 4% y 0%'}
               </Text>
@@ -551,8 +614,12 @@ export function SavingsForecastSection({
                 pressed && styles.pressed,
               ]}
             >
-              <Download size={14} color={ACCENT_GREEN} />
-              <Text style={[styles.initDualBtnText, { color: ACCENT_GREEN }]}>
+              <Download
+                size={14}
+                color={theme.colors.accentLink}
+                strokeWidth={theme.icons.strokeWidth}
+              />
+              <Text style={[styles.initDualBtnText, { color: theme.colors.accentLink }]}>
                 Exportar Pronóstico CSV
               </Text>
             </Pressable>
@@ -562,13 +629,16 @@ export function SavingsForecastSection({
             onPress={openCreateForm}
             style={({ pressed }) => [styles.addPillBtn, pressed && styles.pressed]}
           >
-            <Plus size={15} color={colors.buttonPrimaryText} />
+            <Plus
+              size={15}
+              color={theme.colors.voltText}
+              strokeWidth={theme.icons.strokeWidth}
+            />
             <Text style={styles.addPillBtnText}>Nueva Cuenta de Ahorro</Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Formulario colapsable para CREAR o EDITAR cualquier Cuenta de Ahorro */}
       {showEditor ? (
         <GlassCard style={styles.editorCard}>
           <View style={styles.editorTopRow}>
@@ -584,7 +654,11 @@ export function SavingsForecastSection({
               }}
               style={styles.closeBtn}
             >
-              <X size={15} color={colors.textSecondary} />
+              <X
+                size={15}
+                color={theme.colors.textSecondary}
+                strokeWidth={theme.icons.strokeWidth}
+              />
               <Text style={styles.closeBtnText}>Cerrar</Text>
             </Pressable>
           </View>
@@ -610,9 +684,10 @@ export function SavingsForecastSection({
                   size={15}
                   color={
                     !formIsShared
-                      ? colors.buttonPrimaryText
-                      : colors.textSecondary
+                      ? theme.colors.voltText
+                      : theme.colors.textSecondary
                   }
+                  strokeWidth={theme.icons.strokeWidth}
                 />
                 <Text
                   style={[
@@ -636,17 +711,19 @@ export function SavingsForecastSection({
                   size={15}
                   color={
                     formIsShared
-                      ? colors.buttonPrimaryText
-                      : colors.textSecondary
+                      ? theme.colors.voltText
+                      : theme.colors.textSecondary
                   }
+                  strokeWidth={theme.icons.strokeWidth}
                 />
                 <Users
                   size={14}
                   color={
                     formIsShared
-                      ? colors.buttonPrimaryText
-                      : '#818CF8'
+                      ? theme.colors.voltText
+                      : theme.colors.accentLink
                   }
+                  strokeWidth={theme.icons.strokeWidth}
                 />
                 <Text
                   style={[
@@ -674,7 +751,11 @@ export function SavingsForecastSection({
               ) : null}
               {partnerLookupResult ? (
                 <View style={styles.partnerFoundBadge}>
-                  <CheckCircle2 size={13} color="#34D399" />
+                  <CheckCircle2
+                    size={13}
+                    color={theme.colors.success}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.partnerFoundText}>
                     Sincronizada con: {partnerLookupResult.name} ({partnerLookupResult.email})
                   </Text>
@@ -893,6 +974,7 @@ export function SavingsForecastSection({
                     ? 'Guardar Cambios de la Cuenta'
                     : 'Crear Cuenta de Ahorro'
                 }
+                variant="accent"
                 onPress={handleSaveAccount}
                 loading={saving}
               />
@@ -914,7 +996,6 @@ export function SavingsForecastSection({
         </GlassCard>
       ) : null}
 
-      {/* Barra Dinámica de Selección de Cuentas de Ahorro (muestra el nombre de cada cuenta + Consolidado Total) */}
       {savingsAccounts.length === 0 ? (
         <GlassCard>
           <Text style={styles.emptyText}>
@@ -949,25 +1030,30 @@ export function SavingsForecastSection({
                     <TrendingUp
                       size={14}
                       color={
-                        isSelected ? colors.buttonPrimaryText : ACCENT_GREEN
+                        isSelected ? theme.colors.voltText : theme.colors.success
                       }
+                      strokeWidth={theme.icons.strokeWidth}
                     />
                   ) : (
                     <PiggyBank
                       size={14}
                       color={
                         isSelected
-                          ? colors.buttonPrimaryText
-                          : colors.textSecondary
+                          ? theme.colors.voltText
+                          : theme.colors.textSecondary
                       }
+                      strokeWidth={theme.icons.strokeWidth}
                     />
                   )}
                   {acc.isShared ? (
                     <Users
                       size={13}
                       color={
-                        isSelected ? colors.buttonPrimaryText : '#818CF8'
+                        isSelected
+                          ? theme.colors.voltText
+                          : theme.colors.accentLink
                       }
+                      strokeWidth={theme.icons.strokeWidth}
                     />
                   ) : null}
                   <Text
@@ -1012,9 +1098,10 @@ export function SavingsForecastSection({
                 size={14}
                 color={
                   selectedTabId === 'CONSOLIDATED'
-                    ? colors.buttonPrimaryText
-                    : colors.textSecondary
+                    ? theme.colors.voltText
+                    : theme.colors.accentLink
                 }
+                strokeWidth={theme.icons.strokeWidth}
               />
               <Text
                 style={[
@@ -1028,7 +1115,6 @@ export function SavingsForecastSection({
             </Pressable>
           </ScrollView>
 
-          {/* Tarjeta de Identidad de la Cuenta de Ahorro Seleccionada */}
           {selectedAccount ? (
             <GlassCard style={styles.activeAccountBanner}>
               <View style={styles.activeAccountTopRow}>
@@ -1040,14 +1126,22 @@ export function SavingsForecastSection({
                     {selectedAccount.isShared ? (
                       <>
                         <View style={styles.partnerBadge}>
-                          <Users size={12} color="#34D399" />
+                          <Users
+                            size={12}
+                            color={theme.colors.accentLink}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                           <Text style={styles.partnerBadgeText}>
                             EN PAREJA · TÚ + {(selectedAccount.partnerName || 'PAREJA').toUpperCase()}
                           </Text>
                         </View>
                         {selectedAccount.partnerUserId ? (
                           <View style={styles.partnerSyncedBadge}>
-                            <CheckCircle2 size={11} color="#34D399" />
+                            <CheckCircle2
+                              size={11}
+                              color={theme.colors.success}
+                              strokeWidth={theme.icons.strokeWidth}
+                            />
                             <Text style={styles.partnerSyncedBadgeText}>
                               {selectedAccount.isOwner === false
                                 ? `COMPARTIDA POR ${(selectedAccount.partnerName || 'PAREJA').toUpperCase()}`
@@ -1081,34 +1175,6 @@ export function SavingsForecastSection({
                       % anual
                     </Text>
                   )}
-
-                  {selectedAccount.isShared ? (
-                    <Text style={styles.formulaBreakdownText}>
-                      Cálculo a {monthsAhead} {monthsAhead === 1 ? 'mes' : 'meses'}:{' '}
-                      {formatCLP(selectedAccount.balance)} (S₀ conjunto: {formatCLP(selectedAccount.myInitialBalance || 0)} tú + {formatCLP(selectedAccount.partnerInitialBalance || 0)} {selectedAccount.partnerName}) +{' '}
-                      {formatCLP(activeForecast.totalDeposited - selectedAccount.balance)}{' '}
-                      ({monthsAhead}m aportes: {formatCLP(activeForecast.myTotalDeposited - (selectedAccount.myInitialBalance || 0))} tú + {formatCLP(activeForecast.partnerTotalDeposited - (selectedAccount.partnerInitialBalance || 0))} {selectedAccount.partnerName})
-                      {selectedAccount.annualRate > 0
-                        ? ` + ${formatCLP(activeForecast.totalInterest)} (intereses)`
-                        : ''}{' '}
-                      = {formatCLP(activeForecast.finalBalance)}
-                    </Text>
-                  ) : (
-                    <Text style={styles.formulaBreakdownText}>
-                      Cálculo a {monthsAhead} {monthsAhead === 1 ? 'mes' : 'meses'}:{' '}
-                      {formatCLP(selectedAccount.balance)} (inicial) +{' '}
-                      {formatCLP(
-                        activeForecast.totalDeposited - selectedAccount.balance
-                      )}{' '}
-                      ({monthsAhead} meses de aportes)
-                      {selectedAccount.annualRate > 0
-                        ? ` + ${formatCLP(activeForecast.totalInterest)} (intereses)`
-                        : ''}{' '}
-                      = {formatCLP(activeForecast.finalBalance)}
-                    </Text>
-                  )}
-
-                  {/* Barra de Participación en Pareja */}
                   {selectedAccount.isShared && activeForecast.totalDeposited > 0 ? (
                     <View style={styles.participationBox}>
                       <View style={styles.participationLabels}>
@@ -1165,14 +1231,17 @@ export function SavingsForecastSection({
                     </View>
                   ) : null}
 
-                  {/* Meta Conjunta Tracker si está configurada */}
                   {selectedAccount.isShared &&
                   selectedAccount.targetAmount &&
                   selectedAccount.targetAmount > 0 ? (
                     <View style={styles.goalBox}>
                       <View style={styles.goalHeader}>
                         <View style={styles.goalTitleRow}>
-                          <Target size={14} color="#34D399" />
+                          <Target
+                            size={14}
+                            color={theme.colors.success}
+                            strokeWidth={theme.icons.strokeWidth}
+                          />
                           <Text style={styles.goalTitle}>
                             META CONJUNTA: {formatCLP(selectedAccount.targetAmount)}
                           </Text>
@@ -1221,20 +1290,27 @@ export function SavingsForecastSection({
                     onPress={() => openEditForm(selectedAccount)}
                     style={styles.editAccountBtn}
                   >
-                    <Pencil size={13} color={colors.textPrimary} />
+                    <Pencil
+                      size={13}
+                      color={theme.colors.textPrimary}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                     <Text style={styles.editAccountBtnText}>Editar Valores</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => onDeleteAccount(selectedAccount.id)}
                     style={styles.iconDeleteBtn}
                   >
-                    <Trash2 size={15} color={colors.textMuted} />
+                    <Trash2
+                      size={15}
+                      color={theme.colors.textMuted}
+                      strokeWidth={theme.icons.strokeWidth}
+                    />
                   </Pressable>
                 </View>
               </View>
             </GlassCard>
           ) : (
-            /* Resumen de todas las cuentas cuando está en Consolidado Total */
             <GlassCard style={styles.activeAccountBanner}>
               <Text style={styles.activeAccountEyebrow}>
                 VISTA CONSOLIDADA · {savingsAccounts.length}{' '}
@@ -1268,7 +1344,11 @@ export function SavingsForecastSection({
                         onPress={() => openEditForm(acc)}
                         style={styles.smallEditIconBtn}
                       >
-                        <Pencil size={13} color={colors.textSecondary} />
+                        <Pencil
+                          size={13}
+                          color={theme.colors.textSecondary}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                       </Pressable>
                     </View>
                   </View>
@@ -1277,11 +1357,14 @@ export function SavingsForecastSection({
             </GlassCard>
           )}
 
-          {/* Controles de Proyección Temporal (Slider interactivo y Botones Rápidos) */}
           <GlassCard>
             <View style={styles.horizonHeader}>
               <View style={styles.horizonTitleGroup}>
-                <Calendar size={16} color={colors.textSecondary} />
+                <Calendar
+                  size={16}
+                  color={theme.colors.textSecondary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
                 <Text style={styles.horizonLabel}>
                   HORIZONTE DE PRONÓSTICO TEMPORAL
                 </Text>
@@ -1295,7 +1378,6 @@ export function SavingsForecastSection({
               </View>
             </View>
 
-            {/* Control Deslizante Interactivo (1 a 60 meses) */}
             <View style={styles.sliderControlRow}>
               <Pressable
                 onPress={() => setMonthsAhead((m) => Math.max(1, m - 1))}
@@ -1304,7 +1386,11 @@ export function SavingsForecastSection({
                   pressed && styles.pressed,
                 ]}
               >
-                <Minus size={16} color={colors.textPrimary} />
+                <Minus
+                  size={16}
+                  color={theme.colors.textPrimary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
               </Pressable>
 
               <View style={styles.sliderTrackContainer}>
@@ -1349,84 +1435,44 @@ export function SavingsForecastSection({
                   pressed && styles.pressed,
                 ]}
               >
-                <Plus size={16} color={colors.textPrimary} />
+                <Plus
+                  size={16}
+                  color={theme.colors.textPrimary}
+                  strokeWidth={theme.icons.strokeWidth}
+                />
               </Pressable>
             </View>
 
-            {/* Botones Rápidos: [ 6 Meses ], [ 1 Año ], [ Fin de 2027 ], [ 3 Años ] */}
             <View style={styles.quickHorizonRow}>
-              <Pressable
-                onPress={() => setMonthsAhead(6)}
-                style={[
-                  styles.quickHorizonBtn,
-                  monthsAhead === 6 && styles.quickHorizonBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickHorizonBtnText,
-                    monthsAhead === 6 && styles.quickHorizonBtnTextActive,
-                  ]}
-                >
-                  6 Meses
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setMonthsAhead(12)}
-                style={[
-                  styles.quickHorizonBtn,
-                  monthsAhead === 12 && styles.quickHorizonBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickHorizonBtnText,
-                    monthsAhead === 12 && styles.quickHorizonBtnTextActive,
-                  ]}
-                >
-                  1 Año
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setMonthsAhead(monthsToEndOf2027)}
-                style={[
-                  styles.quickHorizonBtn,
-                  monthsAhead === monthsToEndOf2027 &&
-                    styles.quickHorizonBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickHorizonBtnText,
-                    monthsAhead === monthsToEndOf2027 &&
-                      styles.quickHorizonBtnTextActive,
-                  ]}
-                >
-                  Fin de 2027
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setMonthsAhead(36)}
-                style={[
-                  styles.quickHorizonBtn,
-                  monthsAhead === 36 && styles.quickHorizonBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickHorizonBtnText,
-                    monthsAhead === 36 && styles.quickHorizonBtnTextActive,
-                  ]}
-                >
-                  3 Años
-                </Text>
-              </Pressable>
+              {[
+                { label: '6 Meses', val: 6 },
+                { label: '1 Año', val: 12 },
+                { label: 'Fin de 2027', val: monthsToEndOf2027 },
+                { label: '3 Años', val: 36 },
+              ].map((opt) => {
+                const active = monthsAhead === opt.val;
+                return (
+                  <Pressable
+                    key={opt.label}
+                    onPress={() => setMonthsAhead(opt.val)}
+                    style={[
+                      styles.quickHorizonBtn,
+                      active && styles.quickHorizonBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quickHorizonBtnText,
+                        active && styles.quickHorizonBtnTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            {/* Tarea 6: Toggle para la regla del 10% adicional del remanente libre del checklist */}
             <View style={styles.tenPercentDivider} />
 
             <Pressable
@@ -1444,7 +1490,11 @@ export function SavingsForecastSection({
                 ]}
               >
                 {applyTenPercentSurplus ? (
-                  <CheckCircle2 size={16} color="#050505" />
+                  <CheckCircle2
+                    size={15}
+                    color={theme.colors.accentText}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                 ) : null}
               </View>
 
@@ -1463,9 +1513,10 @@ export function SavingsForecastSection({
                       size={11}
                       color={
                         applyTenPercentSurplus
-                          ? '#34D399'
-                          : colors.textSecondary
+                          ? theme.colors.accentLink
+                          : theme.colors.textSecondary
                       }
+                      strokeWidth={theme.icons.strokeWidth}
                     />
                     <Text
                       style={[
@@ -1489,7 +1540,11 @@ export function SavingsForecastSection({
             {applyTenPercentSurplus && extraFinalCapital > 0 ? (
               <View style={styles.acceleratedBenefitCard}>
                 <View style={styles.acceleratedBenefitHeader}>
-                  <TrendingUp size={15} color="#34D399" />
+                  <TrendingUp
+                    size={15}
+                    color={theme.colors.success}
+                    strokeWidth={theme.icons.strokeWidth}
+                  />
                   <Text style={styles.acceleratedBenefitTitle}>
                     IMPACTO DE LA REGLA DEL 10% EN {monthsAhead} MESES
                   </Text>
@@ -1540,9 +1595,7 @@ export function SavingsForecastSection({
             ) : null}
           </GlassCard>
 
-          {/* Cards de Resumen de Proyección */}
           <View style={styles.summaryCardsGrid}>
-            {/* Tarjeta 1: Saldo Estimado Total en la fecha seleccionada */}
             <GlassCard style={styles.summaryCard}>
               <Text style={styles.summaryCardLabel}>
                 {selectedAccount?.isShared
@@ -1559,7 +1612,6 @@ export function SavingsForecastSection({
               </Text>
             </GlassCard>
 
-            {/* Tarjetas 2 y 3: Si es en pareja, separar tu aporte del de tu pareja */}
             {selectedAccount?.isShared ? (
               <>
                 <GlassCard style={styles.summaryCard}>
@@ -1604,7 +1656,6 @@ export function SavingsForecastSection({
               </GlassCard>
             )}
 
-            {/* Tarjeta (Solo visible si i > 0): Ganancia generada por intereses destacada en verde */}
             {hasPositiveInterest ? (
               <GlassCard style={[styles.summaryCard, styles.summaryCardInterest]}>
                 <View style={styles.interestHeaderRow}>
@@ -1627,7 +1678,6 @@ export function SavingsForecastSection({
             ) : null}
           </View>
 
-          {/* Gráfico de Evolución Temporal */}
           <GlassCard>
             <View style={styles.chartHeader}>
               <View style={styles.chartTitleCol}>
@@ -1764,7 +1814,6 @@ export function SavingsForecastSection({
             ) : null}
           </GlassCard>
 
-          {/* Impacto de Gastos / Préstamos que Expiran en el Horizonte (Dividido Mes a Mes) */}
           {expiringByMonth.length > 0 ? (
             <GlassCard>
               <View style={styles.expiringHeaderRow}>
@@ -1783,7 +1832,11 @@ export function SavingsForecastSection({
                   <View key={group.endPeriod} style={styles.expiringMonthBlock}>
                     <View style={styles.expiringMonthHeader}>
                       <View style={styles.expiringMonthTitleRow}>
-                        <Calendar size={14} color={ACCENT_GREEN} />
+                        <Calendar
+                          size={14}
+                          color={theme.colors.success}
+                          strokeWidth={theme.icons.strokeWidth}
+                        />
                         <View>
                           <Text style={styles.expiringMonthTitle}>
                             {group.fullMonthLabel}
@@ -1851,17 +1904,17 @@ export function SavingsForecastSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => ({
   container: {
-    width: '100%',
-    alignSelf: 'stretch',
+    width: '100%' as const,
+    alignSelf: 'stretch' as const,
     gap: 18,
   },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   headerTextCol: {
@@ -1869,114 +1922,118 @@ const styles = StyleSheet.create({
     minWidth: 180,
   },
   sectionTitle: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    color: theme.colors.textPrimary,
+    fontSize: 16.5,
+    ...theme.typography.cardTitle,
   },
   sectionSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
+    ...theme.typography.body,
   },
   headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   initDualBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 9,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   initDualBtnText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   addPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.voltBg,
   },
   addPillBtnText: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   emptyText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 13,
-    textAlign: 'center',
+    ...theme.typography.body,
+    textAlign: 'center' as const,
     paddingVertical: 14,
   },
   accountsSelectorScroll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     paddingVertical: 2,
   },
   accountSelectorChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.card,
   },
   accountSelectorChipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   accountSelectorChipName: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   accountSelectorChipNameActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   accountSelectorRateBadge: {
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
   },
   accountSelectorRateBadgeActive: {
-    backgroundColor: 'rgba(5, 5, 5, 0.14)',
+    backgroundColor: theme.isDark
+      ? 'rgba(10, 11, 13, 0.14)'
+      : 'rgba(255, 255, 255, 0.18)',
   },
   accountSelectorRateText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   accountSelectorRateTextActive: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
   },
   activeAccountBanner: {
     paddingVertical: 14,
   },
   activeAccountTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
   },
   activeAccountInfo: {
     flex: 1,
@@ -1984,740 +2041,682 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   activeAccountEyebrow: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   activeAccountName: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    ...theme.typography.screenTitle,
   },
   activeAccountMeta: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
+    ...theme.typography.body,
     marginTop: 2,
   },
   activeAccountHeaderBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
+    flexWrap: 'wrap' as const,
   },
   partnerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 5,
-    paddingHorizontal: 8,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   partnerBadgeText: {
-    color: '#34D399',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: theme.colors.accentLink,
+    ...theme.typography.eyebrow,
   },
   partnerSyncedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   partnerSyncedBadgeText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 9,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
     letterSpacing: 0.6,
   },
   participationBox: {
-    marginTop: 12,
+    marginTop: theme.spacing.md,
     gap: 6,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   participationLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   participationTextMy: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   participationTextPartner: {
-    color: '#34D399',
+    color: theme.colors.accentLink,
     fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   participationBar: {
     height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    flexDirection: 'row',
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    flexDirection: 'row' as const,
+    overflow: 'hidden' as const,
     gap: 2,
   },
   participationFillMy: {
-    height: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.pill,
+    height: '100%' as const,
+    backgroundColor: theme.colors.voltBg,
+    borderRadius: theme.radius.pill,
   },
   participationFillPartner: {
-    height: '100%',
-    backgroundColor: '#34D399',
-    borderRadius: radius.pill,
+    height: '100%' as const,
+    backgroundColor: theme.colors.accent,
+    borderRadius: theme.radius.pill,
   },
   goalBox: {
     marginTop: 10,
     gap: 6,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   goalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   goalTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   goalTitle: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: theme.colors.textPrimary,
+    ...theme.typography.eyebrow,
   },
   goalStatusText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 11,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   goalBarTrack: {
     height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.pillBg,
+    overflow: 'hidden' as const,
   },
   goalBarFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-    backgroundColor: '#34D399',
+    height: '100%' as const,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.success,
   },
   goalRemainingText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-  },
-  formulaBreakdownText: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    ...theme.typography.caption,
   },
   activeAccountActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   editAccountBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   editAccountBtnText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   iconDeleteBtn: {
-    padding: 8,
+    padding: theme.spacing.sm,
   },
   consolidatedAccountsList: {
     marginTop: 10,
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   consolidatedAccountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
     gap: 10,
   },
   consolidatedAccountLeft: {
     flex: 1,
   },
   consolidatedAccountName: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   consolidatedAccountSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
     marginTop: 2,
   },
   consolidatedAccountRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
   },
   consolidatedAccountBalance: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   smallEditIconBtn: {
     padding: 6,
-    borderRadius: 8,
+    borderRadius: theme.radius.xs,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   editorCard: {
     gap: 14,
   },
   editorTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
   },
   editorTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 15,
-    fontWeight: '700',
+    ...theme.typography.cardTitle,
     flex: 1,
   },
   closeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.xs,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: theme.colors.glassBorder,
   },
   closeBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   twoCol: {
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'row' as const,
+    gap: theme.spacing.md,
   },
   twoColMobile: {
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
   },
   col: {
     flex: 1,
-    width: '100%',
-  },
-  ratePresetsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  presetChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  presetChipActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
-  },
-  presetChipText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  presetChipTextActive: {
-    color: colors.buttonPrimaryText,
+    width: '100%' as const,
   },
   fieldLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.1,
-    marginTop: 4,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
+    marginTop: theme.spacing.xs,
   },
   segmentRow: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: radius.md,
+    flexDirection: 'row' as const,
+    padding: theme.spacing.xs,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   segmentOption: {
     flex: 1,
     paddingVertical: 9,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
+    paddingHorizontal: theme.spacing.sm,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    borderRadius: theme.radius.sm,
   },
   segmentOptionContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
   },
   segmentOptionActive: {
-    backgroundColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
   },
   segmentOptionText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   segmentOptionTextActive: {
-    color: colors.buttonPrimaryText,
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   partnerFormSection: {
     gap: 10,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
-    backgroundColor: 'rgba(52, 211, 153, 0.03)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   partnerSumHint: {
-    color: ACCENT_GREEN,
-    fontSize: 11,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    color: theme.colors.accentLink,
+    fontSize: 11.5,
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
     marginTop: 2,
   },
   partnerLookupHint: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontStyle: 'italic',
+    fontStyle: 'italic' as const,
   },
   partnerFoundBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
     paddingVertical: 7,
     paddingHorizontal: 10,
-    borderRadius: radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   partnerFoundText: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   partnerLookupErrorText: {
-    color: '#F87171',
+    color: theme.colors.danger,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   errorText: {
-    color: colors.textPrimary,
+    color: theme.colors.danger,
     fontSize: 12,
+    ...theme.typography.bodyMedium,
   },
   horizonHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
     marginBottom: 14,
   },
   horizonTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
   },
   horizonLabel: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.3,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   targetDateBadge: {
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   targetDateBadgeText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   sliderControlRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
     marginBottom: 14,
   },
   stepBtn: {
     width: 36,
     height: 36,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   sliderTrackContainer: {
     flex: 1,
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   sliderTrackBg: {
     height: 8,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    overflow: 'hidden',
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surfaceTonal,
+    overflow: 'hidden' as const,
   },
   sliderTrackFill: {
-    height: '100%',
-    borderRadius: radius.pill,
-    backgroundColor: colors.buttonPrimaryBg,
+    height: '100%' as const,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accent,
   },
   sliderTicksRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 4,
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.xs,
   },
   sliderTickPill: {
     paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
   },
   sliderTickPillActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: theme.colors.accentSoft,
   },
   sliderTickText: {
-    color: colors.textMuted,
+    color: theme.colors.textMuted,
     fontSize: 10,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   sliderTickTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '700',
+    color: theme.colors.accentLink,
+    ...theme.typography.bodyBold,
   },
   quickHorizonRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   quickHorizonBtn: {
     flex: 1,
     minWidth: 74,
     paddingVertical: 9,
     paddingHorizontal: 10,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
+    alignItems: 'center' as const,
   },
   quickHorizonBtnActive: {
-    backgroundColor: colors.buttonPrimaryBg,
-    borderColor: colors.buttonPrimaryBg,
+    backgroundColor: theme.colors.voltBg,
+    borderColor: theme.colors.voltBg,
   },
   quickHorizonBtnText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   quickHorizonBtnTextActive: {
-    color: colors.buttonPrimaryText,
-    fontWeight: '700',
+    color: theme.colors.voltText,
+    ...theme.typography.bodyBold,
   },
   tenPercentDivider: {
     height: 1,
-    backgroundColor: colors.divider,
-    marginTop: 16,
+    backgroundColor: theme.colors.divider,
+    marginTop: theme.spacing.base,
     marginBottom: 14,
   },
   tenPercentToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    gap: theme.spacing.md,
     padding: 14,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   tenPercentToggleRowActive: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   toggleCheckbox: {
     width: 20,
     height: 20,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.inputBg,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginTop: 2,
   },
   toggleCheckboxChecked: {
-    backgroundColor: '#34D399',
-    borderColor: '#34D399',
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
   },
   toggleTextCol: {
     flex: 1,
-    gap: 4,
+    gap: theme.spacing.xs,
   },
   toggleHeaderLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
   },
   toggleTitle: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    color: theme.colors.textPrimary,
+    fontSize: 13.5,
+    ...theme.typography.cardTitle,
   },
   toggleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.pillBg,
   },
   toggleBadgeActive: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   toggleBadgeText: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   toggleBadgeTextActive: {
-    color: '#34D399',
+    color: theme.colors.accentLink,
   },
   toggleSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
+    ...theme.typography.caption,
   },
   acceleratedBenefitCard: {
-    marginTop: 12,
+    marginTop: theme.spacing.md,
     padding: 14,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.cardElevated,
     gap: 10,
   },
   acceleratedBenefitHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   acceleratedBenefitTitle: {
-    color: '#34D399',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
+    color: theme.colors.success,
+    ...theme.typography.eyebrow,
   },
   acceleratedBenefitGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   acceleratedBenefitItem: {
     flex: 1,
     minWidth: 120,
-    padding: 10,
-    borderRadius: radius.sm,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
   },
   acceleratedBenefitItemHighlight: {
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   acceleratedBenefitLabel: {
-    color: colors.textSecondary,
-    fontSize: 9.5,
-    fontWeight: '600',
-    letterSpacing: 0.9,
-    marginBottom: 4,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
+    marginBottom: theme.spacing.xs,
   },
   acceleratedBenefitVal: {
-    color: '#34D399',
+    color: theme.colors.success,
     fontSize: 16,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   acceleratedBenefitValOld: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 16,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   acceleratedBenefitValNew: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   acceleratedBenefitSub: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 10,
+    ...theme.typography.caption,
     marginTop: 3,
   },
   summaryCardsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
   },
   summaryCard: {
     flex: 1,
     minWidth: 220,
   },
   summaryCardInterest: {
-    borderColor: ACCENT_GREEN_BORDER,
-    backgroundColor: 'rgba(52, 211, 153, 0.04)',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   summaryCardPartner: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.03)',
+    borderColor: theme.colors.accentBorder,
+    backgroundColor: theme.colors.accentSoft,
   },
   summaryCardLabel: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 1.3,
-    marginBottom: 8,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
+    marginBottom: theme.spacing.sm,
   },
   summaryCardPartnerLabel: {
-    color: '#34D399',
+    color: theme.colors.accentLink,
   },
   summaryCardPrimaryValue: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 28,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.6,
+    ...theme.typography.kpi,
   },
   summaryCardSecondaryValue: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 25,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.5,
+    ...theme.typography.kpi,
   },
   summaryCardPartnerValue: {
-    color: '#34D399',
+    color: theme.colors.accentLink,
   },
   summaryCardHint: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    marginTop: 8,
+    ...theme.typography.caption,
+    marginTop: theme.spacing.sm,
   },
   interestHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
   },
   interestCardLabel: {
-    color: ACCENT_GREEN,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    color: theme.colors.success,
+    ...theme.typography.eyebrow,
   },
   greenRateBadge: {
     paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: ACCENT_GREEN_BORDER,
-    backgroundColor: ACCENT_GREEN_BG,
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
   },
   greenRateBadgeText: {
-    color: ACCENT_GREEN,
+    color: theme.colors.success,
     fontSize: 10,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
   },
   interestCardValue: {
-    color: ACCENT_GREEN,
+    color: theme.colors.success,
     fontSize: 26,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.5,
+    ...theme.typography.kpi,
   },
   interestCardHint: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    marginTop: 8,
+    ...theme.typography.caption,
+    marginTop: theme.spacing.sm,
   },
   chartHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
     marginBottom: 18,
   },
@@ -2726,284 +2725,287 @@ const styles = StyleSheet.create({
     minWidth: 180,
   },
   chartTitle: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.1,
+    color: theme.colors.textPrimary,
+    ...theme.typography.eyebrow,
   },
   chartSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
     marginTop: 3,
   },
   legendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 14,
   },
   legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 6,
   },
   legendDotPrincipal: {
     width: 10,
     height: 10,
     borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.65)',
+    backgroundColor: theme.isDark
+      ? 'rgba(245, 247, 250, 0.70)'
+      : 'rgba(17, 19, 24, 0.75)',
   },
   legendDotInterest: {
     width: 10,
     height: 10,
     borderRadius: 3,
-    backgroundColor: ACCENT_GREEN,
+    backgroundColor: theme.colors.accent,
   },
   legendText: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   chartCanvas: {
     height: 190,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 4,
-    paddingTop: 12,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-end' as const,
+    justifyContent: 'space-between' as const,
+    gap: theme.spacing.xs,
+    paddingTop: theme.spacing.md,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    borderBottomColor: theme.colors.divider,
   },
   chartColumnWrapper: {
     flex: 1,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
+    height: '100%' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'flex-end' as const,
     gap: 6,
   },
   chartTrackArea: {
     flex: 1,
-    width: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
+    width: '100%' as const,
+    justifyContent: 'flex-end' as const,
+    alignItems: 'center' as const,
   },
   stackedColumn: {
-    width: '78%',
+    width: '78%' as const,
     maxWidth: 28,
     minHeight: 6,
     borderRadius: 6,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: theme.colors.glassBorder,
   },
   stackedColumnSelected: {
-    borderColor: '#FFFFFF',
+    borderColor: theme.colors.accent,
     borderWidth: 1.5,
   },
   layerInterest: {
-    width: '100%',
-    backgroundColor: ACCENT_GREEN,
+    width: '100%' as const,
+    backgroundColor: theme.colors.accent,
   },
   layerPrincipal: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+    width: '100%' as const,
+    backgroundColor: theme.isDark
+      ? 'rgba(245, 247, 250, 0.70)'
+      : 'rgba(17, 19, 24, 0.75)',
   },
   layerLinearOnly: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.voltBg,
   },
   chartAxisLabel: {
-    color: colors.textMuted,
+    color: theme.colors.textMuted,
     fontSize: 9,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
+    ...theme.typography.tabular,
   },
   chartAxisLabelActive: {
-    color: colors.textPrimary,
-    fontWeight: '700',
+    color: theme.colors.accentLink,
+    ...theme.typography.bodyBold,
   },
   pointInspectorBox: {
     marginTop: 14,
-    padding: 12,
-    borderRadius: radius.md,
+    padding: 14,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.cardElevated,
     gap: 6,
   },
   inspectorHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+    flexWrap: 'wrap' as const,
     gap: 6,
   },
   inspectorMonth: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
   },
   inspectorTotal: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    ...theme.typography.kpi,
   },
   inspectorMetricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 14,
   },
   inspectorMetricItem: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
+    ...theme.typography.caption,
+    ...theme.typography.tabular,
   },
   inspectorMetricInterest: {
-    color: ACCENT_GREEN,
+    color: theme.colors.accentLink,
     fontSize: 12,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   expiringHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   expiringHeaderLeft: {
     flex: 1,
     minWidth: 200,
   },
   expiringTotalBadge: {
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: ACCENT_GREEN_BORDER,
-    backgroundColor: ACCENT_GREEN_BG,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successSoft,
+    alignItems: 'flex-end' as const,
+    justifyContent: 'center' as const,
+    alignSelf: 'flex-start' as const,
   },
   expiringTotalBadgeLabel: {
-    color: ACCENT_GREEN,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    color: theme.colors.success,
+    ...theme.typography.eyebrow,
   },
   expiringTotalBadgeValue: {
-    color: ACCENT_GREEN,
+    color: theme.colors.success,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.kpi,
     marginTop: 1,
   },
   expiringTitle: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginBottom: 4,
+    color: theme.colors.textSecondary,
+    ...theme.typography.eyebrow,
+    marginBottom: theme.spacing.xs,
   },
   expiringSubtitle: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 12,
-    marginBottom: 8,
+    ...theme.typography.body,
+    marginBottom: theme.spacing.sm,
   },
   expiringMonthsContainer: {
-    gap: 14,
+    gap: theme.spacing.md,
   },
   expiringMonthBlock: {
     padding: 14,
-    borderRadius: radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.025)',
+    borderColor: theme.colors.glassBorder,
+    backgroundColor: theme.colors.surfaceTonal,
     gap: 10,
   },
   expiringMonthHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
   },
   expiringMonthTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.spacing.sm,
     flex: 1,
     minWidth: 160,
   },
   expiringMonthTitle: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...theme.typography.cardTitle,
   },
   expiringMonthCount: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
     marginTop: 1,
   },
   expiringList: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   expiringRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingTop: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: theme.colors.divider,
   },
   expiringLeft: {
     flex: 1,
     minWidth: 150,
   },
   expiringItemName: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   expiringItemDate: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11,
+    ...theme.typography.caption,
   },
   expiringBadge: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorderFocused,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: theme.colors.glassBorderStrong,
+    backgroundColor: theme.colors.pillBg,
   },
   expiringBadgeText: {
-    color: colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontSize: 11,
-    fontWeight: '700',
+    ...theme.typography.bodyBold,
+    ...theme.typography.tabular,
   },
   expiringMonthFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
-    paddingTop: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: ACCENT_GREEN_BORDER,
+    borderTopColor: theme.colors.successBorder,
   },
   expiringMonthFooterLabel: {
-    color: colors.textSecondary,
+    color: theme.colors.textSecondary,
     fontSize: 11.5,
-    fontWeight: '600',
+    ...theme.typography.bodySemiBold,
   },
   expiringMonthFooterValue: {
-    color: ACCENT_GREEN,
+    color: theme.colors.success,
     fontSize: 13,
-    fontWeight: '700',
+    ...theme.typography.kpi,
   },
   pressed: {
     opacity: 0.75,
