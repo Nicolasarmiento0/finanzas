@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CheckSquare,
   ChevronRight,
@@ -125,8 +125,30 @@ type DashboardTab =
   | 'future_purchases'
   | 'projects';
 
+const VALID_DASHBOARD_TABS: DashboardTab[] = [
+  'summary',
+  'wallet',
+  'fixed',
+  'cards',
+  'savings',
+  'future_purchases',
+  'projects',
+];
+
+function extractSingleParam(
+  value: string | string[] | undefined
+): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
+  const searchParams = useLocalSearchParams<{
+    tab?: string | string[];
+    action?: string | string[];
+    period?: string | string[];
+  }>();
   const { isDesktop } = useResponsive();
   const { isPrivacyEnabled } = usePrivacy();
   const { theme } = useTheme();
@@ -138,6 +160,9 @@ export default function DashboardScreen() {
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('summary');
   const [period, setPeriod] = useState<string>(getCurrentPeriod());
+  const [openWalletFormTrigger, setOpenWalletFormTrigger] = useState(0);
+  const [openFixedFormTrigger, setOpenFixedFormTrigger] = useState(0);
+  const handledDeepLinkKeyRef = useRef<string | null>(null);
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [recurringItems, setRecurringItems] = useState<RecurringItem[]>([]);
@@ -248,6 +273,53 @@ export default function DashboardScreen() {
       active = false;
     };
   }, [router, loadAllData]);
+
+  useEffect(() => {
+    if (loading) return;
+
+    const rawTab = extractSingleParam(searchParams.tab)?.trim().toLowerCase();
+    const rawAction = extractSingleParam(searchParams.action)?.trim().toLowerCase();
+    const rawPeriod = extractSingleParam(searchParams.period)?.trim();
+
+    if (!rawTab && !rawAction && !rawPeriod) return;
+
+    const linkKey = `${rawTab || ''}|${rawAction || ''}|${rawPeriod || ''}`;
+    if (handledDeepLinkKeyRef.current === linkKey) return;
+    handledDeepLinkKeyRef.current = linkKey;
+
+    if (rawPeriod && /^\d{4}-\d{2}$/.test(rawPeriod)) {
+      setPeriod(rawPeriod);
+    }
+
+    let resolvedTab: DashboardTab | null =
+      rawTab && VALID_DASHBOARD_TABS.includes(rawTab as DashboardTab)
+        ? (rawTab as DashboardTab)
+        : null;
+
+    if (
+      rawAction === 'new-variable' ||
+      rawAction === 'add-variable' ||
+      rawAction === 'new_variable'
+    ) {
+      resolvedTab = 'wallet';
+      setOpenWalletFormTrigger((prev) => prev + 1);
+    } else if (
+      rawAction === 'new-fixed' ||
+      rawAction === 'add-fixed' ||
+      rawAction === 'new_fixed'
+    ) {
+      resolvedTab = 'fixed';
+      setOpenFixedFormTrigger((prev) => prev + 1);
+    }
+
+    if (resolvedTab) {
+      setActiveTab(resolvedTab);
+      requestAnimationFrame(() => {
+        const targetY = Math.max(0, deckTopYRef.current - 12);
+        mainScrollRef.current?.scrollTo({ y: targetY, animated: true });
+      });
+    }
+  }, [loading, searchParams.tab, searchParams.action, searchParams.period]);
 
   // Cargar plantilla inicial basada en el Excel y el Motor de Ahorro Dual
   const handleSeedExcelTemplate = async () => {
@@ -892,6 +964,7 @@ export default function DashboardScreen() {
           onCreateVariableExpense={handleCreateVariableExpense}
           onUpdateVariableExpense={handleUpdateVariableExpense}
           onDeleteVariableExpense={handleDeleteVariableExpense}
+          autoOpenExpenseFormTrigger={openWalletFormTrigger}
         />
       ),
     },
@@ -931,6 +1004,7 @@ export default function DashboardScreen() {
           onDeleteRecurringItem={handleDeleteRecurringItem}
           onAddSubItem={handleAddSubItem}
           onRemoveSubItem={handleRemoveSubItem}
+          autoOpenAddFormTrigger={openFixedFormTrigger}
         />
       ),
     },

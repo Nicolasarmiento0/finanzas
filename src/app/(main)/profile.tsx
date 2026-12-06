@@ -14,6 +14,7 @@ import {
   User as UserIcon,
 } from 'lucide-react-native';
 import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { IphoneWidgetsSection } from '@/components/profile/IphoneWidgetsSection';
 import { GlassCard } from '@/components/ui/GlassCard';
 import {
   AmbientHeroCard,
@@ -261,6 +262,9 @@ export default function ProfileScreen() {
           </View>
           <ThemeToggleButton variant="segmented" />
         </GlassCard>
+
+        {/* Tarjeta de Widgets para iPhone, Atajos de Apple y Automatización Apple Pay */}
+        <IphoneWidgetsSection />
 
         {/* Tarjeta de ID de Usuario para Compartir */}
         <GlassCard>

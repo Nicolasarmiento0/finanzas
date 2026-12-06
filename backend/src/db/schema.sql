@@ -228,5 +228,30 @@ CREATE TABLE IF NOT EXISTS project_tranche_payments (
 CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_tranche ON project_tranche_payments(tranche_id);
 CREATE INDEX IF NOT EXISTS idx_project_tranche_payments_user ON project_tranche_payments(user_id, project_id);
 
+-- Tabla de tokens dedicados para Widgets de iPhone, Atajos de Apple y automatización Apple Pay
+CREATE TABLE IF NOT EXISTS widget_tokens (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT 'iPhone Widgets',
+  token_hash TEXT NOT NULL UNIQUE,
+  token_hint TEXT NOT NULL,
+  scopes TEXT NOT NULL DEFAULT 'widgets:read,expenses:write',
+  default_checking_account_id TEXT,
+  default_fixed_account_id TEXT,
+  privacy_mask INTEGER NOT NULL DEFAULT 0,
+  last_used_at TEXT,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (default_checking_account_id) REFERENCES accounts(id) ON DELETE SET NULL,
+  FOREIGN KEY (default_fixed_account_id) REFERENCES accounts(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_widget_tokens_user_id ON widget_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_widget_tokens_token_hash ON widget_tokens(token_hash);
+
+
 
 

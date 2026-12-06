@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
   Check,
@@ -82,6 +82,7 @@ interface FixedItemsSectionProps {
     recurringItemId: string,
     subItemId: string
   ) => Promise<void>;
+  autoOpenAddFormTrigger?: number;
 }
 
 export function FixedItemsSection({
@@ -99,6 +100,7 @@ export function FixedItemsSection({
   onDeleteRecurringItem,
   onAddSubItem,
   onRemoveSubItem,
+  autoOpenAddFormTrigger,
 }: FixedItemsSectionProps) {
   const { isDesktop } = useResponsive();
   usePrivacy();
@@ -107,6 +109,17 @@ export function FixedItemsSection({
 
   const [isChecklistExpanded, setIsChecklistExpanded] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenAddFormTrigger && autoOpenAddFormTrigger > 0) {
+      setItemType('expense');
+      setStartDate(period);
+      if (accounts[0]?.id) {
+        setSelectedAccountId((prev) => prev || accounts[0].id);
+      }
+      setShowAddForm(true);
+    }
+  }, [autoOpenAddFormTrigger, period, accounts]);
 
   const toggleChecklistAccordion = () => {
     triggerAccordionAnimation();

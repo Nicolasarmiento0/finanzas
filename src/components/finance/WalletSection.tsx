@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
   Calendar,
@@ -97,6 +97,7 @@ interface WalletSectionProps {
   onCreateVariableExpense: (input: CreateVariableExpenseInput) => Promise<void>;
   onUpdateVariableExpense?: (id: string, input: UpdateVariableExpenseInput) => Promise<void>;
   onDeleteVariableExpense: (id: string) => Promise<void>;
+  autoOpenExpenseFormTrigger?: number;
 }
 
 export function WalletSection({
@@ -112,6 +113,7 @@ export function WalletSection({
   onCreateVariableExpense,
   onUpdateVariableExpense,
   onDeleteVariableExpense,
+  autoOpenExpenseFormTrigger,
 }: WalletSectionProps) {
   const { isMobile } = useResponsive();
   usePrivacy();
@@ -128,6 +130,12 @@ export function WalletSection({
   // Formulario y Acordeón de Gastos Variables
   const [isVariableListExpanded, setIsVariableListExpanded] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenExpenseFormTrigger && autoOpenExpenseFormTrigger > 0) {
+      setShowExpenseForm(true);
+    }
+  }, [autoOpenExpenseFormTrigger]);
 
   const toggleVariableListAccordion = () => {
     triggerAccordionAnimation();

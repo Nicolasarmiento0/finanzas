@@ -2021,4 +2021,211 @@ export async function deleteProjectTranche(
   return { success: true };
 }
 
+// ============================================================================
+// WIDGETS PARA IPHONE, ATAJOS DE APPLE Y AUTOMATIZACIÓN APPLE PAY
+// ============================================================================
+
+export interface WidgetTokenInfo {
+  id: string;
+  label: string;
+  token_hint: string;
+  scopes: string[];
+  default_checking_account_id: string | null;
+  default_checking_account_name: string | null;
+  default_fixed_account_id: string | null;
+  default_fixed_account_name: string | null;
+  privacy_mask: boolean;
+  last_used_at: string | null;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateWidgetTokenInput {
+  label?: string;
+  default_checking_account_id?: string | null;
+  default_fixed_account_id?: string | null;
+  privacy_mask?: boolean;
+  expires_in_days?: number;
+}
+
+export interface UpdateWidgetTokenInput {
+  label?: string;
+  default_checking_account_id?: string | null;
+  default_fixed_account_id?: string | null;
+  privacy_mask?: boolean;
+}
+
+export interface WidgetChecklistItem {
+  target_type: 'recurring_item' | 'credit_card';
+  target_id: string;
+  title: string;
+  amount: number;
+  category: string;
+  account_id: string;
+  account_name: string;
+  is_paid: boolean;
+  billing_day: number | null;
+  is_urgent: boolean;
+}
+
+export interface WidgetSummaryResponse {
+  period: string;
+  period_label: string;
+  period_short: string;
+  timezone: string;
+  generated_at: string;
+  privacy_mask: boolean;
+  user: {
+    name: string;
+    currency: string;
+  };
+  wallet: {
+    period: string;
+    base_balance: number;
+    spent_variables: number;
+    available_balance: number;
+    spent_ratio: number;
+    elapsed_month_ratio: number;
+    remaining_days: number;
+    daily_safe_to_spend: number;
+    status: 'healthy' | 'warning' | 'danger' | 'depleted';
+    pace_alert: boolean;
+    expenses_count: number;
+    last_expense: {
+      id: string;
+      title: string;
+      amount: number;
+      category: string;
+      date: string;
+      account_name: string | null;
+    } | null;
+    checking_accounts: Array<{
+      id: string;
+      name: string;
+      base_balance: number;
+      spent_in_period: number;
+      available_balance: number;
+    }>;
+    default_checking_account_id: string | null;
+  };
+  fixed: {
+    period: string;
+    period_label: string;
+    period_short: string;
+    total_income: number;
+    active_incomes_count: number;
+    total_standalone_expenses: number;
+    total_card_debt: number;
+    total_commitments: number;
+    paid_amount: number;
+    pending_amount: number;
+    monthly_surplus: number;
+    paid_count: number;
+    total_count: number;
+    paid_percent: number;
+    is_all_paid: boolean;
+    has_urgent_card: boolean;
+    pending_items: WidgetChecklistItem[];
+    checklist_items: WidgetChecklistItem[];
+    available_accounts: Array<{
+      id: string;
+      name: string;
+      type: AccountType;
+    }>;
+    default_fixed_account_id: string | null;
+  };
+  categories: {
+    variable: string[];
+    fixed: string[];
+  };
+}
+
+export async function getWidgetTokens(): Promise<WidgetTokenInfo[]> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_BASE_URL}/widget-tokens`, {
+    method: 'GET',
+    headers,
+  });
+  const data = await parseJsonSafe<{ widget_tokens?: WidgetTokenInfo[] }>(
+    response,
+    'Error al obtener los tokens de widgets'
+  );
+  return data.widget_tokens ?? [];
+}
+
+export async function createWidgetToken(
+  input: CreateWidgetTokenInput = {}
+): Promise<{ token: string; widget_token: WidgetTokenInfo }> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_BASE_URL}/widget-tokens`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = await parseJsonSafe<{
+    token?: string;
+    widget_token?: WidgetTokenInfo;
+  }>(response, 'Error al generar el Widget Token');
+  if (!data.token || !data.widget_token) {
+    throw new Error('El servidor no devolvió un Widget Token válido');
+  }
+  return {
+    token: data.token,
+    widget_token: data.widget_token,
+  };
+}
+
+export async function updateWidgetToken(
+  id: string,
+  input: UpdateWidgetTokenInput
+): Promise<WidgetTokenInfo> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_BASE_URL}/widget-tokens/${id}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = await parseJsonSafe<{ widget_token?: WidgetTokenInfo }>(
+    response,
+    'Error al actualizar la configuración del Widget Token'
+  );
+  if (!data.widget_token) {
+    throw new Error('No se pudo actualizar el Widget Token');
+  }
+  return data.widget_token;
+}
+
+export async function revokeWidgetToken(id: string): Promise<void> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_BASE_URL}/widget-tokens/${id}`, {
+    method: 'DELETE',
+    headers,
+  });
+  await parseJsonSafe<{ success?: boolean }>(
+    response,
+    'Error al revocar el Widget Token'
+  );
+}
+
+export async function getWidgetSummary(options?: {
+  period?: string;
+  tz?: string;
+}): Promise<WidgetSummaryResponse> {
+  const headers = await getAuthHeaders();
+  const params = new URLSearchParams();
+  if (options?.period) params.set('period', options.period);
+  if (options?.tz) params.set('tz', options.tz);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const response = await fetch(`${API_BASE_URL}/widgets/summary${qs}`, {
+    method: 'GET',
+    headers,
+  });
+  return parseJsonSafe<WidgetSummaryResponse>(
+    response,
+    'Error al obtener la vista previa de widgets'
+  );
+}
+
+
 

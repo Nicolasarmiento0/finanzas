@@ -1,6 +1,29 @@
 import { Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { generateSessionToken, hashPassword, hashToken, verifyPassword } from './auth';
+import {
+  computeFixedWidgetMetrics,
+  computeWalletWidgetMetrics,
+  FIXED_QUICK_CATEGORIES,
+  formatClp,
+  formatPeriodFull,
+  formatPeriodShort,
+  getDefaultDateForPeriod,
+  inferCategoryFromMerchant,
+  normalizeFixedCategory,
+  normalizeVariableCategory,
+  parseClpAmount,
+  resolveAccountForWidget,
+  resolveTimeContext,
+  SHARED_VARIABLE_CATEGORIES,
+  shiftPeriod,
+  toYearMonth,
+  WidgetAccountInput,
+  WidgetMonthlyCheckingBalanceInput,
+  WidgetMonthlyPaymentInput,
+  WidgetRecurringItemInput,
+  WidgetVariableExpenseInput,
+} from './widgetMetrics';
 
 export type Bindings = {
   DB: D1Database;
@@ -3813,6 +3836,1199 @@ app.delete('/projects/:id/tranches/:trancheId', async (c) => {
     .run();
 
   return c.json({ success: true });
+});
+
+// ============================================================================
+// WIDGETS PARA IPHONE, ATAJOS DE APPLE Y AUTOMATIZACIÓN APPLE PAY
+// ============================================================================
+
+export interface WidgetTokenRow {
+  id: string;
+  user_id: string;
+  label: string;
+  token_hash: string;
+  token_hint: string;
+  scopes: string;
+  default_checking_account_id: string | null;
+  default_fixed_account_id: string | null;
+  privacy_mask: number;
+  last_used_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  created_at: string;
+  updated_at: string;
+  default_checking_account_name?: string | null;
+  default_fixed_account_name?: string | null;
+}
+
+interface WidgetAuthResult {
+  user: AuthUser;
+  authType: 'session' | 'widget_token';
+  widgetToken: WidgetTokenRow | null;
+}
+
+type WidgetScope = 'widgets:read' | 'expenses:write';
+
+const DEFAULT_WIDGET_SCOPES = 'widgets:read,expenses:write';
+
+let widgetTokensTableEnsured = false;
+
+async function ensureWidgetTokensTable(db: D1Database): Promise<void> {
+  if (widgetTokensTableEnsured) return;
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS widget_tokens (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        label TEXT NOT NULL DEFAULT 'iPhone Widgets',
+        token_hash TEXT NOT NULL UNIQUE,
+        token_hint TEXT NOT NULL,
+        scopes TEXT NOT NULL DEFAULT 'widgets:read,expenses:write',
+        default_checking_account_id TEXT,
+        default_fixed_account_id TEXT,
+        privacy_mask INTEGER NOT NULL DEFAULT 0,
+        last_used_at TEXT,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (default_checking_account_id) REFERENCES accounts(id) ON DELETE SET NULL,
+        FOREIGN KEY (default_fixed_account_id) REFERENCES accounts(id) ON DELETE SET NULL
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_widget_tokens_user_id ON widget_tokens(user_id)`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_widget_tokens_token_hash ON widget_tokens(token_hash)`
+    )
+    .run();
+
+  widgetTokensTableEnsured = true;
+}
+
+function serializeWidgetToken(row: WidgetTokenRow) {
+  return {
+    id: row.id,
+    label: row.label,
+    token_hint: row.token_hint,
+    scopes: row.scopes
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    default_checking_account_id: row.default_checking_account_id,
+    default_checking_account_name: row.default_checking_account_name ?? null,
+    default_fixed_account_id: row.default_fixed_account_id,
+    default_fixed_account_name: row.default_fixed_account_name ?? null,
+    privacy_mask: Boolean(row.privacy_mask),
+    last_used_at: row.last_used_at,
+    expires_at: row.expires_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+async function readJsonBodySafe<T>(c: Context<{ Bindings: Bindings }>): Promise<T | null> {
+  try {
+    return (await c.req.json<T>()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function getWidgetOrSessionAuth(
+  c: Context<{ Bindings: Bindings }>,
+  requiredScope: WidgetScope
+): Promise<WidgetAuthResult | null> {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return null;
+  }
+
+  const rawToken = authHeader.slice(7).trim();
+  if (!rawToken) return null;
+
+  await ensureWidgetTokensTable(c.env.DB);
+  const tokenHash = await hashToken(rawToken);
+
+  const widgetRow = await c.env.DB.prepare(
+    `SELECT wt.*, u.email AS user_email, u.name AS user_name, u.currency AS user_currency
+     FROM widget_tokens wt
+     JOIN users u ON u.id = wt.user_id
+     WHERE wt.token_hash = ? AND wt.revoked_at IS NULL`
+  )
+    .bind(tokenHash)
+    .first<
+      WidgetTokenRow & {
+        user_email: string;
+        user_name: string;
+        user_currency: string;
+      }
+    >();
+
+  if (widgetRow) {
+    if (new Date(widgetRow.expires_at) < new Date()) {
+      return null;
+    }
+
+    const grantedScopes = widgetRow.scopes
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!grantedScopes.includes(requiredScope)) {
+      return null;
+    }
+
+    const touchLastUsed = c.env.DB.prepare(
+      `UPDATE widget_tokens SET last_used_at = datetime('now') WHERE id = ?`
+    )
+      .bind(widgetRow.id)
+      .run();
+
+    try {
+      c.executionCtx.waitUntil(touchLastUsed);
+    } catch {
+      await touchLastUsed;
+    }
+
+    return {
+      user: {
+        id: widgetRow.user_id,
+        email: widgetRow.user_email,
+        name: widgetRow.user_name,
+        currency: widgetRow.user_currency,
+      },
+      authType: 'widget_token',
+      widgetToken: widgetRow,
+    };
+  }
+
+  // Fallback a sesión normal (para vista previa en vivo dentro de FinanzApp)
+  const sessionUser = await getAuthenticatedUser(c);
+  if (!sessionUser) return null;
+
+  return {
+    user: sessionUser,
+    authType: 'session',
+    widgetToken: null,
+  };
+}
+
+function resolveRequestedWidgetPeriod(
+  rawPeriod: string | undefined | null,
+  currentPeriod: string
+): string {
+  const trimmed = (rawPeriod || '').trim().toLowerCase();
+  if (!trimmed || trimmed === 'current' || trimmed === 'now') {
+    return currentPeriod;
+  }
+  if (trimmed === 'next') return shiftPeriod(currentPeriod, 1);
+  if (trimmed === 'prev' || trimmed === 'previous') return shiftPeriod(currentPeriod, -1);
+
+  const offsetMatch = trimmed.match(/^(?:offset:)?([+-]?\d{1,2})$/);
+  if (offsetMatch) {
+    const delta = Number.parseInt(offsetMatch[1], 10);
+    if (Number.isFinite(delta) && delta >= -24 && delta <= 24) {
+      return shiftPeriod(currentPeriod, delta);
+    }
+  }
+
+  const parsed = toYearMonth(trimmed);
+  return parsed || currentPeriod;
+}
+
+async function loadWidgetSnapshotData(db: D1Database, userId: string) {
+  await Promise.all([
+    ensureMonthlyCheckingBalancesTable(db),
+    ensureRecurringInstallmentColumns(db),
+  ]);
+
+  const [accountsRes, recurringRes, paymentsRes, variableRes, balancesRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, user_id, name, type, current_balance, credit_limit, billing_day, card_brand
+         FROM accounts
+         WHERE user_id = ?
+         ORDER BY created_at ASC`
+      )
+      .bind(userId)
+      .all<WidgetAccountInput>(),
+    db
+      .prepare(
+        `SELECT r.id, r.account_id, a.name AS account_name, r.title, r.amount, r.type, r.category,
+                r.start_date, r.end_date, r.installments_count, r.total_purchase_amount, r.is_active
+         FROM recurring_items r
+         JOIN accounts a ON a.id = r.account_id
+         WHERE r.user_id = ?
+         ORDER BY r.created_at ASC`
+      )
+      .bind(userId)
+      .all<WidgetRecurringItemInput>(),
+    db
+      .prepare(
+        `SELECT id, target_type, target_id, period, is_paid, paid_at
+         FROM monthly_payments
+         WHERE user_id = ?`
+      )
+      .bind(userId)
+      .all<WidgetMonthlyPaymentInput>(),
+    db
+      .prepare(
+        `SELECT v.id, v.account_id, a.name AS account_name, v.title, v.amount, v.category,
+                v.period, v.date, v.notes, v.created_at
+         FROM variable_expenses v
+         LEFT JOIN accounts a ON a.id = v.account_id
+         WHERE v.user_id = ?
+         ORDER BY v.date DESC, v.created_at DESC`
+      )
+      .bind(userId)
+      .all<WidgetVariableExpenseInput>(),
+    db
+      .prepare(
+        `SELECT account_id, period, initial_balance
+         FROM monthly_checking_balances
+         WHERE user_id = ?`
+      )
+      .bind(userId)
+      .all<WidgetMonthlyCheckingBalanceInput>(),
+  ]);
+
+  return {
+    accounts: accountsRes.results ?? [],
+    recurringItems: recurringRes.results ?? [],
+    payments: paymentsRes.results ?? [],
+    variableExpenses: variableRes.results ?? [],
+    monthlyCheckingBalances: balancesRes.results ?? [],
+  };
+}
+
+async function buildWidgetSummary(
+  db: D1Database,
+  auth: WidgetAuthResult,
+  rawPeriod?: string | null,
+  rawTz?: string | null
+) {
+  const timeCtx = resolveTimeContext(rawTz);
+  const period = resolveRequestedWidgetPeriod(rawPeriod, timeCtx.currentPeriod);
+  const snapshot = await loadWidgetSnapshotData(db, auth.user.id);
+
+  const wallet = computeWalletWidgetMetrics({
+    period,
+    timeCtx,
+    accounts: snapshot.accounts,
+    variableExpenses: snapshot.variableExpenses,
+    monthlyCheckingBalances: snapshot.monthlyCheckingBalances,
+    defaultCheckingAccountId: auth.widgetToken?.default_checking_account_id ?? null,
+  });
+
+  const fixed = computeFixedWidgetMetrics({
+    period,
+    timeCtx,
+    accounts: snapshot.accounts,
+    recurringItems: snapshot.recurringItems,
+    payments: snapshot.payments,
+    defaultFixedAccountId: auth.widgetToken?.default_fixed_account_id ?? null,
+  });
+
+  return {
+    period,
+    period_label: formatPeriodFull(period),
+    period_short: formatPeriodShort(period),
+    timezone: timeCtx.timeZone,
+    generated_at: new Date().toISOString(),
+    privacy_mask: Boolean(auth.widgetToken?.privacy_mask),
+    user: {
+      name: auth.user.name,
+      currency: auth.user.currency,
+    },
+    wallet,
+    fixed,
+    categories: {
+      variable: [...SHARED_VARIABLE_CATEGORIES],
+      fixed: [...FIXED_QUICK_CATEGORIES],
+    },
+  };
+}
+
+// ----------------------------------------------------------------------------
+// GESTIÓN DE WIDGET TOKENS (Solo sesión de usuario — Perfil en FinanzApp)
+// ----------------------------------------------------------------------------
+
+app.get('/widget-tokens', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureWidgetTokensTable(c.env.DB);
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT wt.*,
+            ac.name AS default_checking_account_name,
+            af.name AS default_fixed_account_name
+     FROM widget_tokens wt
+     LEFT JOIN accounts ac ON ac.id = wt.default_checking_account_id
+     LEFT JOIN accounts af ON af.id = wt.default_fixed_account_id
+     WHERE wt.user_id = ? AND wt.revoked_at IS NULL
+     ORDER BY wt.created_at DESC`
+  )
+    .bind(user.id)
+    .all<WidgetTokenRow>();
+
+  return c.json({
+    widget_tokens: (results ?? []).map(serializeWidgetToken),
+  });
+});
+
+app.post('/widget-tokens', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureWidgetTokensTable(c.env.DB);
+
+  const body = (await readJsonBodySafe<{
+    label?: string;
+    default_checking_account_id?: string | null;
+    default_fixed_account_id?: string | null;
+    privacy_mask?: boolean;
+    expires_in_days?: number;
+  }>(c)) ?? {};
+
+  const label = (body.label?.trim() || 'iPhone Widgets').slice(0, 80);
+  const privacyMask = body.privacy_mask ? 1 : 0;
+  const rawDays = Number(body.expires_in_days ?? 365);
+  const expiresInDays = Number.isFinite(rawDays)
+    ? Math.min(730, Math.max(7, Math.round(rawDays)))
+    : 365;
+
+  let defaultCheckingId: string | null = null;
+  if (body.default_checking_account_id?.trim()) {
+    const acc = await c.env.DB.prepare(
+      `SELECT id FROM accounts WHERE id = ? AND user_id = ? AND type = 'checking'`
+    )
+      .bind(body.default_checking_account_id.trim(), user.id)
+      .first<{ id: string }>();
+    if (!acc) {
+      return c.json(
+        { error: 'La cuenta corriente por defecto seleccionada no existe o no es tipo checking' },
+        400
+      );
+    }
+    defaultCheckingId = acc.id;
+  }
+
+  let defaultFixedId: string | null = null;
+  if (body.default_fixed_account_id?.trim()) {
+    const acc = await c.env.DB.prepare(
+      `SELECT id FROM accounts WHERE id = ? AND user_id = ?`
+    )
+      .bind(body.default_fixed_account_id.trim(), user.id)
+      .first<{ id: string }>();
+    if (!acc) {
+      return c.json(
+        { error: 'La cuenta para gastos fijos por defecto no existe' },
+        400
+      );
+    }
+    defaultFixedId = acc.id;
+  }
+
+  const id = crypto.randomUUID();
+  const rawToken = `fz_wgt_${generateSessionToken()}`;
+  const tokenHash = await hashToken(rawToken);
+  const tokenHint = `fz_wgt_...${rawToken.slice(-6)}`;
+  const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
+
+  await c.env.DB.prepare(
+    `INSERT INTO widget_tokens (
+      id, user_id, label, token_hash, token_hint, scopes,
+      default_checking_account_id, default_fixed_account_id, privacy_mask, expires_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      id,
+      user.id,
+      label,
+      tokenHash,
+      tokenHint,
+      DEFAULT_WIDGET_SCOPES,
+      defaultCheckingId,
+      defaultFixedId,
+      privacyMask,
+      expiresAt
+    )
+    .run();
+
+  const created = await c.env.DB.prepare(
+    `SELECT wt.*,
+            ac.name AS default_checking_account_name,
+            af.name AS default_fixed_account_name
+     FROM widget_tokens wt
+     LEFT JOIN accounts ac ON ac.id = wt.default_checking_account_id
+     LEFT JOIN accounts af ON af.id = wt.default_fixed_account_id
+     WHERE wt.id = ?`
+  )
+    .bind(id)
+    .first<WidgetTokenRow>();
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_token_created',
+      user_id: user.id,
+      token_id: id,
+      expires_in_days: expiresInDays,
+    })
+  );
+
+  return c.json(
+    {
+      token: rawToken,
+      widget_token: created ? serializeWidgetToken(created) : null,
+    },
+    201
+  );
+});
+
+app.put('/widget-tokens/:id', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureWidgetTokensTable(c.env.DB);
+  const id = c.req.param('id');
+
+  const existing = await c.env.DB.prepare(
+    `SELECT * FROM widget_tokens WHERE id = ? AND user_id = ? AND revoked_at IS NULL`
+  )
+    .bind(id, user.id)
+    .first<WidgetTokenRow>();
+
+  if (!existing) {
+    return c.json({ error: 'Token de widget no encontrado' }, 404);
+  }
+
+  const body = (await readJsonBodySafe<{
+    label?: string;
+    default_checking_account_id?: string | null;
+    default_fixed_account_id?: string | null;
+    privacy_mask?: boolean;
+  }>(c)) ?? {};
+
+  const nextLabel =
+    body.label !== undefined ? (body.label.trim() || existing.label).slice(0, 80) : existing.label;
+
+  let nextCheckingId = existing.default_checking_account_id;
+  if (body.default_checking_account_id !== undefined) {
+    if (!body.default_checking_account_id) {
+      nextCheckingId = null;
+    } else {
+      const acc = await c.env.DB.prepare(
+        `SELECT id FROM accounts WHERE id = ? AND user_id = ? AND type = 'checking'`
+      )
+        .bind(body.default_checking_account_id.trim(), user.id)
+        .first<{ id: string }>();
+      if (!acc) {
+        return c.json({ error: 'Cuenta corriente inválida' }, 400);
+      }
+      nextCheckingId = acc.id;
+    }
+  }
+
+  let nextFixedId = existing.default_fixed_account_id;
+  if (body.default_fixed_account_id !== undefined) {
+    if (!body.default_fixed_account_id) {
+      nextFixedId = null;
+    } else {
+      const acc = await c.env.DB.prepare(
+        `SELECT id FROM accounts WHERE id = ? AND user_id = ?`
+      )
+        .bind(body.default_fixed_account_id.trim(), user.id)
+        .first<{ id: string }>();
+      if (!acc) {
+        return c.json({ error: 'Cuenta para gastos fijos inválida' }, 400);
+      }
+      nextFixedId = acc.id;
+    }
+  }
+
+  const nextPrivacyMask =
+    body.privacy_mask !== undefined ? (body.privacy_mask ? 1 : 0) : existing.privacy_mask;
+
+  await c.env.DB.prepare(
+    `UPDATE widget_tokens
+     SET label = ?,
+         default_checking_account_id = ?,
+         default_fixed_account_id = ?,
+         privacy_mask = ?,
+         updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`
+  )
+    .bind(nextLabel, nextCheckingId, nextFixedId, nextPrivacyMask, id, user.id)
+    .run();
+
+  const updated = await c.env.DB.prepare(
+    `SELECT wt.*,
+            ac.name AS default_checking_account_name,
+            af.name AS default_fixed_account_name
+     FROM widget_tokens wt
+     LEFT JOIN accounts ac ON ac.id = wt.default_checking_account_id
+     LEFT JOIN accounts af ON af.id = wt.default_fixed_account_id
+     WHERE wt.id = ?`
+  )
+    .bind(id)
+    .first<WidgetTokenRow>();
+
+  return c.json({
+    widget_token: updated ? serializeWidgetToken(updated) : null,
+  });
+});
+
+app.delete('/widget-tokens/:id', async (c) => {
+  const user = await getAuthenticatedUser(c);
+  if (!user) {
+    return c.json({ error: 'No autorizado' }, 401);
+  }
+
+  await ensureWidgetTokensTable(c.env.DB);
+  const id = c.req.param('id');
+
+  const existing = await c.env.DB.prepare(
+    `SELECT id FROM widget_tokens WHERE id = ? AND user_id = ? AND revoked_at IS NULL`
+  )
+    .bind(id, user.id)
+    .first<{ id: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'Token de widget no encontrado' }, 404);
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE widget_tokens
+     SET revoked_at = datetime('now'), updated_at = datetime('now')
+     WHERE id = ? AND user_id = ?`
+  )
+    .bind(id, user.id)
+    .run();
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_token_revoked',
+      user_id: user.id,
+      token_id: id,
+    })
+  );
+
+  return c.json({ success: true });
+});
+
+// ----------------------------------------------------------------------------
+// ENDPOINTS RUNTIME DE WIDGETS Y ATAJOS (/widgets/*)
+// ----------------------------------------------------------------------------
+
+app.get('/widgets/summary', async (c) => {
+  const auth = await getWidgetOrSessionAuth(c, 'widgets:read');
+  if (!auth) {
+    return c.json({ error: 'No autorizado. Verifica tu Widget Token.' }, 401);
+  }
+
+  const periodParam = c.req.query('period');
+  const tzParam = c.req.query('tz');
+  const summary = await buildWidgetSummary(c.env.DB, auth, periodParam, tzParam);
+
+  return c.json(summary);
+});
+
+app.post('/widgets/variable-expenses', async (c) => {
+  const auth = await getWidgetOrSessionAuth(c, 'expenses:write');
+  if (!auth) {
+    return c.json({ error: 'No autorizado. Verifica tu Widget Token.' }, 401);
+  }
+
+  const body = await readJsonBodySafe<{
+    title?: string;
+    amount?: number | string;
+    category?: string;
+    account_id?: string | null;
+    account_name?: string | null;
+    period?: string;
+    date?: string;
+    notes?: string;
+    tz?: string;
+  }>(c);
+
+  if (!body) {
+    return c.json({ error: 'Cuerpo JSON inválido' }, 400);
+  }
+
+  const title = (body.title || '').trim().slice(0, 120);
+  const amount = parseClpAmount(body.amount);
+
+  if (!title || !amount) {
+    return c.json({ error: 'Título y monto CLP válido mayor a 0 son obligatorios' }, 400);
+  }
+
+  const timeCtx = resolveTimeContext(body.tz || c.req.query('tz'));
+  const rawDate = body.date?.trim();
+  const validDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const periodStr =
+    toYearMonth(body.period) || (validDate ? validDate.slice(0, 7) : timeCtx.currentPeriod);
+  const dateStr = validDate || getDefaultDateForPeriod(periodStr, timeCtx);
+
+  const { results: userAccounts } = await c.env.DB.prepare(
+    `SELECT id, user_id, name, type, current_balance, credit_limit, billing_day, card_brand
+     FROM accounts
+     WHERE user_id = ?
+     ORDER BY created_at ASC`
+  )
+    .bind(auth.user.id)
+    .all<WidgetAccountInput>();
+
+  const matchedAccount = resolveAccountForWidget(userAccounts ?? [], {
+    allowedTypes: ['checking'],
+    explicitAccountId: body.account_id,
+    accountNameHint: body.account_name,
+    defaultAccountId: auth.widgetToken?.default_checking_account_id ?? null,
+  });
+
+  const categoryStr =
+    normalizeVariableCategory(body.category) || inferCategoryFromMerchant(title);
+  const notesStr = body.notes?.trim() ? body.notes.trim().slice(0, 300) : null;
+  const id = crypto.randomUUID();
+
+  // Invariante contable de WalletSection: nunca descontar accounts.current_balance directamente
+  await c.env.DB.prepare(
+    `INSERT INTO variable_expenses (id, user_id, account_id, title, amount, category, period, date, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      id,
+      auth.user.id,
+      matchedAccount?.id ?? null,
+      title,
+      amount,
+      categoryStr,
+      periodStr,
+      dateStr,
+      notesStr
+    )
+    .run();
+
+  const created = await c.env.DB.prepare(
+    `SELECT v.*, a.name AS account_name
+     FROM variable_expenses v
+     LEFT JOIN accounts a ON a.id = v.account_id
+     WHERE v.id = ?`
+  )
+    .bind(id)
+    .first<VariableExpenseRow>();
+
+  const refreshed = await buildWidgetSummary(c.env.DB, auth, periodStr, timeCtx.timeZone);
+  const masked = refreshed.privacy_mask;
+
+  const notificationTitle = 'FinanzApp · Gasto registrado';
+  const notificationBody = masked
+    ? `${title} registrado · Consumo del mes: ${refreshed.wallet.spent_ratio}%`
+    : `${title} (-${formatClp(amount)}) · Saldo: ${formatClp(
+        refreshed.wallet.available_balance
+      )} (${formatClp(refreshed.wallet.daily_safe_to_spend)}/día)`;
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_variable_expense_created',
+      user_id: auth.user.id,
+      auth_type: auth.authType,
+      category: categoryStr,
+      period: periodStr,
+    })
+  );
+
+  return c.json(
+    {
+      expense: created,
+      detected_category: categoryStr,
+      wallet: refreshed.wallet,
+      notification_title: notificationTitle,
+      notification_body: notificationBody,
+    },
+    201
+  );
+});
+
+app.post('/widgets/apple-pay', async (c) => {
+  const auth = await getWidgetOrSessionAuth(c, 'expenses:write');
+  if (!auth) {
+    return c.json({ error: 'No autorizado. Verifica tu Widget Token.' }, 401);
+  }
+
+  const body = await readJsonBodySafe<{
+    amount?: number | string;
+    merchant?: string;
+    name?: string;
+    title?: string;
+    card_name?: string;
+    card?: string;
+    category?: string;
+    account_id?: string | null;
+    notes?: string;
+    date?: string;
+    period?: string;
+    tz?: string;
+  }>(c);
+
+  if (!body) {
+    return c.json({ error: 'Cuerpo JSON inválido' }, 400);
+  }
+
+  const amount = parseClpAmount(body.amount, { allowNegativeSign: true });
+  if (!amount) {
+    return c.json({ error: 'Monto de transacción Apple Pay inválido o igual a 0' }, 400);
+  }
+
+  const rawMerchant = (body.merchant || body.name || body.title || '').trim();
+  const title = (rawMerchant || 'Compra Apple Pay').slice(0, 120);
+  const cardHint = (body.card_name || body.card || '').trim();
+  const timeCtx = resolveTimeContext(body.tz || c.req.query('tz'));
+
+  const rawDate = body.date?.trim();
+  const validDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const periodStr =
+    toYearMonth(body.period) || (validDate ? validDate.slice(0, 7) : timeCtx.currentPeriod);
+  const dateStr = validDate || getDefaultDateForPeriod(periodStr, timeCtx);
+
+  // Guardia anti-duplicados (60 segundos): evita registros dobles si iOS reintenta la automatización
+  const recentDuplicate = await c.env.DB.prepare(
+    `SELECT v.*, a.name AS account_name
+     FROM variable_expenses v
+     LEFT JOIN accounts a ON a.id = v.account_id
+     WHERE v.user_id = ?
+       AND v.amount = ?
+       AND LOWER(v.title) = LOWER(?)
+       AND v.date = ?
+       AND v.created_at >= datetime('now', '-60 seconds')
+     ORDER BY v.created_at DESC
+     LIMIT 1`
+  )
+    .bind(auth.user.id, amount, title, dateStr)
+    .first<VariableExpenseRow>();
+
+  if (recentDuplicate) {
+    const refreshed = await buildWidgetSummary(c.env.DB, auth, periodStr, timeCtx.timeZone);
+    return c.json(
+      {
+        duplicate: true,
+        expense: recentDuplicate,
+        detected_category: recentDuplicate.category,
+        matched_account_name: recentDuplicate.account_name ?? null,
+        wallet: refreshed.wallet,
+        notification_title: 'FinanzApp · Transacción ya registrada',
+        notification_body: refreshed.privacy_mask
+          ? `${title} ya estaba registrado · Consumo: ${refreshed.wallet.spent_ratio}%`
+          : `${title} (-${formatClp(amount)}) ya registrado · Saldo: ${formatClp(
+              refreshed.wallet.available_balance
+            )}`,
+      },
+      200
+    );
+  }
+
+  const { results: userAccounts } = await c.env.DB.prepare(
+    `SELECT id, user_id, name, type, current_balance, credit_limit, billing_day, card_brand
+     FROM accounts
+     WHERE user_id = ?
+     ORDER BY created_at ASC`
+  )
+    .bind(auth.user.id)
+    .all<WidgetAccountInput>();
+
+  const matchedAccount = resolveAccountForWidget(userAccounts ?? [], {
+    allowedTypes: ['checking'],
+    explicitAccountId: body.account_id,
+    accountNameHint: cardHint,
+    defaultAccountId: auth.widgetToken?.default_checking_account_id ?? null,
+  });
+
+  const detectedCategory = inferCategoryFromMerchant(title, body.category);
+  const autoNotes = body.notes?.trim()
+    ? body.notes.trim().slice(0, 300)
+    : cardHint
+    ? `Apple Pay · ${cardHint}`.slice(0, 300)
+    : 'Apple Pay';
+
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO variable_expenses (id, user_id, account_id, title, amount, category, period, date, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      id,
+      auth.user.id,
+      matchedAccount?.id ?? null,
+      title,
+      amount,
+      detectedCategory,
+      periodStr,
+      dateStr,
+      autoNotes
+    )
+    .run();
+
+  const created = await c.env.DB.prepare(
+    `SELECT v.*, a.name AS account_name
+     FROM variable_expenses v
+     LEFT JOIN accounts a ON a.id = v.account_id
+     WHERE v.id = ?`
+  )
+    .bind(id)
+    .first<VariableExpenseRow>();
+
+  const refreshed = await buildWidgetSummary(c.env.DB, auth, periodStr, timeCtx.timeZone);
+  const masked = refreshed.privacy_mask;
+
+  const notificationTitle = 'FinanzApp · Apple Pay registrado';
+  const notificationBody = masked
+    ? `${title} registrado (${detectedCategory}) · Consumo: ${refreshed.wallet.spent_ratio}%`
+    : `${title} (-${formatClp(amount)}) · Te quedan ${formatClp(
+        refreshed.wallet.available_balance
+      )} (${formatClp(refreshed.wallet.daily_safe_to_spend)}/día)`;
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_apple_pay_logged',
+      user_id: auth.user.id,
+      category: detectedCategory,
+      matched_account: matchedAccount?.id ?? null,
+      period: periodStr,
+    })
+  );
+
+  return c.json(
+    {
+      duplicate: false,
+      expense: created,
+      detected_category: detectedCategory,
+      matched_account_name: matchedAccount?.name ?? null,
+      wallet: refreshed.wallet,
+      notification_title: notificationTitle,
+      notification_body: notificationBody,
+    },
+    201
+  );
+});
+
+app.post('/widgets/fixed-expenses', async (c) => {
+  const auth = await getWidgetOrSessionAuth(c, 'expenses:write');
+  if (!auth) {
+    return c.json({ error: 'No autorizado. Verifica tu Widget Token.' }, 401);
+  }
+
+  await ensureRecurringInstallmentColumns(c.env.DB);
+
+  const body = await readJsonBodySafe<{
+    title?: string;
+    amount?: number | string;
+    category?: string;
+    type?: RecurringItemType;
+    account_id?: string | null;
+    account_name?: string | null;
+    start_date?: string;
+    end_date?: string | null;
+    months_count?: number | string | null;
+    installments_count?: number | string | null;
+    tz?: string;
+  }>(c);
+
+  if (!body) {
+    return c.json({ error: 'Cuerpo JSON inválido' }, 400);
+  }
+
+  const title = (body.title || '').trim().slice(0, 120);
+  const amount = parseClpAmount(body.amount);
+  const itemType: RecurringItemType = body.type === 'income' ? 'income' : 'expense';
+
+  if (!title || !amount) {
+    return c.json({ error: 'Título y monto mensual CLP mayor a 0 son obligatorios' }, 400);
+  }
+
+  const { results: userAccounts } = await c.env.DB.prepare(
+    `SELECT id, user_id, name, type, current_balance, credit_limit, billing_day, card_brand
+     FROM accounts
+     WHERE user_id = ?
+     ORDER BY created_at ASC`
+  )
+    .bind(auth.user.id)
+    .all<WidgetAccountInput>();
+
+  const accountsList = userAccounts ?? [];
+  if (accountsList.length === 0) {
+    return c.json(
+      { error: 'Primero crea al menos una cuenta o tarjeta en FinanzApp antes de agregar un gasto fijo.' },
+      400
+    );
+  }
+
+  const matchedAccount =
+    resolveAccountForWidget(accountsList, {
+      explicitAccountId: body.account_id,
+      accountNameHint: body.account_name,
+      defaultAccountId: auth.widgetToken?.default_fixed_account_id ?? null,
+    }) || accountsList[0];
+
+  const timeCtx = resolveTimeContext(body.tz || c.req.query('tz'));
+  const startDate = toYearMonth(body.start_date) || timeCtx.currentPeriod;
+
+  const parsedMonthsRaw = body.months_count ?? body.installments_count;
+  const parsedMonths =
+    parsedMonthsRaw !== undefined && parsedMonthsRaw !== null && String(parsedMonthsRaw).trim() !== ''
+      ? Math.round(Number(String(parsedMonthsRaw).replace(/[^\d]/g, '')))
+      : null;
+  const validMonths =
+    parsedMonths !== null && Number.isFinite(parsedMonths) && parsedMonths >= 1 && parsedMonths <= 120
+      ? parsedMonths
+      : null;
+
+  let endDate = toYearMonth(body.end_date);
+  if (!endDate && validMonths) {
+    endDate = shiftPeriod(startDate, validMonths - 1);
+  }
+
+  const isCreditCard = matchedAccount.type === 'credit_card';
+  const explicitInstallments =
+    isCreditCard && validMonths !== null ? validMonths : null;
+  const totalPurchaseAmount =
+    explicitInstallments !== null ? amount * explicitInstallments : null;
+
+  const categoryStr = itemType === 'income' ? 'sueldo' : normalizeFixedCategory(body.category);
+  const itemId = crypto.randomUUID();
+
+  await c.env.DB.prepare(
+    `INSERT INTO recurring_items (
+      id, user_id, account_id, title, amount, type, category, start_date, end_date,
+      installments_count, total_purchase_amount, is_active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  )
+    .bind(
+      itemId,
+      auth.user.id,
+      matchedAccount.id,
+      title,
+      amount,
+      itemType,
+      categoryStr,
+      startDate,
+      endDate,
+      explicitInstallments,
+      totalPurchaseAmount
+    )
+    .run();
+
+  const created = await c.env.DB.prepare(`SELECT * FROM recurring_items WHERE id = ?`)
+    .bind(itemId)
+    .first<RecurringItemRow>();
+
+  const refreshed = await buildWidgetSummary(c.env.DB, auth, startDate, timeCtx.timeZone);
+  const masked = refreshed.privacy_mask;
+
+  const notificationTitle =
+    itemType === 'income'
+      ? 'FinanzApp · Ingreso fijo agregado'
+      : 'FinanzApp · Gasto fijo agregado';
+  const notificationBody = masked
+    ? `${title} agregado · ${refreshed.fixed.period_short}: ${refreshed.fixed.paid_count}/${refreshed.fixed.total_count} pagados`
+    : `${title} (${formatClp(amount)}/mes) · ${refreshed.fixed.period_short}: ${
+        refreshed.fixed.paid_count
+      }/${refreshed.fixed.total_count} pagados · Pendiente ${formatClp(
+        refreshed.fixed.pending_amount
+      )}`;
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_fixed_expense_created',
+      user_id: auth.user.id,
+      auth_type: auth.authType,
+      type: itemType,
+      category: categoryStr,
+      period: startDate,
+    })
+  );
+
+  return c.json(
+    {
+      recurring_item: created
+        ? {
+            ...created,
+            account_name: matchedAccount.name,
+            is_active: Boolean(created.is_active),
+            sub_items: [],
+          }
+        : null,
+      fixed: refreshed.fixed,
+      notification_title: notificationTitle,
+      notification_body: notificationBody,
+    },
+    201
+  );
+});
+
+app.post('/widgets/toggle-payment', async (c) => {
+  const auth = await getWidgetOrSessionAuth(c, 'expenses:write');
+  if (!auth) {
+    return c.json({ error: 'No autorizado. Verifica tu Widget Token.' }, 401);
+  }
+
+  const body = await readJsonBodySafe<{
+    target_type?: 'recurring_item' | 'credit_card';
+    target_id?: string;
+    title?: string;
+    period?: string;
+    is_paid?: boolean;
+    tz?: string;
+  }>(c);
+
+  if (!body) {
+    return c.json({ error: 'Cuerpo JSON inválido' }, 400);
+  }
+
+  const timeCtx = resolveTimeContext(body.tz || c.req.query('tz'));
+  const period = resolveRequestedWidgetPeriod(body.period, timeCtx.currentPeriod);
+
+  let targetType: 'recurring_item' | 'credit_card' | null =
+    body.target_type === 'recurring_item' || body.target_type === 'credit_card'
+      ? body.target_type
+      : null;
+  let targetId = body.target_id?.trim() || '';
+  let resolvedTitle = '';
+
+  if (targetType && targetId) {
+    // Verificar pertenencia del recurso al usuario autenticado
+    if (targetType === 'recurring_item') {
+      const item = await c.env.DB.prepare(
+        `SELECT id, title FROM recurring_items WHERE id = ? AND user_id = ?`
+      )
+        .bind(targetId, auth.user.id)
+        .first<{ id: string; title: string }>();
+      if (!item) {
+        return c.json({ error: 'Compromiso fijo no encontrado' }, 404);
+      }
+      resolvedTitle = item.title;
+    } else {
+      const card = await c.env.DB.prepare(
+        `SELECT id, name FROM accounts WHERE id = ? AND user_id = ? AND type = 'credit_card'`
+      )
+        .bind(targetId, auth.user.id)
+        .first<{ id: string; name: string }>();
+      if (!card) {
+        return c.json({ error: 'Tarjeta de crédito no encontrada' }, 404);
+      }
+      resolvedTitle = `Tarjeta ${card.name}`;
+    }
+  } else if (body.title?.trim()) {
+    // Permitir elegir un ítem por título desde un menú de Apple Shortcuts
+    const preSummary = await buildWidgetSummary(c.env.DB, auth, period, timeCtx.timeZone);
+    const queryLower = body.title.trim().toLowerCase();
+    const matched =
+      preSummary.fixed.checklist_items.find((it) => it.title.toLowerCase() === queryLower) ||
+      preSummary.fixed.checklist_items.find((it) => it.title.toLowerCase().includes(queryLower));
+    if (!matched) {
+      return c.json({ error: `No se encontró ningún compromiso "${body.title.trim()}" en ${period}` }, 404);
+    }
+    targetType = matched.target_type;
+    targetId = matched.target_id;
+    resolvedTitle = matched.title;
+  } else {
+    return c.json(
+      { error: 'Debes indicar target_type y target_id, o bien title del compromiso' },
+      400
+    );
+  }
+
+  const existing = await c.env.DB.prepare(
+    `SELECT * FROM monthly_payments
+     WHERE user_id = ? AND target_type = ? AND target_id = ? AND period = ?`
+  )
+    .bind(auth.user.id, targetType, targetId, period)
+    .first<MonthlyPaymentRow>();
+
+  let paymentResult: (Omit<MonthlyPaymentRow, 'is_paid'> & { is_paid: boolean }) | null = null;
+  let nextPaidBool = true;
+
+  if (existing) {
+    const nextPaid =
+      body.is_paid !== undefined ? (body.is_paid ? 1 : 0) : existing.is_paid ? 0 : 1;
+    nextPaidBool = Boolean(nextPaid);
+    await c.env.DB.prepare(
+      `UPDATE monthly_payments
+       SET is_paid = ?, paid_at = datetime('now')
+       WHERE id = ?`
+    )
+      .bind(nextPaid, existing.id)
+      .run();
+
+    paymentResult = {
+      ...existing,
+      is_paid: nextPaidBool,
+    };
+  } else {
+    const id = crypto.randomUUID();
+    const nextPaid = body.is_paid !== undefined ? (body.is_paid ? 1 : 0) : 1;
+    nextPaidBool = Boolean(nextPaid);
+    await c.env.DB.prepare(
+      `INSERT INTO monthly_payments (id, user_id, target_type, target_id, period, is_paid)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+      .bind(id, auth.user.id, targetType, targetId, period, nextPaid)
+      .run();
+
+    const created = await c.env.DB.prepare('SELECT * FROM monthly_payments WHERE id = ?')
+      .bind(id)
+      .first<MonthlyPaymentRow>();
+
+    paymentResult = created
+      ? {
+          ...created,
+          is_paid: Boolean(created.is_paid),
+        }
+      : null;
+  }
+
+  const refreshed = await buildWidgetSummary(c.env.DB, auth, period, timeCtx.timeZone);
+  const statusLabel = nextPaidBool ? 'PAGADO' : 'PENDIENTE';
+  const notificationTitle = 'FinanzApp · Checklist actualizado';
+  const notificationBody = refreshed.privacy_mask
+    ? `${resolvedTitle} marcado ${statusLabel} · ${refreshed.fixed.paid_count}/${refreshed.fixed.total_count} (${refreshed.fixed.paid_percent}%)`
+    : `${resolvedTitle} marcado ${statusLabel} · ${refreshed.fixed.paid_count}/${
+        refreshed.fixed.total_count
+      } (${refreshed.fixed.paid_percent}%) · Pendiente ${formatClp(
+        refreshed.fixed.pending_amount
+      )}`;
+
+  console.log(
+    JSON.stringify({
+      event: 'widget_payment_toggled',
+      user_id: auth.user.id,
+      target_type: targetType,
+      is_paid: nextPaidBool,
+      period,
+    })
+  );
+
+  return c.json({
+    payment: paymentResult,
+    item_title: resolvedTitle,
+    fixed: refreshed.fixed,
+    notification_title: notificationTitle,
+    notification_body: notificationBody,
+  });
 });
 
 export default app;
