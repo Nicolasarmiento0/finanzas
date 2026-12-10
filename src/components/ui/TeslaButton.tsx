@@ -1,9 +1,11 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleProp,
   Text,
+  View,
   ViewStyle,
 } from 'react-native';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -13,6 +15,8 @@ interface TeslaButtonProps {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'accent' | 'ghost';
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -22,6 +26,8 @@ export function TeslaButton({
   title,
   onPress,
   variant = 'primary',
+  leftIcon,
+  rightIcon,
   loading = false,
   disabled = false,
   style,
@@ -60,9 +66,14 @@ export function TeslaButton({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
       style={({ pressed }) => [
         styles.base,
         variantStyle,
+        Platform.OS === 'web'
+          ? ({ cursor: disabled || loading ? 'not-allowed' : 'pointer' } as ViewStyle)
+          : null,
         (disabled || loading) && styles.disabled,
         pressed && !disabled && !loading && styles.pressed,
         style,
@@ -71,7 +82,17 @@ export function TeslaButton({
       {loading ? (
         <ActivityIndicator color={spinnerColor} />
       ) : (
-        <Text style={[styles.text, textStyle]}>{title}</Text>
+        <View style={styles.contentRow}>
+          {leftIcon ? <View style={styles.iconWrap}>{leftIcon}</View> : null}
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.text, textStyle]}
+          >
+            {title}
+          </Text>
+          {rightIcon ? <View style={styles.iconWrap}>{rightIcon}</View> : null}
+        </View>
       )}
     </Pressable>
   );
@@ -80,10 +101,26 @@ export function TeslaButton({
 const createStyles = (theme: AppTheme) => ({
   base: {
     height: 54,
+    minWidth: 0,
+    maxWidth: '100%' as const,
+    overflow: 'hidden' as const,
     borderRadius: theme.radius.pill,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    paddingHorizontal: theme.spacing.xl,
+    paddingHorizontal: Platform.OS === 'web' ? theme.spacing.lg : theme.spacing.xl,
+  },
+  contentRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
+    gap: 8,
+  },
+  iconWrap: {
+    flexShrink: 0,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   primary: {
     backgroundColor: theme.colors.voltBg,
@@ -107,6 +144,8 @@ const createStyles = (theme: AppTheme) => ({
     opacity: 0.5,
   },
   text: {
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 15,
     ...theme.typography.bodySemiBold,
   },

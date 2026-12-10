@@ -1283,6 +1283,7 @@ const createStyles = (theme: AppTheme) => ({
   safeToSpendIconWrap: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
+    flexShrink: 0,
     borderRadius: theme.icons.badgeRadius,
     backgroundColor: theme.colors.accentSoft,
     alignItems: 'center' as const,
@@ -1290,6 +1291,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   safeToSpendTitleCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   safeToSpendBadgeRow: {
@@ -1352,7 +1354,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   safeToSpendNumberCol: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: 2,
   },
   safeToSpendAmount: {
@@ -1411,12 +1414,14 @@ const createStyles = (theme: AppTheme) => ({
   },
   sectionHeaderTextCol: {
     flex: 1,
-    minWidth: 240,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: 3,
   },
   sectionHeaderActions: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    flexShrink: 0,
     gap: theme.spacing.sm,
   },
   collapsedAccordionBar: {
@@ -1433,6 +1438,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   collapsedAccordionInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   collapsedAccordionTitle: {
@@ -1500,7 +1506,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   accountCard: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
     borderRadius: theme.radius.md,
@@ -1526,6 +1533,7 @@ const createStyles = (theme: AppTheme) => ({
   accountCardIconWrap: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
+    flexShrink: 0,
     borderRadius: theme.icons.badgeRadius,
     backgroundColor: theme.colors.pillBg,
     alignItems: 'center' as const,
@@ -1537,6 +1545,7 @@ const createStyles = (theme: AppTheme) => ({
     ...theme.typography.bodyBold,
     lineHeight: 18,
     flex: 1,
+    minWidth: 0,
   },
   accountCardBalance: {
     color: theme.colors.textPrimary,
@@ -1596,9 +1605,11 @@ const createStyles = (theme: AppTheme) => ({
   },
   formCol: {
     flex: 1,
+    minWidth: 0,
   },
   inlineFormActions: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     justifyContent: 'flex-end' as const,
     gap: 10,
     marginTop: theme.spacing.xs,
@@ -1665,6 +1676,7 @@ const createStyles = (theme: AppTheme) => ({
   checkboxBox: {
     width: 20,
     height: 20,
+    flexShrink: 0,
     borderRadius: 6,
     borderWidth: 1.5,
     borderColor: theme.colors.glassBorderStrong,
@@ -1729,15 +1741,18 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   expenseCategoryDot: {
     width: 8,
     height: 8,
+    flexShrink: 0,
     borderRadius: 999,
   },
   expenseInfoCol: {
     gap: 3,
     flex: 1,
+    minWidth: 0,
   },
   expenseTitle: {
     color: theme.colors.textPrimary,
@@ -1772,6 +1787,7 @@ const createStyles = (theme: AppTheme) => ({
   expenseRowRight: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    flexShrink: 0,
     gap: theme.spacing.sm,
   },
   expenseAmountText: {
@@ -1814,11 +1830,13 @@ const createStyles = (theme: AppTheme) => ({
   },
   inlineEditActions: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     justifyContent: 'flex-end' as const,
     gap: 10,
     marginTop: theme.spacing.sm,
   },
   inlineEditBtn: {
+    flex: 1,
     minWidth: 120,
     height: 44,
   },
@@ -1831,6 +1849,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   bentoLeftWidget: {
     flex: 1,
+    minWidth: 0,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
@@ -1844,6 +1863,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   bentoRightWidget: {
     flex: 1,
+    minWidth: 0,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,

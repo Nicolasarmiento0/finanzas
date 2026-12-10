@@ -1919,7 +1919,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   headerTextCol: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
   },
   sectionTitle: {
     color: theme.colors.textPrimary,
@@ -2037,7 +2038,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   activeAccountInfo: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
     gap: 3,
   },
   activeAccountEyebrow: {
@@ -2597,6 +2599,7 @@ const createStyles = (theme: AppTheme) => ({
   acceleratedBenefitItem: {
     flex: 1,
     minWidth: 120,
+    maxWidth: '100%' as const,
     padding: theme.spacing.md,
     borderRadius: theme.radius.md,
     borderWidth: 1,
@@ -2640,7 +2643,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   summaryCard: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 160,
+    maxWidth: '100%' as const,
   },
   summaryCardInterest: {
     borderColor: theme.colors.successBorder,
@@ -2722,7 +2726,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   chartTitleCol: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
   },
   chartTitle: {
     color: theme.colors.textPrimary,
@@ -2875,7 +2880,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   expiringHeaderLeft: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 160,
+    maxWidth: '100%' as const,
   },
   expiringTotalBadge: {
     paddingHorizontal: theme.spacing.md,
@@ -2932,7 +2938,8 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: theme.spacing.sm,
     flex: 1,
-    minWidth: 160,
+    minWidth: 140,
+    maxWidth: '100%' as const,
   },
   expiringMonthTitle: {
     color: theme.colors.textPrimary,
@@ -2960,7 +2967,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   expiringLeft: {
     flex: 1,
-    minWidth: 150,
+    minWidth: 132,
+    maxWidth: '100%' as const,
   },
   expiringItemName: {
     color: theme.colors.textPrimary,

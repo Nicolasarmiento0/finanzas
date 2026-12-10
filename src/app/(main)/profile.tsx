@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  TextStyle,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Check,
@@ -547,6 +554,7 @@ const createStyles = (theme: AppTheme) => ({
   sectionIconBox: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
+    flexShrink: 0,
     borderRadius: theme.icons.badgeRadius,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -560,6 +568,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   sectionTitleCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   sectionTitle: {
@@ -577,6 +586,7 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 5,
+    flexShrink: 0,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: theme.radius.pill,
@@ -600,6 +610,7 @@ const createStyles = (theme: AppTheme) => ({
   formCol: {
     flex: 1,
     width: '100%' as const,
+    minWidth: 0,
   },
   passwordFieldsStack: {
     width: '100%' as const,
@@ -641,6 +652,7 @@ const createStyles = (theme: AppTheme) => ({
     width: '100%' as const,
     marginTop: theme.spacing.base,
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     justifyContent: 'flex-end' as const,
   },
   logoutRow: {
@@ -653,7 +665,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   logoutTextCol: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: 6,
   },
   logoutTitleRow: {
@@ -678,7 +691,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   userIdBox: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: 4,
   },
   userIdLabel: {
@@ -688,13 +702,18 @@ const createStyles = (theme: AppTheme) => ({
   userIdValue: {
     color: theme.colors.textPrimary,
     fontSize: 13,
+    flexShrink: 1,
     ...theme.typography.bodySemiBold,
     ...theme.typography.tabular,
+    ...(Platform.OS === 'web'
+      ? ({ overflowWrap: 'anywhere' } as unknown as TextStyle)
+      : {}),
   },
   copyIdBtn: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
+    flexShrink: 0,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: theme.radius.pill,

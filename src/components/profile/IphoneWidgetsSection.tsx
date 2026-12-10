@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  TextStyle,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Check,
@@ -476,7 +483,7 @@ export function IphoneWidgetsSection() {
                   </View>
 
                   <View style={styles.widgetFixedKpiRow}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.widgetSubEyebrow}>Pendiente checklist</Text>
                       <Text
                         style={styles.widgetKpi}
@@ -825,7 +832,7 @@ export function IphoneWidgetsSection() {
                   <Check size={11} color={theme.colors.accentText} strokeWidth={3} />
                 ) : null}
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.privacyToggleTitle}>
                   Activar Modo Privacidad en Widgets y notificaciones
                 </Text>
@@ -872,7 +879,7 @@ export function IphoneWidgetsSection() {
                   return (
                     <View key={tok.id} style={styles.tokenItemCard}>
                       <View style={styles.tokenItemTop}>
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                           <Text style={styles.tokenItemLabel}>{tok.label}</Text>
                           <Text style={styles.tokenItemHint}>
                             {tok.token_hint} · Expira {formatShortDate(tok.expires_at)}
@@ -992,7 +999,7 @@ export function IphoneWidgetsSection() {
                   color={theme.colors.textSecondary}
                   strokeWidth={theme.icons.strokeWidth}
                 />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.endpointsTitle}>
                     Scripts Scriptable, Endpoints API y Apple Pay
                   </Text>
@@ -1099,9 +1106,14 @@ export function IphoneWidgetsSection() {
                   const isCopied = copiedKey === ep.key;
                   return (
                     <View key={ep.key} style={styles.endpointRow}>
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                         <Text style={styles.endpointLabel}>{ep.label}</Text>
-                        <Text selectable style={styles.endpointUrl} numberOfLines={1}>
+                        <Text
+                          selectable
+                          style={styles.endpointUrl}
+                          numberOfLines={1}
+                          ellipsizeMode="middle"
+                        >
                           {ep.value}
                         </Text>
                       </View>
@@ -1154,6 +1166,7 @@ const createStyles = (theme: AppTheme) => ({
   sectionIconBox: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
+    flexShrink: 0,
     borderRadius: theme.icons.badgeRadius,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -1167,6 +1180,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   sectionTitleCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   eyebrowRow: {
@@ -1192,6 +1206,7 @@ const createStyles = (theme: AppTheme) => ({
   refreshBtn: {
     width: 34,
     height: 34,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
@@ -1248,6 +1263,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   widgetCard: {
     flex: 1,
+    minWidth: 0,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
@@ -1266,16 +1282,19 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 5,
     flex: 1,
+    minWidth: 0,
   },
   widgetEyebrow: {
     color: theme.colors.textSecondary,
     ...theme.typography.eyebrow,
     flex: 1,
+    minWidth: 0,
   },
   widgetAddBtn: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 4,
+    flexShrink: 0,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: theme.radius.pill,
@@ -1314,6 +1333,7 @@ const createStyles = (theme: AppTheme) => ({
     gap: 8,
   },
   widgetBadgePill: {
+    flexShrink: 0,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: theme.radius.pill,
@@ -1358,6 +1378,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   widgetMiniCol: {
     flex: 1,
+    minWidth: 0,
     gap: 1,
   },
   widgetMiniLabel: {
@@ -1409,6 +1430,9 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 12,
     ...theme.typography.bodySemiBold,
     ...theme.typography.tabular,
+    ...(Platform.OS === 'web'
+      ? ({ overflowWrap: 'anywhere' } as unknown as TextStyle)
+      : {}),
   },
   newTokenActions: {
     flexDirection: 'row' as const,
@@ -1504,6 +1528,7 @@ const createStyles = (theme: AppTheme) => ({
   checkboxBox: {
     width: 18,
     height: 18,
+    flexShrink: 0,
     borderRadius: 5,
     borderWidth: 1.5,
     borderColor: theme.colors.glassBorderStrong,
@@ -1638,6 +1663,7 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   endpointsTitle: {
     color: theme.colors.textPrimary,
@@ -1687,6 +1713,7 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 4,
+    flexShrink: 0,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: theme.radius.pill,

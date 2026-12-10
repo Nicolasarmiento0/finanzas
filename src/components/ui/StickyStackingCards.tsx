@@ -253,7 +253,7 @@ export function StickyStackingCards<T extends string = string>({
         zIndex: 8,
         height: maskHeight,
         marginBottom: -maskHeight,
-        marginHorizontal: -6,
+        marginHorizontal: isDesktop ? -6 : 0,
         backgroundImage: `linear-gradient(to bottom, ${theme.colors.canvas} 74%, ${canvasFadeTransparent} 100%)`,
       } as ViewStyle)
     : {};
@@ -391,6 +391,7 @@ export function StickyStackingCards<T extends string = string>({
                     </View>
                     <Text
                       numberOfLines={1}
+                      ellipsizeMode="tail"
                       style={[
                         styles.backCardTitle,
                         !isDesktop && styles.backCardTitleMobile,
@@ -419,6 +420,7 @@ export function StickyStackingCards<T extends string = string>({
                       >
                         <Text
                           numberOfLines={1}
+                          ellipsizeMode="tail"
                           style={[styles.kpiBadgeText, { color: tone.text }]}
                         >
                           {section.kpiValue}
@@ -489,6 +491,7 @@ export function StickyStackingCards<T extends string = string>({
                 <View style={styles.activeTitleTopRow}>
                   <Text
                     numberOfLines={1}
+                    ellipsizeMode="tail"
                     style={[
                       styles.activeCardTitle,
                       !isDesktop && styles.activeCardTitleMobile,
@@ -504,7 +507,11 @@ export function StickyStackingCards<T extends string = string>({
                   />
                 </View>
                 {activeSection.subtitle ? (
-                  <Text numberOfLines={1} style={styles.activeCardSubtitle}>
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={styles.activeCardSubtitle}
+                  >
                     {activeSection.subtitle}
                   </Text>
                 ) : null}
@@ -525,6 +532,7 @@ export function StickyStackingCards<T extends string = string>({
                 >
                   <Text
                     numberOfLines={1}
+                    ellipsizeMode="tail"
                     style={[
                       styles.kpiBadgeText,
                       styles.kpiBadgeTextActive,
@@ -593,13 +601,16 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
+    flexWrap: 'wrap' as const,
     paddingHorizontal: 6,
     gap: 8,
+    minWidth: 0,
   },
   deckEyebrowLeft: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
+    flexShrink: 0,
   },
   deckEyebrowText: {
     color: theme.colors.textMuted,
@@ -608,6 +619,8 @@ const createStyles = (theme: AppTheme) => ({
   deckEyebrowHint: {
     color: theme.colors.textMuted,
     fontSize: 11,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.caption,
   },
   deckStack: {
@@ -693,6 +706,7 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 13.5,
     ...theme.typography.cardTitle,
     flexShrink: 1,
+    minWidth: 0,
   },
   backCardTitleMobile: {
     fontSize: 13,
@@ -714,7 +728,9 @@ const createStyles = (theme: AppTheme) => ({
     paddingVertical: 4,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
-    maxWidth: 150,
+    maxWidth: 140,
+    minWidth: 0,
+    overflow: 'hidden' as const,
   },
   kpiBadgeActive: {
     paddingHorizontal: 10,
@@ -722,6 +738,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   kpiBadgeText: {
     fontSize: 11,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
     ...theme.typography.tabular,
   },
@@ -808,6 +825,7 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 15.5,
     ...theme.typography.cardTitle,
     flexShrink: 1,
+    minWidth: 0,
   },
   activeCardTitleMobile: {
     fontSize: 14.5,

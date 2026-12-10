@@ -2199,9 +2199,11 @@ const createStyles = (theme: AppTheme) => ({
   },
   formFieldFlex2: {
     flex: 2,
+    minWidth: 0,
   },
   formFieldFlex1: {
     flex: 1,
+    minWidth: 0,
   },
   selectorGroup: {
     gap: 6,
@@ -2240,6 +2242,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   formFooterRow: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     justifyContent: 'flex-end' as const,
     gap: 10,
     marginTop: 4,
@@ -2296,7 +2299,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   cartMetricBox: {
     flex: 1,
-    minWidth: 135,
+    minWidth: 132,
+    maxWidth: '100%' as const,
     padding: 12,
     borderRadius: theme.radius.md,
     borderWidth: 1,
@@ -2492,7 +2496,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   cardTitleCol: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 150,
+    maxWidth: '100%' as const,
     gap: 3,
   },
   itemTitle: {

@@ -59,6 +59,7 @@ export function GlassInput({
 const createStyles = (theme: AppTheme) => ({
   container: {
     width: '100%' as const,
+    minWidth: 0,
     marginBottom: 18,
   },
   label: {
@@ -68,6 +69,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   input: {
     width: '100%' as const,
+    minWidth: 0,
     height: 52,
     borderRadius: theme.radius.md,
     borderWidth: 1,
@@ -75,7 +77,7 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.inputBg,
     paddingHorizontal: theme.spacing.base,
     color: theme.colors.textPrimary,
-    fontSize: 15,
+    fontSize: Platform.OS === 'web' ? 16 : 15,
     ...theme.typography.body,
   },
   inputFocused: {

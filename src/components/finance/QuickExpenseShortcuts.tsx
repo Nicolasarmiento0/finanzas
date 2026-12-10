@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  ViewStyle,
 } from 'react-native';
 import {
   Bus,
@@ -317,9 +318,11 @@ export function QuickExpenseShortcuts({
                   <View style={[styles.modalIconWrap, { backgroundColor: `${activeItem.color}20` }]}>
                     {renderIcon(activeItem.iconName, 18, activeItem.color)}
                   </View>
-                  <View>
-                    <Text style={styles.modalTitle}>{activeItem.label}</Text>
-                    <Text style={styles.modalSub}>
+                  <View style={styles.modalHeaderTextCol}>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.modalTitle}>
+                      {activeItem.label}
+                    </Text>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.modalSub}>
                       Categoría: {activeItem.category.toUpperCase()}
                     </Text>
                   </View>
@@ -446,12 +449,14 @@ export function QuickExpenseShortcuts({
                   title="Cancelar"
                   variant="secondary"
                   onPress={handleCloseQuickLog}
+                  style={styles.modalActionBtn}
                 />
                 <TeslaButton
                   title={`Registrar ${formatCLP(Number(amountInput.replace(/\D/g, '') || 0))}`}
                   variant="accent"
                   onPress={handleConfirmQuickLog}
                   loading={isSubmitting}
+                  style={styles.modalActionBtn}
                 />
               </View>
             </View>
@@ -475,8 +480,10 @@ export function QuickExpenseShortcuts({
                     color={theme.colors.accentLink}
                     strokeWidth={theme.icons.strokeWidth}
                   />
-                  <View>
-                    <Text style={styles.modalTitle}>Configurar Atajos Rápidos</Text>
+                  <View style={styles.modalHeaderTextCol}>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.modalTitle}>
+                      Configurar Atajos Rápidos
+                    </Text>
                     <Text style={styles.modalSub}>
                       Edita el nombre y monto predeterminado de cada botón
                     </Text>
@@ -597,7 +604,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   headerTitleWrap: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 160,
     gap: 3,
   },
   badgeRow: {
@@ -666,7 +673,7 @@ const createStyles = (theme: AppTheme) => ({
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
     backgroundColor: theme.colors.surfaceTonal,
-    minWidth: 148,
+    minWidth: 136,
   },
   shortcutCardPressed: {
     opacity: 0.78,
@@ -676,11 +683,13 @@ const createStyles = (theme: AppTheme) => ({
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
     borderRadius: theme.icons.badgeRadius,
+    flexShrink: 0,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   cardInfoCol: {
     flexDirection: 'column' as const,
+    minWidth: 0,
     gap: 2,
   },
   cardLabel: {
@@ -696,14 +705,25 @@ const createStyles = (theme: AppTheme) => ({
   },
   modalBackdrop: {
     flex: 1,
+    width: '100%' as const,
+    height: '100%' as const,
     backgroundColor: theme.colors.overlayBackdrop,
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
     padding: theme.spacing.base,
+    ...(Platform.OS === 'web'
+      ? ({
+          paddingTop: 'max(20px, env(safe-area-inset-top, 0px))',
+          paddingBottom: 'max(20px, env(safe-area-inset-bottom, 0px))',
+          paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(16px, env(safe-area-inset-right, 0px))',
+        } as unknown as ViewStyle)
+      : {}),
   },
   modalBox: {
     width: '100%' as const,
     maxWidth: 480,
+    maxHeight: '90%' as const,
     borderRadius: theme.radius.xl,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
@@ -711,6 +731,7 @@ const createStyles = (theme: AppTheme) => ({
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.lg,
     gap: theme.spacing.base,
+    overflow: 'hidden' as const,
     ...theme.shadows.modal,
   },
   modalBoxMobile: {
@@ -728,6 +749,7 @@ const createStyles = (theme: AppTheme) => ({
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.lg,
     gap: theme.spacing.base,
+    overflow: 'hidden' as const,
     ...theme.shadows.modal,
   },
   modalHeader: {
@@ -741,11 +763,17 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 10,
     flex: 1,
+    minWidth: 0,
+  },
+  modalHeaderTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   modalIconWrap: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
     borderRadius: theme.icons.badgeRadius,
+    flexShrink: 0,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
@@ -762,6 +790,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   closeBtn: {
     padding: 6,
+    flexShrink: 0,
   },
   amountDisplayBox: {
     paddingHorizontal: theme.spacing.base,
@@ -781,6 +810,8 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    width: '100%' as const,
+    minWidth: 0,
   },
   amountCurrencyPrefix: {
     color: theme.colors.textPrimary,
@@ -793,7 +824,10 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 32,
     ...theme.typography.kpi,
     textAlign: 'center' as const,
-    minWidth: 140,
+    minWidth: 0,
+    width: 150,
+    maxWidth: '85%' as const,
+    flexShrink: 1,
     padding: 0,
   },
   amountFormattedHint: {
@@ -879,6 +913,7 @@ const createStyles = (theme: AppTheme) => ({
   checkbox: {
     width: 18,
     height: 18,
+    flexShrink: 0,
     borderRadius: 5,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
@@ -895,11 +930,17 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 11.5,
     ...theme.typography.caption,
     flex: 1,
+    minWidth: 0,
   },
   modalActions: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 10,
     marginTop: theme.spacing.xs,
+  },
+  modalActionBtn: {
+    flex: 1,
+    minWidth: 132,
   },
   configList: {
     maxHeight: 380,
@@ -914,12 +955,14 @@ const createStyles = (theme: AppTheme) => ({
   },
   configItemInfoRow: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
   },
   configItemTexts: {
     flex: 1,
+    minWidth: 0,
   },
   configItemLabel: {
     color: theme.colors.textPrimary,
@@ -935,12 +978,16 @@ const createStyles = (theme: AppTheme) => ({
   },
   configEditIconBtn: {
     padding: theme.spacing.sm,
+    flexShrink: 0,
   },
   configEditForm: {
     flex: 1,
+    minWidth: 0,
     gap: theme.spacing.sm,
   },
   configEditInput: {
+    width: '100%' as const,
+    minWidth: 0,
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: theme.radius.xs,
@@ -948,7 +995,7 @@ const createStyles = (theme: AppTheme) => ({
     borderColor: theme.colors.glassBorderStrong,
     backgroundColor: theme.colors.inputBg,
     color: theme.colors.textPrimary,
-    fontSize: 12,
+    fontSize: Platform.OS === 'web' ? 16 : 12,
     ...theme.typography.body,
   },
   configActionMiniRow: {

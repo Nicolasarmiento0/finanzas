@@ -933,7 +933,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   headerTextCol: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: theme.spacing.sm,
   },
   badgeRow: {
@@ -996,7 +997,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   ratioItem: {
     flex: 1,
-    minWidth: 145,
+    minWidth: 132,
+    maxWidth: '100%' as const,
     paddingHorizontal: 14,
     paddingVertical: theme.spacing.md,
     borderRadius: theme.radius.md,
@@ -1059,6 +1061,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   formCol: {
     flex: 1,
+    minWidth: 0,
   },
   categoryPickerWrap: {
     gap: theme.spacing.sm,
@@ -1097,6 +1100,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   formActions: {
     flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     justifyContent: 'flex-end' as const,
     gap: 10,
   },
@@ -1112,6 +1116,7 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: theme.spacing.sm,
     flexShrink: 1,
+    minWidth: 0,
   },
   sectionTitle: {
     color: theme.colors.textPrimary,
@@ -1170,7 +1175,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   insightTitleBlock: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     gap: 6,
   },
   insightSeverityRow: {

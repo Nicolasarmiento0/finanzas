@@ -37,6 +37,8 @@ export function GlassCard({ children, style, intensity = 28 }: GlassCardProps) {
 const createStyles = (theme: AppTheme) => ({
   outer: {
     width: '100%' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
     alignSelf: 'stretch' as const,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
@@ -46,6 +48,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   clip: {
     width: '100%' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
     alignSelf: 'stretch' as const,
     borderRadius: theme.radius.lg - 1,
     overflow: 'hidden' as const,
@@ -62,15 +66,18 @@ const createStyles = (theme: AppTheme) => ({
   },
   blur: {
     width: '100%' as const,
+    minWidth: 0,
     alignSelf: 'stretch' as const,
   },
   inner: {
     width: '100%' as const,
+    minWidth: 0,
     paddingHorizontal: theme.spacing.base,
     paddingVertical: theme.spacing.base,
   },
   innerMobile: {
     width: '100%' as const,
+    minWidth: 0,
     paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
   },

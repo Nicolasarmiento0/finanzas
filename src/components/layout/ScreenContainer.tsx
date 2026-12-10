@@ -33,9 +33,32 @@ export function ScreenContainer({
   const { isDesktop } = useResponsive();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
+  const isWeb = Platform.OS === 'web';
+
+  const webSafeAreaStyle = isWeb
+    ? ({
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      } as unknown as ViewStyle)
+    : undefined;
+
+  const mobileScrollInsetsStyle = isWeb
+    ? ({
+        paddingHorizontal: 16,
+        paddingTop: stickyHeader ? 10 : 16,
+        paddingBottom: 'calc(124px + env(safe-area-inset-bottom, 0px))',
+      } as unknown as ViewStyle)
+    : {
+        paddingTop: stickyHeader ? 10 : Math.max(insets.top, 16),
+        paddingBottom: 148 + insets.bottom,
+      };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.safeArea, webSafeAreaStyle]}
+      edges={isWeb ? [] : ['top', 'left', 'right']}
+    >
       {/* Luz ambiental monocromática + coral sutil estilo Titanium Monochrome */}
       <View pointerEvents="none" style={styles.ambientGlowTop} />
       <View pointerEvents="none" style={styles.ambientGlowBottom} />
@@ -52,13 +75,7 @@ export function ScreenContainer({
           contentContainerStyle={[
             styles.scrollContent,
             stickyHeader ? styles.scrollContentWithSticky : null,
-            !isDesktop && [
-              styles.scrollContentMobile,
-              {
-                paddingTop: stickyHeader ? 10 : Math.max(insets.top, 16),
-                paddingBottom: 148 + insets.bottom,
-              },
-            ],
+            !isDesktop && [styles.scrollContentMobile, mobileScrollInsetsStyle],
             centered && styles.centeredContent,
           ]}
           keyboardShouldPersistTaps="handled"
@@ -91,18 +108,28 @@ const createStyles = (theme: AppTheme) => ({
   safeArea: {
     flex: 1,
     width: '100%' as const,
+    maxWidth: '100%' as const,
     height: '100%' as const,
     backgroundColor: theme.colors.canvas,
+    overflow: 'hidden' as const,
   },
   flex: {
     flex: 1,
     width: '100%' as const,
     height: '100%' as const,
+    minWidth: 0,
   },
   scrollView: {
     flex: 1,
     width: '100%' as const,
     height: '100%' as const,
+    ...(Platform.OS === 'web'
+      ? ({
+          overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
+          scrollPaddingBottom: 'calc(112px + env(safe-area-inset-bottom, 0px))',
+        } as unknown as ViewStyle)
+      : {}),
   },
   ambientGlowTop: {
     position: 'absolute' as const,
@@ -154,11 +181,14 @@ const createStyles = (theme: AppTheme) => ({
   },
   innerContainer: {
     width: '100%' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
     flexGrow: 1,
   },
   innerContainerMobile: {
     width: '100%' as const,
     maxWidth: '100%' as const,
+    minWidth: 0,
     alignSelf: 'stretch' as const,
     flexGrow: 1,
   },

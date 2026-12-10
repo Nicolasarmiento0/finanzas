@@ -575,7 +575,11 @@ export function AmbientHeroCard({
                   </View>
                 )
               ) : null}
-              <Text numberOfLines={1} style={styles.personalCapsuleText}>
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={styles.personalCapsuleText}
+              >
                 {capsuleLabel}
               </Text>
             </Pressable>
@@ -668,6 +672,8 @@ export function AmbientHeroCard({
                   {badgeArrow}
                 </Text>
                 <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
                   style={[
                     styles.heroPositiveText,
                     badgeNegative && styles.heroNegativeText,
@@ -710,6 +716,7 @@ export function AmbientHeroCard({
                 {action.icon}
                 <Text
                   numberOfLines={1}
+                  ellipsizeMode="tail"
                   style={[
                     styles.heroCircleActionLabel,
                     action.active && styles.heroCircleActionLabelActive,
@@ -733,6 +740,8 @@ export function AmbientHeroCard({
 const createStyles = (theme: AppTheme) => ({
   heroAmbientOuter: {
     width: '100%' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
     borderRadius: theme.radius.xl,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
@@ -741,6 +750,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   heroAmbientShell: {
     width: '100%' as const,
+    maxWidth: '100%' as const,
+    minWidth: 0,
     position: 'relative' as const,
     overflow: 'hidden' as const,
     borderRadius: theme.radius.xl - 1,
@@ -771,6 +782,7 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     gap: 10,
+    minWidth: 0,
   },
   personalCapsulePill: {
     flexDirection: 'row' as const,
@@ -784,16 +796,21 @@ const createStyles = (theme: AppTheme) => ({
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
     maxWidth: '68%' as const,
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden' as const,
   },
   capsuleCenterPress: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
     flexShrink: 1,
+    minWidth: 0,
   },
   capsuleNavMiniBtn: {
     width: 24,
     height: 24,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.surfaceTonal,
     alignItems: 'center' as const,
@@ -802,6 +819,7 @@ const createStyles = (theme: AppTheme) => ({
   personalAvatarCircle: {
     width: 26,
     height: 26,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.surfaceTonal,
     alignItems: 'center' as const,
@@ -810,12 +828,14 @@ const createStyles = (theme: AppTheme) => ({
   personalAvatarCircleSmall: {
     width: 22,
     height: 22,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.surfaceTonal,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   bareCapsuleIconWrap: {
+    flexShrink: 0,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
@@ -824,11 +844,13 @@ const createStyles = (theme: AppTheme) => ({
     fontSize: 13,
     ...theme.typography.bodySemiBold,
     flexShrink: 1,
+    minWidth: 0,
   },
   heroRightBadgesRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: theme.spacing.sm,
+    flexShrink: 0,
   },
   heroStatBubble: {
     flexDirection: 'row' as const,
@@ -836,6 +858,7 @@ const createStyles = (theme: AppTheme) => ({
     gap: 5,
     paddingHorizontal: theme.spacing.md,
     height: 36,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
@@ -854,6 +877,7 @@ const createStyles = (theme: AppTheme) => ({
   heroRingBadge: {
     width: 38,
     height: 38,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.pillBg,
     alignItems: 'center' as const,
@@ -894,6 +918,10 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.successSoft,
     borderWidth: 1,
     borderColor: theme.colors.successBorder,
+    maxWidth: '100%' as const,
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden' as const,
   },
   heroNegativeBadge: {
     backgroundColor: theme.colors.dangerSoft,
@@ -902,11 +930,14 @@ const createStyles = (theme: AppTheme) => ({
   heroPositiveArrow: {
     color: theme.colors.success,
     fontSize: 12,
+    flexShrink: 0,
     ...theme.typography.bodyBold,
   },
   heroPositiveText: {
     color: theme.colors.success,
     fontSize: 12.5,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodyBold,
     ...theme.typography.tabular,
   },
@@ -946,6 +977,7 @@ const createStyles = (theme: AppTheme) => ({
   heroCircleActionBtn: {
     width: 54,
     height: 54,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
@@ -961,6 +993,7 @@ const createStyles = (theme: AppTheme) => ({
   heroCircleActionLabel: {
     color: theme.colors.textSecondary,
     fontSize: 9.5,
+    maxWidth: '100%' as const,
     ...theme.typography.bodySemiBold,
   },
   heroCircleActionLabelActive: {

@@ -84,10 +84,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     styleEl.textContent = `
+      *, *::before, *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
       html, body, #root {
+        width: 100%;
+        max-width: 100%;
         background-color: ${theme.colors.canvas};
         color: ${theme.colors.textPrimary};
         color-scheme: ${theme.mode};
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        overscroll-behavior: none;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
       }
       input:focus, input:focus-visible,
       textarea:focus, textarea:focus-visible,
@@ -96,6 +109,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         box-shadow: none;
       }
     `;
+
+    // Sync iOS/Android PWA status bar & overscroll background with active theme
+    document.documentElement.style.backgroundColor = theme.colors.canvas;
+    document.documentElement.style.colorScheme = theme.mode;
+    if (document.body) {
+      document.body.style.backgroundColor = theme.colors.canvas;
+    }
+
+    const existingMetas = Array.from(
+      document.querySelectorAll('meta[name="theme-color"]')
+    );
+    if (existingMetas.length === 0) {
+      const themeMeta = document.createElement('meta');
+      themeMeta.setAttribute('name', 'theme-color');
+      themeMeta.setAttribute('content', theme.colors.canvas);
+      document.head.appendChild(themeMeta);
+    } else {
+      existingMetas.forEach((meta, index) => {
+        if (index === 0) {
+          meta.removeAttribute('media');
+          meta.setAttribute('content', theme.colors.canvas);
+        } else {
+          meta.remove();
+        }
+      });
+    }
   }, [theme]);
 
   const setMode = useCallback((nextMode: ThemeMode) => {

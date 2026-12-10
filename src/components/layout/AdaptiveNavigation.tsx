@@ -21,6 +21,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useResponsive } from '@/hooks/useResponsive';
+import { WebTopNavbar } from '@/components/layout/WebTopNavbar';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -160,6 +161,15 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
       </View>
     );
   };
+
+  if (isDesktop && isWeb) {
+    return (
+      <View style={styles.desktopColRoot}>
+        <WebTopNavbar items={NAV_ITEMS} onLogout={handleLogout} />
+        <View style={styles.desktopContent}>{children}</View>
+      </View>
+    );
+  }
 
   if (isDesktop) {
     return (
@@ -406,16 +416,25 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
   }
 
   // Vista Móvil: Cápsula flotante inferior Liquid Glass (icono + etiqueta apilados con lente activa)
+  const mobileDockSafeStyle: ViewStyle = isWeb
+    ? ({
+        position: 'fixed',
+        left: 14,
+        right: 14,
+        bottom: 0,
+        paddingBottom: 'max(14px, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      } as unknown as ViewStyle)
+    : { paddingBottom: Math.max(insets.bottom, 14) };
+
   return (
     <View style={styles.mobileRoot}>
       <View style={styles.mobileContent}>{children}</View>
 
       <View
         pointerEvents="box-none"
-        style={[
-          styles.bottomBarContainer,
-          { paddingBottom: Math.max(insets.bottom, 14) },
-        ]}
+        style={[styles.bottomBarContainer, mobileDockSafeStyle]}
       >
         <View style={[styles.bottomBarOuter, liquidGlassShellWeb]}>
           <View style={styles.bottomBarClip}>
@@ -463,22 +482,25 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
                       />
                     ) : null}
 
-                    {item.useBrandLogo ? (
-                      <BrandLogo
-                        size={20}
-                        style={
-                          !isActive ? styles.bottomBrandIconInactive : undefined
-                        }
-                      />
-                    ) : IconComponent ? (
-                      <IconComponent
-                        size={19}
-                        color={isActive ? theme.colors.accent : inactiveIconColor}
-                        strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
-                      />
-                    ) : null}
+                    <View style={styles.bottomBarIconWrap}>
+                      {item.useBrandLogo ? (
+                        <BrandLogo
+                          size={20}
+                          style={
+                            !isActive ? styles.bottomBrandIconInactive : undefined
+                          }
+                        />
+                      ) : IconComponent ? (
+                        <IconComponent
+                          size={19}
+                          color={isActive ? theme.colors.accent : inactiveIconColor}
+                          strokeWidth={isActive ? 2 : theme.icons.strokeWidth}
+                        />
+                      ) : null}
+                    </View>
                     <Text
                       numberOfLines={1}
+                      ellipsizeMode="tail"
                       style={[
                         styles.bottomBarText,
                         isActive && styles.bottomBarTextActive,
@@ -498,13 +520,24 @@ export function AdaptiveNavigation({ children }: AdaptiveNavigationProps) {
 }
 
 const createStyles = (theme: AppTheme) => ({
-  // Desktop / Tablet (Compact Floating Liquid Glass Vertical Pill)
+  // Desktop / Tablet (Compact Floating Liquid Glass Vertical Pill / Web Top Navbar)
   desktopRoot: {
     flex: 1,
     width: '100%' as const,
+    maxWidth: '100%' as const,
     height: '100%' as const,
     flexDirection: 'row' as const,
     backgroundColor: theme.colors.canvas,
+    overflow: 'hidden' as const,
+  },
+  desktopColRoot: {
+    flex: 1,
+    width: '100%' as const,
+    maxWidth: '100%' as const,
+    height: '100%' as const,
+    flexDirection: 'column' as const,
+    backgroundColor: theme.colors.canvas,
+    overflow: 'hidden' as const,
   },
   railColumn: {
     width: 86,
@@ -596,6 +629,7 @@ const createStyles = (theme: AppTheme) => ({
   railIconBtn: {
     width: 44,
     height: 44,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -667,24 +701,32 @@ const createStyles = (theme: AppTheme) => ({
     flex: 1,
     width: '100%' as const,
     height: '100%' as const,
+    minWidth: 0,
+    minHeight: 0,
+    overflow: 'hidden' as const,
   },
 
   // Mobile (Floating Bottom Liquid Glass Pill)
   mobileRoot: {
     flex: 1,
     width: '100%' as const,
+    maxWidth: '100%' as const,
     height: '100%' as const,
     backgroundColor: theme.colors.canvas,
+    overflow: 'hidden' as const,
   },
   mobileContent: {
     flex: 1,
     width: '100%' as const,
     height: '100%' as const,
+    minWidth: 0,
+    minHeight: 0,
+    overflow: 'hidden' as const,
   },
   bottomBarContainer: {
     position: 'absolute' as const,
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     bottom: 0,
     alignItems: 'center' as const,
     zIndex: 100,
@@ -746,6 +788,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   bottomBarItem: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'column' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -754,8 +797,14 @@ const createStyles = (theme: AppTheme) => ({
     borderRadius: theme.radius.pill,
     borderWidth: 1,
     borderColor: 'transparent',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
+    overflow: 'hidden' as const,
     position: 'relative' as const,
+  },
+  bottomBarIconWrap: {
+    flexShrink: 0,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   bottomBarItemActive: {
     backgroundColor: theme.isDark
@@ -781,6 +830,7 @@ const createStyles = (theme: AppTheme) => ({
       ? 'rgba(245, 247, 250, 0.25)'
       : 'rgba(17, 19, 24, 0.25)',
     fontSize: 10.5,
+    maxWidth: '100%' as const,
     ...theme.typography.bodyMedium,
   },
   bottomBarTextActive: {

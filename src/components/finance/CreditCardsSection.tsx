@@ -3077,10 +3077,14 @@ const createStyles = (theme: AppTheme) => ({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     maxWidth: '62%' as const,
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden' as const,
   },
   personalAvatarCircle: {
     width: 26,
     height: 26,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: 'rgba(250, 107, 107, 0.18)',
     borderWidth: 1,
@@ -3093,10 +3097,13 @@ const createStyles = (theme: AppTheme) => ({
     color: '#F5F7FA',
     fontSize: 13,
     letterSpacing: -0.2,
+    flexShrink: 1,
+    minWidth: 0,
   },
   heroRightBadgesRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    flexShrink: 0,
     gap: 8,
   },
   heroStatBubble: {
@@ -3206,6 +3213,7 @@ const createStyles = (theme: AppTheme) => ({
   heroCircleActionBtn: {
     width: 52,
     height: 52,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
@@ -3543,7 +3551,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   headerTextCol: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
   },
   sectionTitle: {
     ...theme.typography.cardTitle,
@@ -3636,7 +3645,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   brandOptionCard: {
     flex: 1,
-    minWidth: 165,
+    minWidth: 140,
+    maxWidth: '100%' as const,
     padding: 10,
     borderRadius: theme.radius.md,
     borderWidth: 1,
@@ -3730,6 +3740,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   col: {
     flex: 1,
+    minWidth: 0,
   },
   emptyText: {
     ...theme.typography.body,
@@ -3760,6 +3771,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   cardMetricsCol: {
     flex: 1,
+    minWidth: 0,
     width: '100%' as const,
     gap: 12,
   },
@@ -3778,7 +3790,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   cardIdentityTextCol: {
     flex: 1,
-    minWidth: 160,
+    minWidth: 140,
+    maxWidth: '100%' as const,
     gap: 3,
   },
   cardTitleAndBadgeRow: {
@@ -3843,6 +3856,7 @@ const createStyles = (theme: AppTheme) => ({
   actionIconChip: {
     width: 32,
     height: 32,
+    flexShrink: 0,
     borderRadius: theme.radius.squircle,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
@@ -3970,7 +3984,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   breakdownTitleGroup: {
     flex: 1,
-    minWidth: 160,
+    minWidth: 140,
+    maxWidth: '100%' as const,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 8,
@@ -4066,7 +4081,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   parentItemInfoCol: {
     flex: 1,
-    minWidth: 140,
+    minWidth: 132,
+    maxWidth: '100%' as const,
   },
   parentItemTitle: {
     ...theme.typography.bodySemiBold,
@@ -4349,7 +4365,8 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 6,
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
   },
   editingPulseDot: {
     width: 7,
@@ -4418,7 +4435,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   quotaRecoveryLeft: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
     gap: 2,
   },
   quotaRecoveryTitleRow: {
@@ -4466,7 +4484,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   chargeModeBtn: {
     flex: 1,
-    minWidth: 150,
+    minWidth: 126,
+    maxWidth: '100%' as const,
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: theme.radius.md,

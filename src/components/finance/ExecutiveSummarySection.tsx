@@ -577,6 +577,7 @@ const createStyles = (theme: AppTheme) => ({
   sectionTitleWrap: {
     gap: theme.spacing.xs,
     flexShrink: 1,
+    minWidth: 0,
   },
   sectionEyebrow: {
     color: theme.colors.textSecondary,
@@ -588,6 +589,8 @@ const createStyles = (theme: AppTheme) => ({
     ...theme.typography.screenTitle,
   },
   linkPillBtn: {
+    flexShrink: 0,
+    maxWidth: '100%' as const,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 7,
     borderRadius: theme.radius.pill,
@@ -629,6 +632,8 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
+    flexShrink: 0,
+    maxWidth: '100%' as const,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
     borderRadius: theme.radius.pill,
@@ -687,14 +692,17 @@ const createStyles = (theme: AppTheme) => ({
     alignItems: 'center' as const,
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   categoryDot: {
     width: 10,
     height: 10,
+    flexShrink: 0,
     borderRadius: 999,
   },
   categoryTitleCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   categoryNameText: {
@@ -711,6 +719,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   categoryNumbersCol: {
     alignItems: 'flex-end' as const,
+    flexShrink: 0,
     gap: 4,
   },
   categoryAmountText: {
@@ -745,6 +754,8 @@ const createStyles = (theme: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 6,
+    flexShrink: 0,
+    maxWidth: '100%' as const,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: theme.radius.pill,
@@ -773,6 +784,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   exportOptionCard: {
     flex: 1,
+    minWidth: 0,
     paddingHorizontal: theme.spacing.base,
     paddingVertical: 14,
     borderRadius: theme.radius.md,
@@ -841,6 +853,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   bentoLeftWidget: {
     flex: 1,
+    minWidth: 0,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
@@ -854,6 +867,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   bentoRightWidget: {
     flex: 1,
+    minWidth: 0,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,

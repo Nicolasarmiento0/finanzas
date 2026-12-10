@@ -79,7 +79,11 @@ export function AccordionToggle({
       ) : null}
 
       {label ? (
-        <Text style={[styles.labelText, expanded && styles.labelTextExpanded]}>
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[styles.labelText, expanded && styles.labelTextExpanded]}
+        >
           {label}
         </Text>
       ) : null}
@@ -102,6 +106,10 @@ const createStyles = (theme: AppTheme) => ({
     justifyContent: 'center' as const,
     gap: 6,
     height: 32,
+    minWidth: 0,
+    maxWidth: '100%' as const,
+    flexShrink: 0,
+    overflow: 'hidden' as const,
     paddingHorizontal: 10,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
@@ -140,6 +148,8 @@ const createStyles = (theme: AppTheme) => ({
   labelText: {
     color: theme.colors.textSecondary,
     fontSize: 11,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
   },
   labelTextExpanded: {

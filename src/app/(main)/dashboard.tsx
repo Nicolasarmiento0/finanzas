@@ -1522,6 +1522,8 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.surfaceTonal,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
+    maxWidth: '100%' as const,
+    flexShrink: 1,
   },
   debtCompChipWarn: {
     borderColor: theme.colors.warningBorder,
@@ -1534,6 +1536,8 @@ const createStyles = (theme: AppTheme) => ({
   debtCompChipText: {
     color: theme.colors.textSecondary,
     fontSize: 11,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
     ...theme.typography.tabular,
   },
@@ -1593,7 +1597,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   intelligenceHighlightLeft: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 160,
+    maxWidth: '100%' as const,
     flexDirection: 'row' as const,
     alignItems: 'flex-start' as const,
     gap: 10,
@@ -1601,6 +1606,7 @@ const createStyles = (theme: AppTheme) => ({
   intelligenceIconBadge: {
     width: theme.icons.badgeSize,
     height: theme.icons.badgeSize,
+    flexShrink: 0,
     borderRadius: theme.icons.badgeRadius,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -1620,6 +1626,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   intelligenceTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 4,
   },
   intelligenceMetaRow: {
@@ -1684,6 +1691,7 @@ const createStyles = (theme: AppTheme) => ({
     borderWidth: 1,
     borderColor: theme.colors.accentBorder,
     backgroundColor: theme.colors.accentSoft,
+    flexShrink: 0,
   },
   intelligenceActionBtnText: {
     color: theme.colors.accentLink,

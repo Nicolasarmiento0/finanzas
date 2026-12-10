@@ -1724,11 +1724,13 @@ const createStyles = (theme: AppTheme) => ({
   },
   sectionHeaderTextCol: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 150,
+    maxWidth: '100%' as const,
   },
   sectionHeaderActions: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    flexShrink: 0,
     gap: theme.spacing.sm,
   },
   collapsedChecklistBar: {
@@ -1739,6 +1741,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   collapsedChecklistInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   collapsedChecklistTitle: {
@@ -1848,7 +1851,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   postPaymentMetric: {
     flex: 1,
-    minWidth: 140,
+    minWidth: 132,
+    maxWidth: '100%' as const,
     paddingHorizontal: 14,
     paddingVertical: theme.spacing.md,
     borderRadius: theme.radius.md,

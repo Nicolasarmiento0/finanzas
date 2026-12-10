@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  ViewStyle,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +23,7 @@ import { BrandLogo } from '@/components/ui/BrandLogo';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { useResponsive } from '@/hooks/useResponsive';
 import { API_BASE_URL, loginUser } from '@/lib/api';
 import { AppTheme } from '@/theme/tokens';
 
@@ -67,9 +69,11 @@ function isNetworkOrTimeoutError(err: {
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { isMobile } = useResponsive();
   const { theme } = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMountedRef = useRef(true);
+  const isWeb = Platform.OS === 'web';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -156,17 +160,30 @@ export default function LoginScreen() {
     }
   };
 
+  const webSafeAreaStyle = isWeb
+    ? ({
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      } as unknown as ViewStyle)
+    : undefined;
+
   return (
     <SafeAreaView
-      style={styles.safeArea}
-      edges={['top', 'bottom', 'left', 'right']}
+      style={[styles.safeArea, webSafeAreaStyle]}
+      edges={isWeb ? [] : ['top', 'bottom', 'left', 'right']}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.scrollContent,
+            isMobile && styles.scrollContentMobile,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -200,7 +217,7 @@ export default function LoginScreen() {
                     },
                   ]}
                 />
-                <Text style={styles.healthText}>
+                <Text numberOfLines={1} ellipsizeMode="tail" style={styles.healthText}>
                   {apiHealth === 'online'
                     ? 'API Conectada'
                     : apiHealth === 'offline'
@@ -401,10 +418,21 @@ export default function LoginScreen() {
 const createStyles = (theme: AppTheme) => ({
   safeArea: {
     flex: 1,
+    width: '100%' as const,
+    maxWidth: '100%' as const,
+    overflow: 'hidden' as const,
     backgroundColor: theme.colors.canvas,
   },
   flex: {
     flex: 1,
+    minWidth: 0,
+  },
+  scrollView: {
+    flex: 1,
+    width: '100%' as const,
+    ...(Platform.OS === 'web'
+      ? ({ overflowX: 'hidden', WebkitOverflowScrolling: 'touch' } as unknown as ViewStyle)
+      : {}),
   },
   scrollContent: {
     width: '100%' as const,
@@ -416,20 +444,30 @@ const createStyles = (theme: AppTheme) => ({
     paddingVertical: theme.spacing.xxl,
     gap: theme.spacing.xl,
   },
+  scrollContentMobile: {
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.xl,
+    gap: theme.spacing.lg,
+  },
   topBar: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
+    gap: theme.spacing.sm,
+    minWidth: 0,
   },
   topRightRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: theme.spacing.sm,
+    flexShrink: 1,
+    minWidth: 0,
   },
   brandLockup: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: theme.spacing.sm,
+    flexShrink: 0,
   },
   brandTitle: {
     color: theme.colors.textPrimary,
@@ -447,21 +485,29 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.card,
     paddingHorizontal: 11,
     height: 36,
+    maxWidth: '100%' as const,
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden' as const,
   },
   healthDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
+    flexShrink: 0,
   },
   healthText: {
     color: theme.colors.textSecondary,
     fontSize: 11,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
   },
   themeBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
+    flexShrink: 0,
     backgroundColor: theme.colors.card,
     borderColor: theme.colors.glassBorder,
   },
@@ -535,6 +581,7 @@ const createStyles = (theme: AppTheme) => ({
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
     height: 48,
+    minWidth: 0,
   },
   inputWrapperFocused: {
     borderColor: theme.colors.accentBorder,
@@ -542,8 +589,9 @@ const createStyles = (theme: AppTheme) => ({
   },
   textInput: {
     flex: 1,
+    minWidth: 0,
     color: theme.colors.textPrimary,
-    fontSize: 15,
+    fontSize: Platform.OS === 'web' ? 16 : 15,
     ...theme.typography.body,
   },
   feedbackBanner: {

@@ -3455,7 +3455,8 @@ const createStyles = (theme: AppTheme) => ({
     gap: 8,
   },
   accountPickerChip: {
-    minWidth: 160,
+    minWidth: 132,
+    maxWidth: '100%' as const,
     flexGrow: 1,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -3550,6 +3551,7 @@ const createStyles = (theme: AppTheme) => ({
   checkboxSquare: {
     width: 18,
     height: 18,
+    flexShrink: 0,
     borderRadius: 5,
     borderWidth: 1,
     borderColor: theme.colors.glassBorderStrong,
@@ -3865,6 +3867,7 @@ const createStyles = (theme: AppTheme) => ({
   },
   projectIdentityCol: {
     flex: 1,
+    minWidth: 0,
     gap: 5,
   },
   projectBadgesRow: {
@@ -3930,6 +3933,7 @@ const createStyles = (theme: AppTheme) => ({
   iconDeleteBtn: {
     width: 30,
     height: 30,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.dangerSoft,
     alignItems: 'center' as const,
@@ -3985,6 +3989,7 @@ const createStyles = (theme: AppTheme) => ({
   projectMetricBox: {
     flex: 1,
     minWidth: 120,
+    maxWidth: '100%' as const,
     padding: 10,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surfaceTonal,
@@ -4034,7 +4039,8 @@ const createStyles = (theme: AppTheme) => ({
   },
   trancheInfoCol: {
     flex: 1,
-    minWidth: 200,
+    minWidth: 150,
+    maxWidth: '100%' as const,
     gap: 4,
   },
   trancheTitleRow: {

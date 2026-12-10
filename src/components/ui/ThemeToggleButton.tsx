@@ -36,6 +36,8 @@ export function ThemeToggleButton({
             strokeWidth={theme.icons.strokeWidth}
           />
           <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
             style={[
               styles.segmentedText,
               isDark && styles.segmentedTextActive,
@@ -62,6 +64,8 @@ export function ThemeToggleButton({
             strokeWidth={theme.icons.strokeWidth}
           />
           <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
             style={[
               styles.segmentedText,
               !isDark && styles.segmentedTextActive,
@@ -131,7 +135,9 @@ export function ThemeToggleButton({
           strokeWidth={theme.icons.strokeWidth}
         />
       )}
-      <Text style={styles.pillText}>{isDark ? 'Modo Claro' : 'Modo Oscuro'}</Text>
+      <Text numberOfLines={1} ellipsizeMode="tail" style={styles.pillText}>
+        {isDark ? 'Modo Claro' : 'Modo Oscuro'}
+      </Text>
     </Pressable>
   );
 }
@@ -148,15 +154,21 @@ const createStyles = (theme: AppTheme) => ({
     backgroundColor: theme.colors.pillBg,
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
+    minWidth: 0,
+    maxWidth: '100%' as const,
+    overflow: 'hidden' as const,
   },
   pillText: {
     color: theme.colors.textSecondary,
     fontSize: 12,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
   },
   iconBtn: {
     width: 34,
     height: 34,
+    flexShrink: 0,
     borderRadius: theme.radius.pill,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -173,9 +185,13 @@ const createStyles = (theme: AppTheme) => ({
     borderWidth: 1,
     borderColor: theme.colors.glassBorder,
     gap: theme.spacing.xs,
+    width: '100%' as const,
+    maxWidth: '100%' as const,
   },
   segmentedOption: {
     flex: 1,
+    minWidth: 0,
+    overflow: 'hidden' as const,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -190,6 +206,8 @@ const createStyles = (theme: AppTheme) => ({
   segmentedText: {
     color: theme.colors.textSecondary,
     fontSize: 13,
+    flexShrink: 1,
+    minWidth: 0,
     ...theme.typography.bodySemiBold,
   },
   segmentedTextActive: {
